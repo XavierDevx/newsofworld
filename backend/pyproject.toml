@@ -33,7 +33,7 @@ packages = ["now"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["eval: evaluation against hand-labeled data (needs eval/*.csv)"]
+markers = ["eval: evaluation against hand-labeled data (needs eval/*.csv)", "ml: needs the multilingual model (run where Hugging Face is reachable)"]
 addopts = "-m 'not eval'"
 
 [tool.ruff]

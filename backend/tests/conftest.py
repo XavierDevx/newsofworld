@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from alembic import command
 
+os.environ.setdefault("NOW_EMBEDDER", "hash")
 BACKEND = Path(__file__).resolve().parent.parent
 TEST_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg://now:now@localhost:5432/now_test")
 

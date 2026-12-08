@@ -46,6 +46,11 @@ class Story(Base):
         DateTime(timezone=True), nullable=True
     )
     primary_article_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    centroid: Mapped[Any] = mapped_column(Vector(EMBEDDING_DIM), nullable=True)
+    article_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_published_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class Article(Base):
