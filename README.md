@@ -23,3 +23,13 @@ Código bajo **PolyForm Noncommercial 1.0.0**: se puede usar, estudiar, modifica
 ## Contenido de terceros
 
 Este repositorio no contiene el texto de artículos de terceros. Solo guarda metadatos, resúmenes con cita y enlaces. El modo lector extrae el texto a demanda y no lo almacena. Si eres responsable de una fuente y quieres que la retiremos, abre un issue.
+
+## Desarrollo local
+
+```bash
+docker compose up -d db                      # Postgres con pgvector
+cd backend && uv venv .venv && uv pip install -e ".[dev]"
+make -C .. check                             # ruff, mypy, pytest, pip-audit, licencias
+```
+
+Las pruebas usan `DATABASE_URL` (por defecto `postgresql+psycopg://now:now@localhost:5432/now_test`).
