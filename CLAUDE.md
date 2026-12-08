@@ -4,7 +4,7 @@ Lee primero `docs/superpowers/specs/2026-12-07-now-design.md`. Es el diseño apr
 
 ## Estado
 
-Diseño aprobado. **Tareas 1 a 9 del plan de la Fase 1 hechas (revisión de riesgo en docs/revisiones/fase1-riesgo.md, hallazgos sin corregir)** (rama `fase-1-nucleo`). Retoma desde la Tarea 10 leyendo `docs/HANDOFF.md` y `docs/revisiones/ledger-fase1.md`. Estrategia decidida en `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`.
+Diseño aprobado. **Tareas 1 a 9 del plan de la Fase 1 hechas (revisión de riesgo en docs/revisiones/fase1-riesgo.md, críticos F1-F3 corregidos, F4-F18 abiertos)** (rama `fase-1-nucleo`). Retoma desde la Tarea 10 leyendo `docs/HANDOFF.md` y `docs/revisiones/ledger-fase1.md`. Estrategia decidida en `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`.
 
 ## Idea central
 

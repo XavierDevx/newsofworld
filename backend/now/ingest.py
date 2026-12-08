@@ -1,13 +1,15 @@
 """Feed ingestion: conditional fetch, resilience, idempotent storage by canonical URL."""
 
 import html
+import logging
+import math
 import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Literal
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import feedparser
 import httpx
@@ -16,13 +18,18 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from now.models import Article, RawItem, Source
+from now.netguard import BlockedAddress, assert_public_url
 from now.registry import SourceEntry
 from now.urls import canonicalize_url
 
 EXTRACT_MAX = 300
+MAX_URL_BYTES = 2000
+MAX_ITEM_AGE_DAYS = 30
+MAX_REDIRECTS = 5
+log = logging.getLogger("now.ingest")
 BACKOFF_BASE_S = 300
 BACKOFF_MAX_S = 6 * 3600
-USER_AGENT = "NOW-NewsOfWorld/0.1 (+https://github.com/XavaDevx; noncommercial reader)"
+USER_AGENT = "NOW-NewsOfWorld/0.1 (+https://github.com/XavierDevx; noncommercial reader)"
 
 
 @dataclass
@@ -76,9 +83,23 @@ class DomainLimiter:
 
 def _parse_retry_after(value: str | None) -> float | None:
     try:
-        return float(value) if value else None
+        seconds = float(value) if value else None
     except ValueError:
         return None
+    return seconds if seconds is not None and math.isfinite(seconds) and seconds >= 0 else None
+
+
+def _get_guarded(client: httpx.Client, url: str, headers: dict[str, str]) -> httpx.Response:
+    """GET that re-checks every hop: redirects are followed by hand so none can reach a
+    non-public address."""
+    for _ in range(MAX_REDIRECTS + 1):
+        assert_public_url(url)
+        resp = client.get(url, headers=headers, timeout=20.0, follow_redirects=False)
+        location = resp.headers.get("location")
+        if not resp.is_redirect or not location:
+            return resp
+        url = urljoin(url, location)
+    raise BlockedAddress("too many redirects")
 
 
 def fetch_feed(source: SourceEntry, client: httpx.Client, state: FetchState | None) -> FetchResult:
@@ -88,7 +109,9 @@ def fetch_feed(source: SourceEntry, client: httpx.Client, state: FetchState | No
     if state and state.last_modified:
         headers["If-Modified-Since"] = state.last_modified
     try:
-        resp = client.get(source.feed_url, headers=headers, timeout=20.0, follow_redirects=True)
+        resp = _get_guarded(client, source.feed_url, headers)
+    except BlockedAddress as exc:
+        return FetchResult("error", error=f"blocked: {exc}")
     except httpx.HTTPError as exc:
         return FetchResult("error", error=f"{type(exc).__name__}: {exc}")
     if resp.status_code == 304:
@@ -149,19 +172,52 @@ def ensure_source(session: Session, source: SourceEntry) -> None:
     session.execute(stmt)
 
 
-def store_items(session: Session, source: SourceEntry, items: list[FeedItem]) -> int:
-    """Insert new articles idempotently (unique canonical_url). Returns rows created."""
+def _canonical_or_none(url: str) -> str | None:
+    """Canonical URL, or None for anything a feed must not be able to store: not http(s),
+    no host, malformed, or too long for the unique index."""
+    url = url.strip()
+    if not url or len(url) > 4 * MAX_URL_BYTES:
+        return None
+    try:
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            return None
+        canonical = canonicalize_url(url)
+    except ValueError:
+        return None
+    return canonical if len(canonical.encode()) <= MAX_URL_BYTES else None
+
+
+def _effective_date(published_at: datetime | None, now: datetime) -> datetime | None:
+    """Undated or future-dated (feed bug) items take the fetch time; items older than
+    MAX_ITEM_AGE_DAYS are not news and are skipped (None)."""
+    if published_at is None or published_at > now + timedelta(days=1):
+        return now
+    if published_at < now - timedelta(days=MAX_ITEM_AGE_DAYS):
+        return None
+    return published_at
+
+
+def store_items(
+    session: Session, source: SourceEntry, items: list[FeedItem], now: datetime | None = None
+) -> int:
+    """Insert new articles idempotently (unique canonical_url). Returns rows created.
+    Items with an unusable URL or an ancient date are skipped, never fatal."""
     ensure_source(session, source)
-    now = datetime.now(UTC)
+    now = now or datetime.now(UTC)
     created = 0
     for it in items:
+        canonical = _canonical_or_none(it.url)
+        published = _effective_date(it.published_at, now)
+        if canonical is None or published is None:
+            continue
         stmt = (
             insert(Article)
             .values(
                 source_id=source.id,
-                canonical_url=canonicalize_url(it.url),
+                canonical_url=canonical,
                 title=it.title,
-                published_at=it.published_at or now,
+                published_at=published,
                 extract=_extract(it.summary),
             )
             .on_conflict_do_nothing(index_elements=["canonical_url"])
@@ -187,8 +243,37 @@ def store_items(session: Session, source: SourceEntry, items: list[FeedItem]) ->
 
 
 def _backoff(failures: int, retry_after: float | None) -> timedelta:
-    delay = min(BACKOFF_BASE_S * 2 ** (failures - 1), BACKOFF_MAX_S)
-    return timedelta(seconds=max(delay, retry_after or 0))
+    delay = min(BACKOFF_BASE_S * 2 ** min(failures - 1, 30), BACKOFF_MAX_S)
+    return timedelta(seconds=min(max(delay, retry_after or 0), BACKOFF_MAX_S))
+
+
+def _ingest_one(
+    session: Session,
+    src: SourceEntry,
+    client: httpx.Client,
+    now: datetime,
+    limiter: DomainLimiter,
+    results: dict[str, FetchResult],
+) -> None:
+    ensure_source(session, src)
+    session.commit()
+    row = session.scalars(select(Source).where(Source.id == src.id)).one()
+    if row.next_attempt_at and row.next_attempt_at > now:
+        return
+    limiter.wait(src.feed_url)
+    res = fetch_feed(src, client, FetchState(row.etag, row.last_modified))
+    results[src.id] = res
+    if res.status == "error":
+        row.failures += 1
+        row.next_attempt_at = now + _backoff(row.failures, res.retry_after)
+        session.commit()
+        return
+    if res.status == "ok":
+        store_items(session, src, res.items, now=now)
+        row.etag, row.last_modified = res.etag, res.last_modified
+    row.failures = 0
+    row.next_attempt_at = None
+    session.commit()
 
 
 def ingest_sources(
@@ -198,28 +283,22 @@ def ingest_sources(
     now: datetime | None = None,
     limiter: DomainLimiter | None = None,
 ) -> dict[str, FetchResult]:
-    """Fetch every source that is not in backoff. A failing source never blocks the others."""
+    """Fetch every source that is not in backoff. Whatever one source does (even an error we
+    did not foresee) is contained: it is recorded, backed off, and the others carry on."""
     now = now or datetime.now(UTC)
     limiter = limiter or DomainLimiter(1.0)
     results: dict[str, FetchResult] = {}
     for src in sources:
-        ensure_source(session, src)
-        session.commit()
-        row = session.scalars(select(Source).where(Source.id == src.id)).one()
-        if row.next_attempt_at and row.next_attempt_at > now:
-            continue
-        limiter.wait(src.feed_url)
-        res = fetch_feed(src, client, FetchState(row.etag, row.last_modified))
-        results[src.id] = res
-        if res.status == "error":
-            row.failures += 1
-            row.next_attempt_at = now + _backoff(row.failures, res.retry_after)
-            session.commit()
-            continue
-        if res.status == "ok":
-            store_items(session, src, res.items)
-            row.etag, row.last_modified = res.etag, res.last_modified
-        row.failures = 0
-        row.next_attempt_at = None
-        session.commit()
+        try:
+            _ingest_one(session, src, client, now, limiter, results)
+        except Exception as exc:  # noqa: BLE001 - containment boundary: one source must not stop the cycle
+            session.rollback()
+            log.warning("source %s failed: %s", src.id, type(exc).__name__)
+            # type only: the message may carry URLs, tokens or feed content
+            results[src.id] = FetchResult("error", error=f"unexpected {type(exc).__name__}")
+            row = session.get(Source, src.id)
+            if row is not None:
+                row.failures += 1
+                row.next_attempt_at = now + _backoff(row.failures, None)
+                session.commit()
     return results

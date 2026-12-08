@@ -7,6 +7,7 @@ from urllib.robotparser import RobotFileParser
 import httpx
 import trafilatura
 
+from now.netguard import BlockedAddress, assert_public_url
 from now.registry import SourceEntry
 
 USER_AGENT = "NowReader/0.1 (portfolio project; reader mode on demand)"
@@ -39,6 +40,10 @@ def _get(client: httpx.Client, url: str) -> httpx.Response:
     """GET following redirects only within the same host (so robots.txt keeps applying)."""
     host = urlsplit(url).netloc
     for _ in range(MAX_REDIRECTS + 1):
+        try:
+            assert_public_url(url)
+        except BlockedAddress as exc:
+            raise ReaderRefused(str(exc)) from exc
         resp = client.get(url, headers={"User-Agent": USER_AGENT}, follow_redirects=False)
         if not resp.is_redirect:
             return resp

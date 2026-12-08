@@ -1,6 +1,7 @@
 """Public read API (FastAPI). Reads the DB; never calls an LLM and never stores article text."""
 
 import hashlib
+import hmac
 import os
 import re
 from collections.abc import Callable, Iterator
@@ -28,6 +29,7 @@ DIGEST_MAX = 20
 STORIES_HOURS = 24 * 7
 STORIES_MAX = 50
 OPML_MAX_BYTES = 1_000_000
+OPML_MAX_FEEDS = 200
 QUALITY_WEIGHT = {"high": 1.0, "medium": 0.7, "low": 0.4}
 
 
@@ -56,6 +58,7 @@ def create_app(
     *,
     client: httpx.Client | None = None,
     now: Callable[[], datetime] | None = None,
+    admin_token: str | None = None,
 ) -> FastAPI:
     app = FastAPI(title="NOW: News of World")
     entries = {e.id: e for e in registry}
@@ -224,6 +227,11 @@ def create_app(
 
     @app.post("/sources/opml")
     async def import_opml(request: Request) -> dict[str, int]:
+        if not admin_token:
+            raise HTTPException(403, "OPML import is disabled: no admin token configured")
+        supplied = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+        if not hmac.compare_digest(supplied.encode(), admin_token.encode()):
+            raise HTTPException(401, "admin token required", headers={"WWW-Authenticate": "Bearer"})
         body = b""
         async for chunk in request.stream():
             body += chunk
@@ -233,6 +241,8 @@ def create_app(
             feeds = parse_opml(body)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
+        if len(feeds) > OPML_MAX_FEEDS:
+            raise HTTPException(413, f"too many feeds (max {OPML_MAX_FEEDS} per request)")
         return await run_in_threadpool(_store_feeds, feeds)
 
     def _store_feeds(feeds: list[Any]) -> dict[str, int]:
@@ -297,4 +307,8 @@ def create_app(
 
 def create_app_from_env() -> FastAPI:
     settings = Settings.from_env(os.environ)
-    return create_app(get_engine(settings.database_url), load_registry(settings.sources_path))
+    return create_app(
+        get_engine(settings.database_url),
+        load_registry(settings.sources_path),
+        admin_token=settings.admin_token,
+    )

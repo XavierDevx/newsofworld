@@ -1,6 +1,7 @@
 """Embeddings and incremental clustering of articles into stories."""
 
 import hashlib
+import logging
 import os
 from datetime import timedelta
 from typing import Any, Protocol
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from now.models import EMBEDDING_DIM, Article, Story
 
+log = logging.getLogger("now.cluster")
 MODEL_NAME = "paraphrase-multilingual-MiniLM-L12-v2"
 
 
@@ -120,9 +122,16 @@ def assign_pending(session: Session, **kw: Any) -> int:
         .where(Article.story_id.is_(None), Article.embedding.is_not(None))
         .order_by(Article.published_at)
     ).all()
+    done = 0
     for i in ids:
-        assign_story(session, i, **kw)
-    return len(ids)
+        try:
+            assign_story(session, i, **kw)
+        except Exception as exc:  # noqa: BLE001 - containment boundary: one article must not stop the cycle
+            session.rollback()
+            log.warning("article %s not clustered: %s", i, type(exc).__name__)
+            continue
+        done += 1
+    return done
 
 
 def pairwise_f1(pred: dict[int, int], gold: dict[int, int]) -> float:

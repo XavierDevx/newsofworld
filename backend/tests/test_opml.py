@@ -8,6 +8,8 @@ from now.models import Source
 from now.opml import parse_opml
 from tests.helpers import make_source
 
+TOKEN = "s3cret"
+AUTH = {"authorization": f"Bearer {TOKEN}"}
 OPML = b"""<?xml version="1.0" encoding="UTF-8"?>
 <opml version="2.0"><head><title>Inoreader</title></head><body>
   <outline text="World">
@@ -39,12 +41,12 @@ def test_parse_opml_rejects_malformed_and_entity_bombs() -> None:
 
 def test_opml_import_creates_sources_and_skips_duplicates(engine: Engine, session: Session) -> None:
     known = make_source(id="one", feed_url="https://one.example/rss.xml")
-    client = TestClient(create_app(engine, [known]))
-    first = client.post("/sources/opml", content=OPML, headers={"content-type": "text/xml"})
+    client = TestClient(create_app(engine, [known], admin_token=TOKEN))
+    first = client.post("/sources/opml", content=OPML, headers={"content-type": "text/xml", **AUTH})
     assert first.status_code == 200
     # Feed One already exists in the registry, so only Feed Two is new.
     assert first.json() == {"created": 1, "skipped": 1}
-    again = client.post("/sources/opml", content=OPML, headers={"content-type": "text/xml"})
+    again = client.post("/sources/opml", content=OPML, headers={"content-type": "text/xml", **AUTH})
     assert again.json() == {"created": 0, "skipped": 2}
     session.expire_all()
     rows = session.scalars(select(Source).where(Source.id.like("opml-%"))).all()
@@ -53,7 +55,7 @@ def test_opml_import_creates_sources_and_skips_duplicates(engine: Engine, sessio
 
 
 def test_opml_import_rejects_malformed_and_oversized(engine: Engine, session: Session) -> None:
-    client = TestClient(create_app(engine, []))
-    assert client.post("/sources/opml", content=b"<opml").status_code == 400
-    assert client.post("/sources/opml", content=b"x" * 2_000_000).status_code == 413
+    client = TestClient(create_app(engine, [], admin_token=TOKEN))
+    assert client.post("/sources/opml", content=b"<opml", headers=AUTH).status_code == 400
+    assert client.post("/sources/opml", content=b"x" * 2_000_000, headers=AUTH).status_code == 413
     assert session.scalar(select(func.count()).select_from(Source)) == 0

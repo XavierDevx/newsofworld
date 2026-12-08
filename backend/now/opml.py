@@ -1,6 +1,7 @@
 """OPML import: flat list of public http(s) feeds. XML is parsed with defusedxml."""
 
 import ipaddress
+import socket
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -25,8 +26,13 @@ def _is_public_http(url: str) -> bool:
     try:
         ip = ipaddress.ip_address(host)
     except ValueError:
-        return True  # a name; DNS-level SSRF is out of scope here (see ledger)
-    return ip.is_global
+        pass
+    else:
+        return ip.is_global
+    try:  # legacy numeric forms the system resolver accepts: 2130706433, 0x7f.1, 127.1, 0177.0.0.1
+        return ipaddress.ip_address(socket.inet_aton(host)).is_global
+    except OSError:
+        return True  # a name; resolution is checked by the worker at fetch time (netguard)
 
 
 def parse_opml(xml: bytes) -> list[OpmlFeed]:
