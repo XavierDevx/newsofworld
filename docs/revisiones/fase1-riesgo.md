@@ -52,3 +52,88 @@ Concurrencia y SQL:
 - OPML: `defusedxml` rechaza entidades/DTD (probado); el tope de 1 MB se aplica mientras se lee el stream (413); un XML de 150 000 niveles de anidación devuelve 400 limpio, sin recursión.
 - `yaml.safe_load` en el registro; `config.py` convierte con `float()/int()` al arrancar y falla temprano si el valor es inválido.
 - Coste del LLM acotado: máximo `enrich_limit` (30) historias por ciclo y caché por `content_hash` (no hay llamada si no cambió nada).
+
+---
+
+## Re-revisión de F1-F3
+
+Commit revisado: `02cac6e` (rama `fase-1-nucleo`). Método: relancé mis reproducciones originales contra el código actual y luego intenté romper los arreglos (scripts en el scratchpad de la sesión; no se tocó código ni pruebas). La suite completa pasa: `pytest -q` imprime `116 passed, 1 skipped, 1 deselected`. Aceptado por el autor y no re-reportado: DNS rebinding abierto, fuentes OPML del admin cuentan como independientes, F4-F18 abiertos.
+
+### Veredicto
+
+| id | veredicto | resumen |
+|----|-----------|---------|
+| F1 | Arreglado | Las cuatro píldoras ya no detienen el ciclo; además hay contención por fuente y por artículo. Queda una variante menor (N1). |
+| F2 | Arreglado (salvo rebinding aceptado) | Redirecciones revisadas salto a salto, formas numéricas bloqueadas, `/read` también protegido. Quedan observaciones menores (N2, N3). |
+| F3 | Arreglado | `POST /sources/opml` exige token de admin, cierra por defecto y tiene tope de 200 feeds por petición. |
+
+### F1: arreglado
+
+Reproducciones con `store_items` sobre `now_test` (`r1.py`), cada una contra el código de `02cac6e`:
+
+- `http://[abc/x`: devuelve `0` (se omite), ya no lanza `ValueError`.
+- Fecha año 0001: devuelve `0` (se omite por antigüedad > 30 días). Fecha año 9999 y 9998: devuelve `1` y el artículo queda con `published_at` del año 2026 (recortada a "ahora"), por lo que además queda cerrado F8 para fechas futuras.
+- URL aleatoria de 5000 caracteres: devuelve `0` (se omite), ya no hay `ProgramLimitExceeded`. Borde: URL canónica de ~1998 bytes se guarda (`1`); la de ~2029 se omite.
+- `javascript:alert(1)` y `ftp://x/a`: `0` cada una (solo http/https con host).
+- `Retry-After`: `_parse_retry_after` imprime `inf -> None`, `nan -> None`, `-5 -> None`, `-inf -> None`, `120 -> 120.0`, `1e20 -> 1e+20`; `_backoff(1, 1e20)`, `_backoff(1, 1e300)` y `_backoff(10**6, 86400.0)` devuelven `6:00:00` (tope), sin `OverflowError`.
+- Contención por fuente (`ingest_sources`): con un feed "malo" y uno bueno, el resultado fue `{'bad': ('error', 'unexpected DataError'), 'good': ('ok', None)}`; el artículo bueno se guardó y la fuente mala quedó con `failures=1` y `next_attempt_at` fijado.
+- Contención por artículo (`assign_pending`): forcé que `assign_story` lanzara `OverflowError` para un id; salida `article 2 not clustered: OverflowError`, `assigned 3`, `3 of 4 clustered`. La sesión quedó utilizable tras el `rollback`.
+
+Intentos de romperlo que no pasaron:
+- Los errores en `ensure_source` y `store_items` caen dentro de `_ingest_one`, que está bajo el `except Exception` de `ingest_sources`. Solo escapa un fallo de la propia BD durante el manejo del error (`session.get`/`commit` del `except`), que es razonable que aborte.
+
+Lo que la contención todavía deja pasar (ya conocido, no nuevo): `normalize_pending`, `embed_pending` y `enrich_story` no tienen contención por elemento. Verificado ejecutando `run_cycle` completo con un proveedor que lanza: `FakeProvider(fail=KeyError)` -> `run_cycle RAISES KeyError`; `IndexError` -> `RAISES IndexError`. Es F6 (sigue abierto). Una excepción dentro de `normalize_pending` o `embed_pending` también aborta el ciclo (probado con un parche que lanza `RuntimeError`), pero hoy no encontré una entrada de feed que la provoque, porque las píldoras conocidas se filtran antes de guardar.
+
+### F2: arreglado, con observaciones
+
+Redirecciones (`fetch_feed` con `MockTransport`, `r3.py`; el primer salto es `https://evil.example/rss` y devuelve 302 con la `Location` indicada):
+
+- `http://169.254.169.254/latest`: `error 'blocked: non-public address'`, solo se pidió el primer salto.
+- `//127.0.0.1/x` (sin esquema): bloqueado. `http:/127.0.0.1/`: bloqueado. `http://2130706433/`: bloqueado. `http://[::1]/`: bloqueado. `  http://127.0.0.1/` (con espacios): bloqueado. `http://localhost./`: bloqueado. `file:///etc/passwd`: bloqueado.
+- `http://evil.example\@127.0.0.1/`: bloqueado.
+- `/relative`: se sigue a `https://evil.example/relative` (correcto). `http://127.0.0.1@evil.example/` y `http://127.0.0.1:80\@evil.example/`: se siguen, pero al host `evil.example` (el `127.0.0.1` es userinfo), y el guard comprobó `evil.example`. Correcto.
+- Estados 300, 305, 306 con `Location: http://127.0.0.1/`: bloqueados. 307 a `http://10.0.0.5/`: bloqueado.
+- Bucle de redirecciones: 6 peticiones y luego `error 'blocked: too many redirects'`.
+
+Formas numéricas y de IPv6 en `is_public_host`: `2130706433`, `0x7f.1`, `127.1`, `0177.0.0.1`, `0`, `::1`, `[::1]`, `::ffff:127.0.0.1`, `::ffff:7f00:1`, `127.0.0.1.`, `LOCALHOST`, `localhost.`, `0.0.0.0`, `169.254.169.254`, `100.64.0.1`, `10.1.1.1`, `0x7f000001`, `017700000001`, `::`, `fe80::1`, `fd00::1`, `2002:7f00:1::`, caracteres fullwidth y `127。0。0。1`: todos `False`. `8.8.8.8` y `1.1.1.1`: `True`.
+
+Trucos de URL con `assert_public_url`: `http://a.example@127.0.0.1/`, `http://127.0.0.1@a.example/` (en la prueba sin parche de DNS), `http://127.0.0.1#@8.8.8.8/`, `http://8.8.8.8\@127.0.0.1/`, `http://127.0.0.1\.8.8.8.8/`, `http://LOCALHOST/`, `http://127.0.0.1./`, `http:127.0.0.1/`, `http:\\127.0.0.1/`, `http://127.0.0.1%00.8.8.8.8/`, `http://127.0.0.1\t/`, `http:///etc`: todos `blocked`. Único `ALLOWED`: `http://127.0.0.1:80@8.8.8.8/`, cuyo host real es `8.8.8.8` (correcto).
+
+Diferencial de parsers (urllib `urlsplit` frente a `httpx.URL`), que es el vector clásico de bypass de este tipo de guard: lo comparé en 16 URLs hostiles (`#@`, `?@`, `\@`, `%00`, `%2e`, corchetes, tab, fullwidth). Donde difieren (`http://[8.8.8.8]@127.0.0.1/`, tab, fullwidth, `。`) urllib lanza error o `httpx` lanza `InvalidURL`: nunca urllib dice "público" mientras httpx conecta a otro host. Sin bypass.
+
+OPML (`_is_public_http`): `2130706433`, `0x7f.1`, `127.1`, `0177.0.0.1`, `0`, `[::1]`, `[::ffff:127.0.0.1]`, `LOCALHOST`, `a.example@127.0.0.1`: `False`. `http://localhost./`: `True` (ver N4; el worker lo bloquea al descargar).
+
+Otros sitios que descargan: `grep -rn "client.get\|follow_redirects\|urlopen\|requests" backend/now` solo encuentra `ingest._get_guarded` (con `follow_redirects=False`) y `reader._get` (idem) más los proveedores LLM (hosts fijos). `feedparser.parse` recibe `resp.content` (bytes): comprobé con un servidor local en 127.0.0.1 que `feedparser.parse(b"http://127.0.0.1:PORT/internal")` no hace petición (`hits=[]`, bozo), mientras que con `str` sí la haría (`hits=['/internal']`, y leyó el título `INTERNAL-SECRET`). Hoy es seguro; queda frágil: si alguien pasa `resp.text`, reaparece un SSRF sin guard.
+
+`/read` (reader): redirección a `http://127.0.0.1/x` -> `ReaderRefused redirect to another host`; URLs directas `https://2130706433/x`, `https://[::1]/x`, `http://localhost/x` -> `ReaderRefused non-public address`.
+
+Observaciones nuevas de F2:
+
+| id | severidad | archivo:línea | qué | escenario | arreglo |
+|----|-----------|---------------|-----|-----------|---------|
+| N2 | Menor | `reader.py:43-50`, `ingest.py:97` | `httpx` lanza `InvalidURL` (no es `httpx.HTTPError`) incluso con `follow_redirects=False` cuando la `Location` es inválida (`javascript:alert(1)`; verificado). En ingesta lo contiene `ingest_sources` (fuente con backoff y `unexpected InvalidURL`), pero en `/read` se escapa: `fetch_reader javascript:alert(1) -> InvalidURL`, que FastAPI devuelve como 500. | Una página de una fuente `reader_transient` que redirige con una `Location` rara provoca 500 en cada `/read` de esa URL (latente: hoy todas son `link_only`). | Capturar `httpx.InvalidURL` junto con `httpx.HTTPError` en `reader._get`/`fetch_reader` y en `fetch_feed`. |
+| N3 | Menor | `netguard.py:36-39` | Solo se desenvuelve `ipv4_mapped`; los prefijos NAT64 `64:ff9b::/96` y SIIT `::ffff:0:a.b.c.d` quedan como "globales" (verificado: `64:ff9b::7f00:1 -> True`, `::ffff:0:127.0.0.1 -> True`). | En una red IPv6-only con DNS64/NAT64, un nombre con AAAA `64:ff9b::a00:1` alcanza `10.0.0.1` a través de la pasarela y el guard lo deja pasar. Requiere ese tipo de red. | Denegar `64:ff9b::/96` y `::ffff:0:0/96` (o desenvolver su IPv4 y volver a evaluar). |
+| N4 | Menor | `opml.py` (`_is_public_http`) | El prefiltro del OPML deja pasar `localhost.` (con punto final; verificado `True`). No hay agujero: el worker lo bloquea al descargar (`blocked: non-public address`), pero la fuente queda guardada y reintentada con backoff para siempre. | Basura permanente en `sources`. | Reutilizar `netguard.is_public_host` en el import (resolviendo con timeout) o quitar el punto final antes de comparar. |
+
+### F3: arreglado
+
+Probado con `TestClient` contra `now_test` (`r4.py`), contando filas de `sources` después de cada intento:
+
+- Sin token configurado (`admin_token=None`): sin cabecera, `Bearer ` vacío y `Bearer ` + token vacío devuelven `403` y `rows=0`. Con `admin_token=""` ocurre lo mismo (cierra por defecto).
+- Con token `s3cret`: sin cabecera `401`; `Bearer nope` `401`; `bearer s3cret` (minúscula) `401`; `Basic ...` `401`; `Bearer s3cret1` `401`; en todos `rows` no cambia. Con `Bearer s3cret`: `200 {'created': 3}`.
+- Tope: 200 feeds devuelve `200` (197 creados y 3 omitidos, `rows=200`); 201 devuelve `413 too many feeds (max 200 per request)`; 5000 devuelve `413`; `rows` queda en 200 (el 413 ocurre antes de escribir).
+- Cuerpo de 1,1 MB sin cabecera: `401` (la autenticación se evalúa antes de leer el cuerpo).
+- Otras rutas de escritura: `grep -n "@app\.\(post\|put\|delete\|patch\)" api.py` solo encuentra `/sources/opml`; `PUT`/`DELETE`/`PATCH` sobre `/sources/opml` y `/sources` devuelven `405`. Rutas montadas: `/digest`, `/stories`, `/stories/{id}`, `/sources`, `/sources/opml` (POST), `/read`, más `/docs` y `/openapi.json`. `/read` no escribe en BD. El camino anónimo ya no escribe nada.
+- `Settings.admin_token` usa `repr=False` y se compara con `hmac.compare_digest`.
+
+Observación menor (N5, informativa): `Authorization: s3cret` (sin `Bearer `) también se acepta (`removeprefix` solo quita el prefijo si está; verificado `200`). No es un bypass, porque exige el token, pero la comprobación es más laxa de lo documentado; y no hay límite de intentos fallidos (el token debe ser largo y aleatorio).
+
+### Hallazgo nuevo derivado de F1
+
+| id | severidad | archivo:línea | qué | escenario | arreglo |
+|----|-----------|---------------|-----|-----------|---------|
+| N1 | Menor | `ingest.py:208-243` (`store_items`), `ingest.py:289-300` | Un carácter NUL en `title` o `summary` (feedparser lo entrega: `a&#0;b` -> `'a\x00b'`) hace que Postgres rechace el INSERT con `DataError` (verificado en título y en extracto). La contención lo aísla por fuente, pero revierte todo el feed: en la prueba el artículo válido `https://bad.example/1` del mismo feed tampoco se guardó (`bad` quedó con `failures=1` y backoff). | Una sola entrada sucia en un feed curado silencia esa fuente entera (backoff creciente hasta 6 h) hasta que el ítem salga del feed. No afecta a las demás fuentes. | Quitar `\x00` de `title`/`guid`/`summary` al ingerir y envolver cada ítem en `session.begin_nested()` para que uno malo no revierta el resto. |
+
+### Resumen de la re-revisión
+
+F1, F2 y F3 están resueltos y no encontré bypass del guard SSRF (formas numéricas, userinfo, punto final, mayúsculas, IDN/fullwidth, redirecciones relativas o sin esquema, 3xx sin redirección, diferencial urllib/httpx). Los hallazgos nuevos son todos Menores (N1-N5) y ninguno reabre un Crítico. Siguen abiertos, ya conocidos: F6 (`enrich`/`normalize`/`embed` sin contención; `KeyError` e `IndexError` aún abortan `run_cycle`), F4, F5 y el resto de F7-F18.
