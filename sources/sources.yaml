@@ -1,0 +1,200 @@
+# Registro de fuentes de NOW. CC BY-NC-SA 4.0. Esquema: sources/SCHEMA.md
+# access_policy se mantiene en link_only hasta revisar robots.txt y términos de cada sitio.
+# Las feed_url no se han verificado en vivo; el worker reporta las que fallen.
+sources:
+- id: bbc-world
+  name: BBC News (World)
+  country: GB
+  language: en
+  type: public
+  ownership: Emisora pública financiada por canon (licence fee)
+  editorial_line: Generalista; se rige por una carta de imparcialidad institucional.
+  quality: high
+  provenance: Borrador del agente a partir de la descripción pública del propio medio; pendiente de revisión
+    por Javier
+  access_policy: link_only
+  feed_url: http://feeds.bbci.co.uk/news/world/rss.xml
+- id: dw-english
+  name: Deutsche Welle (English)
+  country: DE
+  language: en
+  type: public
+  ownership: Emisora internacional financiada con presupuesto federal alemán
+  editorial_line: Generalista con foco europeo; independencia editorial garantizada por ley.
+  quality: high
+  provenance: Borrador del agente a partir de la descripción pública del propio medio; pendiente de revisión
+    por Javier
+  access_policy: link_only
+  feed_url: https://rss.dw.com/rdf/rss-en-all
+- id: npr-news
+  name: NPR News
+  country: US
+  language: en
+  type: public
+  ownership: Organización sin fines de lucro con financiamiento mixto (donaciones, patrocinio, estaciones
+    miembro)
+  editorial_line: Generalista de radio pública estadounidense.
+  quality: high
+  provenance: Borrador del agente a partir de la descripción pública del propio medio; pendiente de revisión
+    por Javier
+  access_policy: link_only
+  feed_url: https://feeds.npr.org/1001/rss.xml
+- id: un-news
+  name: UN News
+  country: INT
+  language: en
+  type: public
+  ownership: Naciones Unidas (organismo intergubernamental)
+  editorial_line: Cobertura institucional de la ONU; refleja la agenda de sus agencias.
+  quality: medium
+  provenance: Borrador del agente a partir de la descripción pública del propio medio; pendiente de revisión
+    por Javier
+  access_policy: link_only
+  feed_url: https://news.un.org/feed/subscribe/en/news/all/rss.xml
+- id: aljazeera-english
+  name: Al Jazeera English
+  country: QA
+  language: en
+  type: state
+  ownership: Red de propiedad estatal catarí
+  editorial_line: Generalista con fuerte cobertura de Medio Oriente y el Sur Global; financiada por el
+    Estado de Catar.
+  quality: medium
+  provenance: Borrador del agente a partir de la descripción pública del propio medio; pendiente de revisión
+    por Javier
+  access_policy: link_only
+  feed_url: https://www.aljazeera.com/xml/rss/all.xml
+- id: france24-english
+  name: France 24 (English)
+  country: FR
+  language: en
+  type: state
+  ownership: Medio público francés financiado por el Estado
+  editorial_line: Generalista internacional con perspectiva francófona.
+  quality: medium
+  provenance: Borrador del agente a partir de la descripción pública del propio medio; pendiente de revisión
+    por Javier
+  access_policy: link_only
+  feed_url: https://www.france24.com/en/rss
+- id: guardian-world
+  name: The Guardian (World)
+  country: GB
+  language: en
+  type: private
+  ownership: Propiedad de The Guardian Media Group, controlada por Scott Trust
+  editorial_line: Diario de línea liberal-progresista según su propia declaración editorial; financiado
+    por lectores y donaciones.
+  quality: high
+  provenance: Borrador del agente a partir de la descripción pública del propio medio; pendiente de revisión
+    por Javier
+  access_policy: link_only
+  feed_url: https://www.theguardian.com/world/rss
+- id: propublica
+  name: ProPublica
+  country: US
+  language: en
+  type: independent
+  ownership: Redacción sin fines de lucro financiada por donaciones
+  editorial_line: Periodismo de investigación de interés público.
+  quality: high
+  provenance: Borrador del agente a partir de la descripción pública del propio medio; pendiente de revisión
+    por Javier
+  access_policy: link_only
+  feed_url: https://feeds.propublica.org/propublica/main
+- id: global-voices
+  name: Global Voices
+  country: INT
+  language: en
+  type: independent
+  ownership: Comunidad de periodistas ciudadanos y traductores, sin fines de lucro
+  editorial_line: Voces locales y blogueras de todo el mundo, con énfasis en medios ciudadanos y libertad
+    de expresión.
+  quality: medium
+  provenance: Borrador del agente a partir de la descripción pública del propio medio; pendiente de revisión
+    por Javier
+  access_policy: link_only
+  feed_url: https://globalvoices.org/feed/
+- id: the-conversation
+  name: The Conversation (Global)
+  country: AU
+  language: en
+  type: independent
+  ownership: Organización sin fines de lucro con apoyo de universidades
+  editorial_line: Análisis escrito por académicos sobre la actualidad.
+  quality: high
+  provenance: Borrador del agente a partir de la descripción pública del propio medio; pendiente de revisión
+    por Javier
+  access_policy: link_only
+  feed_url: https://theconversation.com/global/articles.atom
+- id: rest-of-world
+  name: Rest of World
+  country: US
+  language: en
+  type: specialized
+  ownership: Redacción sin fines de lucro financiada por donaciones
+  editorial_line: Tecnología fuera de Estados Unidos y Europa occidental.
+  quality: high
+  provenance: Borrador del agente a partir de la descripción pública del propio medio; pendiente de revisión
+    por Javier
+  access_policy: link_only
+  feed_url: https://restofworld.org/feed/
+- id: ars-technica
+  name: Ars Technica
+  country: US
+  language: en
+  type: specialized
+  ownership: Propiedad de Condé Nast
+  editorial_line: Tecnología, ciencia y políticas públicas, con lectores técnicos.
+  quality: high
+  provenance: Borrador del agente a partir de la descripción pública del propio medio; pendiente de revisión
+    por Javier
+  access_policy: link_only
+  feed_url: https://feeds.arstechnica.com/arstechnica/index
+- id: 404-media
+  name: 404 Media
+  country: US
+  language: en
+  type: independent
+  ownership: Cooperativa de periodistas financiada por suscripciones
+  editorial_line: Tecnología, vigilancia y cultura de internet, de línea crítica con la industria.
+  quality: medium
+  provenance: Borrador del agente a partir de la descripción pública del propio medio; pendiente de revisión
+    por Javier
+  access_policy: link_only
+  feed_url: https://www.404media.co/rss/
+- id: ansa-english
+  name: ANSA (English)
+  country: IT
+  language: en
+  type: agency
+  ownership: Cooperativa de editores de diarios italianos
+  editorial_line: Agencia de noticias italiana; cable de ritmo rápido.
+  quality: high
+  provenance: Borrador del agente a partir de la descripción pública del propio medio; pendiente de revisión
+    por Javier
+  access_policy: link_only
+  feed_url: https://www.ansa.it/english/news/english_nr_rss.xml
+- id: xinhua-english
+  name: Xinhua (English)
+  country: CN
+  language: en
+  type: agency
+  ownership: Agencia estatal de China
+  editorial_line: Agencia oficial del gobierno chino; refleja la posición del Estado.
+  quality: medium
+  provenance: Borrador del agente a partir de la descripción pública del propio medio; pendiente de revisión
+    por Javier
+  access_policy: link_only
+  feed_url: http://www.xinhuanet.com/english/rss/worldrss.xml
+- id: mongabay
+  name: Mongabay
+  country: US
+  language: en
+  type: specialized
+  ownership: Organización sin fines de lucro financiada por donaciones
+  editorial_line: Conservación y medio ambiente, con foco en regiones tropicales.
+  quality: high
+  provenance: Borrador del agente a partir de la descripción pública del propio medio; pendiente de revisión
+    por Javier
+  access_policy: link_only
+  feed_url: https://news.mongabay.com/feed/
