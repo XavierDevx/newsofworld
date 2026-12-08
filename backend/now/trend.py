@@ -61,4 +61,6 @@ def trend_score(story: StoryStats, now: datetime) -> float:
     span_h = max((story.last_published_at - story.first_published_at).total_seconds() / 3600, 1.0)
     velocity = min(n / span_h, VELOCITY_CAP) / VELOCITY_CAP
     age_h = max((now - story.last_published_at).total_seconds() / 3600, 0.0)
-    return math.log2(1 + n) * (1 + velocity) * story.quality * 0.5 ** (age_h / HALF_LIFE_HOURS)
+    return float(
+        math.log2(1 + n) * (1 + velocity) * story.quality * 0.5 ** (age_h / HALF_LIFE_HOURS)
+    )
