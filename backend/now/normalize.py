@@ -1,0 +1,104 @@
+"""Normalization: language, agency attribution and syndication fingerprint."""
+
+import hashlib
+import re
+import unicodedata
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from langdetect import DetectorFactory, LangDetectException, detect
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from now.ingest import EXTRACT_MAX, FeedItem, _extract
+from now.models import Article
+from now.registry import SourceEntry
+from now.urls import canonicalize_url
+
+DetectorFactory.seed = 0
+
+AGENCIES = (
+    "Reuters",
+    "AFP",
+    "AP",
+    "EFE",
+    "ANSA",
+    "Xinhua",
+    "Bloomberg",
+    "DPA",
+    "Kyodo",
+    "TASS",
+    "Anadolu",
+)
+_NAMES = "|".join(AGENCIES)
+_PATTERNS = (
+    re.compile(rf"\((?P<a>{_NAMES})\)"),
+    re.compile(
+        rf"(?:según|segun|via|by|source:|con información de)\s+(?P<a>{_NAMES})(?![A-Za-z])",
+        re.IGNORECASE,
+    ),
+)
+
+
+@dataclass
+class ArticleDraft:
+    title: str
+    canonical_url: str
+    published_at: datetime
+    lang: str | None
+    extract: str
+    agency: str | None
+    syndication_key: str
+
+
+def detect_agency(text: str) -> str | None:
+    for pat in _PATTERNS:
+        m = pat.search(text)
+        if m:
+            found = m.group("a")
+            return next((a for a in AGENCIES if a.lower() == found.lower()), found)
+    return None
+
+
+def _norm(text: str) -> str:
+    text = unicodedata.normalize("NFKC", text).lower()
+    text = re.sub(r"[^\w\s]", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def syndication_key(title: str, extract: str) -> str:
+    body = _norm(extract)
+    basis = body[:200] if len(body) >= 40 else _norm(title)
+    return hashlib.sha256(basis.encode("utf-8")).hexdigest()
+
+
+def _lang(text: str, fallback: str | None) -> str | None:
+    try:
+        return detect(text) if text.strip() else fallback
+    except LangDetectException:
+        return fallback
+
+
+def normalize_item(item: FeedItem, source: SourceEntry) -> ArticleDraft:
+    extract = _extract(item.summary)
+    return ArticleDraft(
+        title=item.title,
+        canonical_url=canonicalize_url(item.url),
+        published_at=item.published_at or datetime.now(UTC),
+        lang=_lang(f"{item.title}. {extract}", source.language),
+        extract=extract[:EXTRACT_MAX],
+        agency=detect_agency(f"{item.title} {extract}"),
+        syndication_key=syndication_key(item.title, extract),
+    )
+
+
+def normalize_pending(session: Session, sources: dict[str, SourceEntry]) -> int:
+    """Fill lang, agency and syndication_key on articles not yet normalized."""
+    rows = session.scalars(select(Article).where(Article.syndication_key.is_(None))).all()
+    for art in rows:
+        src = sources.get(art.source_id)
+        art.lang = _lang(f"{art.title}. {art.extract}", src.language if src else None)
+        art.agency = detect_agency(f"{art.title} {art.extract}")
+        art.syndication_key = syndication_key(art.title, art.extract)
+    session.commit()
+    return len(rows)
