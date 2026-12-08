@@ -4,7 +4,7 @@ Lee primero `docs/superpowers/specs/2026-12-07-now-design.md`. Es el diseño apr
 
 ## Estado
 
-Diseño aprobado el 2026-12-08. No hay código. Plan de la Fase 1 escrito en `docs/superpowers/plans/2026-12-08-now-fase1-nucleo.md`, **pendiente de revisión de Javier**: no empieces a construir hasta que lo apruebe. La estrategia ya está decidida (`.claude/skills/elegir-estrategia-desarrollo/references/casos.md`).
+Diseño aprobado. **Tareas 1 a 7 del plan de la Fase 1 hechas** (rama `fase-1-nucleo`). Retoma desde la Tarea 8 leyendo `docs/HANDOFF.md` y `docs/revisiones/ledger-fase1.md`. Estrategia decidida en `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`.
 
 ## Idea central
 
