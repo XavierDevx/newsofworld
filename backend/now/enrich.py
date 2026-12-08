@@ -36,7 +36,8 @@ def content_hash(articles: list[ArticleRow]) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def enrich_story(session: Session, provider: LLMProvider, story_id: int) -> None:
+def enrich_story(session: Session, provider: LLMProvider, story_id: int) -> bool:
+    """True when a summary was written; False when the story is empty or the cache is current."""
     rows = session.scalars(
         select(Article)
         .where(Article.story_id == story_id)
@@ -44,7 +45,7 @@ def enrich_story(session: Session, provider: LLMProvider, story_id: int) -> None
         .limit(MAX_ARTICLES)
     ).all()
     if not rows:
-        return
+        return False
     articles = [
         ArticleRow(
             a.id, a.source_id, a.title, a.extract, a.published_at, a.agency, a.syndication_key
@@ -54,7 +55,7 @@ def enrich_story(session: Session, provider: LLMProvider, story_id: int) -> None
     digest = content_hash(articles)
     existing = session.get(StorySummaryRow, story_id)
     if existing is not None and existing.content_hash == digest:
-        return
+        return False
     summary = summarize_story(provider, articles)
     payload = to_public_json(summary, {a.id for a in articles})
     if existing is None:
@@ -62,3 +63,4 @@ def enrich_story(session: Session, provider: LLMProvider, story_id: int) -> None
     else:
         existing.content_hash, existing.summary_json = digest, payload
     session.commit()
+    return True

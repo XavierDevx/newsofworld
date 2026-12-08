@@ -5,7 +5,6 @@ import os
 import re
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import Annotated, Any
 
 import httpx
@@ -14,6 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
+from now.config import Settings
 from now.db import get_engine
 from now.models import Article, Source, Story
 from now.models import StorySummary as StorySummaryRow
@@ -296,6 +296,5 @@ def create_app(
 
 
 def create_app_from_env() -> FastAPI:
-    default = Path(__file__).resolve().parents[2] / "sources" / "sources.yaml"
-    registry = load_registry(Path(os.environ.get("NOW_SOURCES", str(default))))
-    return create_app(get_engine(), registry)
+    settings = Settings.from_env(os.environ)
+    return create_app(get_engine(settings.database_url), load_registry(settings.sources_path))
