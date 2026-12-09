@@ -20,6 +20,14 @@ A new route and a change of the header (DESIGN.md), and a change to the source r
 
 Frontend only (no API change): `HomePage` (`/`), `/digest` for the list, `Loading`/`LoadingMark`, the splash in `index.html`, `summarizeSources`/`countryName` in `lib.ts`, header Home / Digest / Settings. Tests: 43 unit, 80 end to end (including axe on the Home and on the loading screens, the splash with the bundle held back, reduced motion, the old addresses, a failing `/sources`); mutation-checked (redirect, the animation, the splash). Found by looking at screenshots and fixed: the manifesto was hyphenated mid-word on a phone, and the country list stuck to the sentence above it. Backend: nothing yet; the sources wait for Javier's feed check (`backend/scripts/candidates_task17.txt`).
 
+## Sources, after Javier's check (2026-12-09)
+
+35 feeds entered the registry (127 in all: 67 English, 53 Spanish, 7 Portuguese; 14 Chilean). Profiles are agent drafts, ownership "to be verified" where unsure, quality `medium` except The Guardian (Culture), which copies The Guardian (World). Left out: Omicrono (404), El Androide Libre (200, not a feed), VentureBeat (429), Kotaku (403), CBC World (curl failed), The Hindu (404). Accepted limits: Culto and The Guardian (Culture) share a newsroom with La Tercera and The Guardian (World), and several Webedia, Future and Penske brands may share material, so they can count as separate origins; ScienceDaily largely republishes press releases that other outlets also carry; Pisapapeles is `INT` because its country is unknown; the profiles were not reviewed by anyone but the agent that wrote them.
+
+## Gemini usage (Javier's screenshot, 2026-12-09, free tier, Gemini 3.5 Flash Lite)
+
+One day: 64 requests, 23,659 input and 10,312 output tokens, two bursts of 30 requests (two worker cycles), one transient 503 and a 100 % success rate otherwise. About 370 input and 160 output tokens per request. That is tiny: no cost today and no sign that a cheaper model is needed. What would hit a limit first is the number of requests per day, not tokens (see the "Límite de frecuencia" page); an hourly worker would be up to about 24 cycles of at most 30 requests.
+
 ## Not decided / open
 
 - "Se despliega ahora por hora": `.github/workflows/worker.yml` on `main` still says every three hours. If he wants the worker hourly, that is a one-line change, and it triples the Gemini calls (each summary now costs twice the output tokens). Asked, not changed.

@@ -5,6 +5,10 @@
 # checked them from his computer, and none of the 66 has been fetched from the runner yet (some hosts
 # may refuse GitHub's addresses: a routine, report-only failure). The 10 sports feeds of Task 14
 # (2026-12-09) were checked the same way (scripts/check_feeds.sh, HTTP 200, https, a feed).
+# Task 17 (2026-12-09): 35 more feeds (11 Spanish, 24 English) from Javier's list and from English
+# complements, each answered HTTP 200 with a feed when Javier ran scripts/check_feeds.sh. Failed and left out:
+# Omicrono (404), El Androide Libre (HTTP 200 but not a feed), VentureBeat (429), Kotaku (403), CBC World (curl
+# failed), The Hindu (404); Fotech could not be identified. Pisapapeles has no known country: marked INT.
 # Provenance: every profile is an agent draft from general knowledge, pending review by Javier.
 # Several outlets of one owner are separate entries on purpose (different brands and newsrooms), but a
 # second-language edition of an outlet already listed (BBC Mundo, France 24 en español, UN News en español,
@@ -1026,3 +1030,388 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.skysports.com/rss/12040
+- id: motorpasion
+  name: Motorpasión
+  country: ES
+  language: es
+  type: specialized
+  ownership: Privately owned (Webedia group)
+  editorial_line: Cars, motorcycles and mobility news in Spanish.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://feeds.weblogssl.com/motorpasion
+- id: pisapapeles
+  name: Pisapapeles
+  country: INT
+  language: es
+  type: specialized
+  ownership: Independent site (owner and country to be verified)
+  editorial_line: Technology and internet news in Spanish; the outlet's country is not known to the agent that wrote this profile, so it is marked international until Javier checks it.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.pisapapeles.net/feed
+- id: applesfera
+  name: Applesfera
+  country: ES
+  language: es
+  type: specialized
+  ownership: Privately owned (Webedia group)
+  editorial_line: News, reviews and guides about Apple products and services, in Spanish.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://feeds.weblogssl.com/applesfera
+- id: sensacine
+  name: SensaCine
+  country: ES
+  language: es
+  type: specialized
+  ownership: Spanish edition of the AlloCiné film portal (owner to be verified)
+  editorial_line: Film, series and television news and reviews; the Spanish edition of a French film portal, with its own Spanish-language articles.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.sensacine.com/rss/noticias.xml
+- id: vandal
+  name: Vandal
+  country: ES
+  language: es
+  type: specialized
+  ownership: Privately owned (owner to be verified)
+  editorial_line: Video game news, reviews and guides in Spanish.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://vandal.elespanol.com/xml.cgi
+- id: culto-latercera
+  name: Culto (La Tercera)
+  country: CL
+  language: es
+  type: private
+  ownership: Privately owned (Copesa group, Chile); a section of La Tercera
+  editorial_line: Culture, entertainment and ideas section of a general-interest national daily. Same newsroom and owner as La Tercera, listed separately because it has its own feed, an accepted limit of the independent-source count.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.latercera.com/arc/outboundfeeds/rss/category/culto/?outputType=xml
+- id: genbeta
+  name: Genbeta
+  country: ES
+  language: es
+  type: specialized
+  ownership: Privately owned (Webedia group)
+  editorial_line: Software, apps and internet news and guides in Spanish.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://feeds.weblogssl.com/genbeta
+- id: tvline
+  name: TVLine
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (Penske Media; to be verified)
+  editorial_line: Television news, ratings and episode coverage.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://tvline.com/feed/
+- id: chocale
+  name: Chócale
+  country: CL
+  language: es
+  type: specialized
+  ownership: Privately owned (owner to be verified)
+  editorial_line: Entertainment and pop-culture news in Chile.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.chocale.cl/feed/
+- id: nintenderos
+  name: Nintenderos
+  country: ES
+  language: es
+  type: specialized
+  ownership: Independent site (owner to be verified)
+  editorial_line: News and reviews about Nintendo games and consoles, in Spanish.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.nintenderos.com/feed/
+- id: hipertextual
+  name: Hipertextual
+  country: ES
+  language: es
+  type: specialized
+  ownership: Privately owned (owner to be verified)
+  editorial_line: Technology, science and culture news in Spanish.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://hipertextual.com/feed
+- id: engadget
+  name: Engadget
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (Yahoo; parent company to be verified)
+  editorial_line: Consumer electronics and technology news and reviews.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.engadget.com/rss.xml
+- id: 9to5mac
+  name: 9to5Mac
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (owner to be verified)
+  editorial_line: News and reviews about Apple products and services.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://9to5mac.com/feed/
+- id: 9to5google
+  name: 9to5Google
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (owner to be verified)
+  editorial_line: News and reviews about Google, Android and Pixel products.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://9to5google.com/feed/
+- id: macrumors
+  name: MacRumors
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (owner to be verified)
+  editorial_line: Apple news and rumours; rumours are labelled as such by the outlet.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://feeds.macrumors.com/MacRumors-All
+- id: android-authority
+  name: Android Authority
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (owner to be verified)
+  editorial_line: News, reviews and guides about Android phones and apps.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.androidauthority.com/feed/
+- id: the-register
+  name: The Register
+  country: GB
+  language: en
+  type: specialized
+  ownership: Privately owned (owner to be verified)
+  editorial_line: Enterprise IT, software and technology news with a sceptical house style.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.theregister.com/headlines.atom
+- id: mit-tech-review
+  name: MIT Technology Review
+  country: US
+  language: en
+  type: specialized
+  ownership: Owned by the Massachusetts Institute of Technology (to be verified)
+  editorial_line: Technology news and analysis from a university-owned magazine.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.technologyreview.com/feed/
+- id: ieee-spectrum
+  name: IEEE Spectrum
+  country: US
+  language: en
+  type: specialized
+  ownership: Published by the IEEE, a non-profit professional association
+  editorial_line: Engineering and technology news and features for a technical readership.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://spectrum.ieee.org/feeds/feed.rss
+- id: ign
+  name: IGN
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (Ziff Davis; to be verified)
+  editorial_line: Video game, film and television news and reviews.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://feeds.feedburner.com/ign/all
+- id: polygon
+  name: Polygon
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (owner to be verified)
+  editorial_line: Video game news, reviews and culture.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.polygon.com/rss/index.xml
+- id: eurogamer
+  name: Eurogamer
+  country: GB
+  language: en
+  type: specialized
+  ownership: Privately owned (owner to be verified)
+  editorial_line: Video game news and reviews.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.eurogamer.net/feed
+- id: pc-gamer
+  name: PC Gamer
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (Future plc; to be verified)
+  editorial_line: PC game news, reviews and hardware coverage.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.pcgamer.com/rss/
+- id: nintendo-life
+  name: Nintendo Life
+  country: GB
+  language: en
+  type: specialized
+  ownership: Privately owned (owner to be verified)
+  editorial_line: News and reviews about Nintendo games and consoles.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.nintendolife.com/feeds/latest
+- id: indiewire
+  name: IndieWire
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (Penske Media; to be verified)
+  editorial_line: Film and television news, criticism and industry coverage.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.indiewire.com/feed/
+- id: collider
+  name: Collider
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (owner to be verified)
+  editorial_line: Film and television news, reviews and interviews.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://collider.com/feed/
+- id: guardian-culture
+  name: The Guardian (Culture)
+  country: GB
+  language: en
+  type: private
+  ownership: Owned by Guardian Media Group, controlled by the Scott Trust
+  editorial_line: Culture section (film, music, books, stage, art) of a daily with a liberal-progressive editorial line by its own statement. Same newsroom and owner as The Guardian (World), listed separately because it has its own feed, an accepted limit of the independent-source count.
+  quality: high
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.theguardian.com/culture/rss
+- id: motor1
+  name: Motor1
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (owner to be verified)
+  editorial_line: Car news, reviews and industry coverage.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.motor1.com/rss/articles/all/
+- id: carscoops
+  name: Carscoops
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (owner to be verified)
+  editorial_line: Car news and spy photos.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.carscoops.com/feed/
+- id: new-scientist
+  name: New Scientist
+  country: GB
+  language: en
+  type: specialized
+  ownership: Privately owned (owner to be verified)
+  editorial_line: Science and technology news from a weekly magazine.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.newscientist.com/feed/home/
+- id: sciencedaily
+  name: ScienceDaily
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (owner to be verified)
+  editorial_line: Science news largely rewritten from press releases of universities and research institutes; several outlets may carry the same release.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.sciencedaily.com/rss/all.xml
+- id: fortune
+  name: Fortune
+  country: US
+  language: en
+  type: private
+  ownership: Privately owned (owner to be verified)
+  editorial_line: Business news magazine on companies, markets, leadership and the economy.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://fortune.com/feed/
+- id: independent-world
+  name: The Independent (World)
+  country: GB
+  language: en
+  type: private
+  ownership: Privately owned (owner to be verified)
+  editorial_line: General-interest online daily; world news section.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.independent.co.uk/news/world/rss
+- id: sky-news-world
+  name: Sky News (World)
+  country: GB
+  language: en
+  type: private
+  ownership: Privately owned (Sky group, Comcast; to be verified)
+  editorial_line: Rolling television and online news; world section.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://feeds.skynews.com/feeds/rss/world.xml
+- id: abc-au-world
+  name: ABC News Australia (World)
+  country: AU
+  language: en
+  type: public
+  ownership: Public broadcaster funded by the Australian government
+  editorial_line: General-interest news from the national public broadcaster of Australia; bound by an editorial policy that requires impartiality.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.abc.net.au/news/feed/2942460/rss.xml

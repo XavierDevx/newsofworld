@@ -3,6 +3,10 @@
 # A line enters sources/sources.yaml only after scripts/check_feeds.sh shows "200  https  feed" for it
 # from Javier's computer:   backend/scripts/check_feeds.sh backend/scripts/candidates_task17.txt
 #
+# Result of Javier's run (2026-12-09): all answered "200 https feed" EXCEPT omicrono (404), el-androide-libre
+# (200, not a feed), venturebeat (429), kotaku (403), cbc-world (curl failed), the-hindu-world (404). The rest
+# are in sources/sources.yaml. A failed one can be tried again with another address.
+#
 # --- Javier's list (Spanish) ---
 omicrono            https://www.elespanol.com/omicrono/rss/
 el-androide-libre   https://elandroidelibre.elespanol.com/feed
