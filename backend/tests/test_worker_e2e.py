@@ -130,6 +130,7 @@ def test_cycle_survives_failing_feed_and_llm_error(
     )
     assert len(report.errors) == 2
     assert any("c" in e for e in report.errors) and any("enrich" in e for e in report.errors)
+    assert report.enrich_attempted == 1  # the denominator of the exit policy (worker.exit_code)
     # the next cycle retries the summary even though there are no new articles
     retry = run_cycle(settings, Web(down={"c.example"}).client(), FakeProvider())
     assert retry.enriched == 1

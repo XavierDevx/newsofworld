@@ -60,7 +60,7 @@ In the repository, Settings, Environments: create **`production`** and restrict 
 
 The worker installs from hashed locks (`backend/requirements-worker.txt`, `backend/requirements-torch.txt`); regenerate them with `backend/scripts/lock.sh` when `backend/pyproject.toml` changes, and review the diff.
 
-Then Actions, `worker`, Run workflow. The last line of the log is a JSON report (`fetched`, `new_articles`, `new_stories`, `enriched`, `errors`). A feed that fails is listed and is routine; the run fails (exit 1) only when a stage or the whole cycle fails, and with exit 2 when a variable is missing (`DATABASE_URL`, the LLM key and so on; it says which). After that it runs every three hours.
+Then Actions, `worker`, Run workflow. The last line of the log is a JSON report (`fetched`, `new_articles`, `new_stories`, `enriched`, `errors`). A feed that fails is listed and is routine, and so are a few stories whose summary failed (a rate limit, an output that did not validate): the report lists them as `enrich story N: <class>`. The run fails (exit 1) when a stage or the whole cycle fails, when every feed fails, or when **more than half** of the stories it tried to summarise failed (a dead key or a wrong model name fails all of them), and with exit 2 when a variable is missing (`DATABASE_URL`, the LLM key and so on; it says which). After that it runs every three hours.
 
 The log is public in a public repository. The report holds counts and error classes; a failure prints the error class only, never a message with the database host or user.
 

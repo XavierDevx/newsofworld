@@ -44,3 +44,43 @@ def _boom(*_args: object, **_kwargs: object) -> None:
     raise OperationalError(
         "SELECT 1", {}, Exception('connection to server at "db.internal.example"')
     )
+
+
+def _report(attempted: int, errors: list[str]) -> worker.CycleReport:
+    return worker.CycleReport(enrich_attempted=attempted, errors=errors)
+
+
+def test_routine_problems_keep_the_run_green() -> None:
+    """A feed that fails and a minority of failed summaries (a 429, an output that did not
+    validate) are listed in the report but are not a failed run."""
+    errors = ["feed un-news: HTTP 404"] + [f"enrich story {i}: HTTPStatusError" for i in (1, 2, 3)]
+    assert worker.exit_code(_report(30, errors)) == 0
+    assert worker.exit_code(_report(0, [])) == 0
+
+
+@pytest.mark.parametrize(
+    ("attempted", "failed", "expected"),
+    [(30, 15, 0), (30, 16, 1), (30, 30, 1), (1, 1, 1), (2, 1, 0)],
+)
+def test_run_fails_only_when_most_summaries_fail(
+    attempted: int, failed: int, expected: int
+) -> None:
+    """Exactly half is still routine; more than half (a dead key, a wrong model name) is not."""
+    errors = [f"enrich story {i}: HTTPStatusError" for i in range(failed)]
+    assert worker.exit_code(_report(attempted, errors)) == expected
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        "all feeds failed",
+        "stage enrich: OperationalError",
+        "stage cluster: ValueError",
+        "cycle aborted: OperationalError",
+        "lock lost: cycle stopped",
+        "another cycle is running",
+    ],
+)
+def test_any_stage_or_cycle_failure_still_fails_the_run(error: str) -> None:
+    """Even with every summary fine, a failed stage or cycle is never routine."""
+    assert worker.exit_code(_report(30, [error])) == 1

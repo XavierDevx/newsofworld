@@ -26,6 +26,11 @@ log = logging.getLogger("now.worker")
 
 CYCLE_LOCK_KEY = 7_204_001  # pg advisory lock: one cycle at a time (clustering is not re-entrant)
 ENRICH_WINDOW_HOURS = 72
+# The run is red when MORE than this share of the stories it tried to summarise failed: a few
+# provider hiccups (a 429, an output that fails validation) are routine, a dead key or a wrong
+# model name fails all of them.
+ENRICH_FAIL_RATIO = 0.5
+ENRICH_ERROR_PREFIX = "enrich story "
 
 
 @dataclass
@@ -34,6 +39,7 @@ class CycleReport:
     new_articles: int = 0
     new_stories: int = 0
     enriched: int = 0
+    enrich_attempted: int = 0
     errors: list[str] = field(default_factory=list)
 
 
@@ -141,13 +147,14 @@ def _cycle(
             .order_by(Story.last_published_at.desc())
             .limit(settings.enrich_limit)
         ).all()
+        report.enrich_attempted = len(story_ids)
         for story_id in story_ids:
             try:
                 report.enriched += int(enrich_story(session, provider, story_id, trusted))
             except Exception as exc:  # noqa: BLE001 - provider errors come in many shapes
                 session.rollback()
                 # type only: never echo exception text, it may carry URLs or provider details
-                report.errors.append(f"enrich story {story_id}: {type(exc).__name__}")
+                report.errors.append(f"{ENRICH_ERROR_PREFIX}{story_id}: {type(exc).__name__}")
 
     stage("ingest", ingest)
 
@@ -197,6 +204,20 @@ def run_cycle(settings: Settings, client: httpx.Client, provider: LLMProvider) -
     return report
 
 
+def exit_code(report: CycleReport) -> int:
+    """1 when the cycle failed, 0 when it only had routine problems. Routine: a feed that fails
+    (the report lists it) and a minority of stories whose summary failed. Not routine: any other
+    error (a failed stage or cycle, all feeds down, a lock problem) or most summaries failing."""
+    enrich_failures = sum(1 for e in report.errors if e.startswith(ENRICH_ERROR_PREFIX))
+    other = [
+        e
+        for e in report.errors
+        if not e.startswith("feed ") and not e.startswith(ENRICH_ERROR_PREFIX)
+    ]
+    most_failed = enrich_failures > ENRICH_FAIL_RATIO * report.enrich_attempted
+    return 1 if other or most_failed else 0
+
+
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     quiet_http_loggers()
@@ -225,8 +246,7 @@ def main() -> int:
         print(f"cycle aborted: {type(exc).__name__}", file=sys.stderr)
         return 1
     print(json.dumps(asdict(report)))
-    # a feed that fails is routine (the report lists it); a failed stage or cycle is not
-    return 1 if any(not e.startswith("feed ") for e in report.errors) else 0
+    return exit_code(report)
 
 
 if __name__ == "__main__":
