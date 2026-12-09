@@ -171,6 +171,9 @@ Article text from reader mode, in `s1` serif at the same measure. A single line 
 ### 5.7 Empty and error states
 Say what happened and what to do, in one or two sentences, no apology, no illustration. "No stories in the last 24 hours. Check again later." / "Could not load stories. Try again." with a retry action.
 
+### 5.8 Section filter (Task 13; Javier asked for the sections, the form is mine, to confirm)
+A row of plain links under the page title of the Digest and Stories pages: World, Chile, Business, Technology, Health, Film & TV (Mundo, Chile, Negocios, Tecnología, Salud, Cine y TV). Each has a hairline `border` and the `text-2` colour; the current one is `accent`, semibold and with an `accent` border, and carries `aria-current`. Not a second navigation bar and not a drop-down: it is a filter of the list below it, so it sits with the list, not in the header (the header stays Digest, Stories, Sources, Settings). Links, not buttons, because the choice lives in the address (`?s=business`) and survives a reload and the back button. Same 44 px tap height as the header links. An empty section uses the empty-state sentence of 5.7 with the section named.
+
 ## 6. What is taken from Fluent, and what is not
 
 Taken: layered surfaces (`base`, `surface`, `sunken`); a translucent sticky header (a light `backdrop-filter` blur over `surface`, the only "acrylic" in the product); rounded corners (4 px on controls, 8 px on panels, nothing larger); a clear 2 px focus ring in `accent`; short decelerating motion; the system typeface.
@@ -223,5 +226,6 @@ A wordmark first: **NOW** set in the reading serif or drawn to match it, single 
 3. **Reading serif:** Source Serif 4, self-hosted.
 4. **Language:** interface language selectable (English or Spanish), independent of the news languages (English, Spanish, or both), section 9.1.
 5. **Theme:** follows the system; no manual control.
+6. **Section filter** (Task 13, 2026-12-09): the row of 5.8; Javier to confirm the form.
 
 Open, outside this file: the language of the summaries (end of section 9.1) needs a task document before any work on it.

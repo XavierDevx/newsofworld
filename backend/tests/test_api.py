@@ -92,15 +92,61 @@ def test_digest_only_covers_last_24h_and_ranks_by_independent_sources(
     assert ids == [broad.id, wire.id]
 
 
-def test_stories_section_filters_by_source_country(engine: Engine, session: Session) -> None:
+def test_world_section_is_everything_and_the_default(engine: Engine, session: Session) -> None:
     client, _ = setup(session, engine)
     gb = seed_story(session, 1, ["gb-a"])
     cl = seed_story(session, 1, ["cl-a"])
-    only_cl = [s["id"] for s in client.get("/stories", params={"section": "cl"}).json()["stories"]]
-    assert only_cl == [cl.id]
-    world = [s["id"] for s in client.get("/stories").json()["stories"]]
-    assert sorted(world) == sorted([gb.id, cl.id])
-    assert client.get("/stories", params={"section": "world"}).json()["stories"]
+    both = [gb.id, cl.id]
+    assert sorted(s["id"] for s in client.get("/stories").json()["stories"]) == sorted(both)
+    for path in ("/stories", "/digest"):
+        got = client.get(path, params={"section": "world"}).json()["stories"]
+        assert sorted(s["id"] for s in got) == sorted(both)
+
+
+def test_chile_section_needs_half_of_the_articles_from_chilean_outlets(
+    engine: Engine, session: Session
+) -> None:
+    """A Chilean outlet that also covers a foreign story must not pull it into the section."""
+    client, _ = setup(session, engine)
+    seed_story(session, 1, ["gb-a"], tag="foreign")
+    only_cl = seed_story(session, 2, ["cl-a"], tag="cl")
+    half = seed_story(session, 2, ["cl-a", "gb-a"], tag="half")  # exactly half: in
+    one_in_three = seed_story(session, 3, ["cl-a", "gb-a", "gb-a"], tag="third")  # a third: out
+    for path in ("/stories", "/digest"):
+        got = [s["id"] for s in client.get(path, params={"section": "chile"}).json()["stories"]]
+        assert sorted(got) == sorted([only_cl.id, half.id]), path
+        assert one_in_three.id not in got
+
+
+def test_topic_sections_return_only_stories_with_that_topic(
+    engine: Engine, session: Session
+) -> None:
+    client, _ = setup(session, engine)
+    stories = {t: seed_story(session, 1, ["gb-a"], tag=t) for t in ("business", "tech", "none")}
+    stories["business"].topic, stories["tech"].topic = "business", "tech"
+    session.commit()
+    for topic in ("business", "tech"):
+        got = client.get("/stories", params={"section": topic}).json()["stories"]
+        assert [s["id"] for s in got] == [stories[topic].id]
+        assert got[0]["topic"] == topic
+    for empty in ("health", "screen"):
+        assert client.get("/digest", params={"section": empty}).json() == {
+            "stories": [],
+            "end": True,
+        }
+    # a story with no topic is only in the world section, and its card says so
+    card = next(
+        s for s in client.get("/stories").json()["stories"] if s["id"] == stories["none"].id
+    )
+    assert card["topic"] is None
+
+
+def test_an_unknown_section_is_rejected(engine: Engine, session: Session) -> None:
+    """The old country-code form (`cl`) is gone: a fixed set, anything else is a 422."""
+    client, _ = setup(session, engine)
+    for path in ("/stories", "/digest"):
+        for bad in ("cl", "CL", "sports", "", "world "):
+            assert client.get(path, params={"section": bad}).status_code == 422, (path, bad)
 
 
 def test_story_detail_includes_source_profile_and_primary_article(

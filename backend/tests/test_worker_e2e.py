@@ -107,6 +107,9 @@ def test_cycle_from_feed_fixtures_to_enriched_story(
     ]
     assert independent_source_count(rows) == 2  # one Reuters wire (a, b) + one own report (c)
 
+    story = session.scalars(select(Story)).one()
+    assert story.topic_score is not None  # the topics stage ran between cluster and enrich
+
     summary = session.scalars(select(StorySummary)).one()
     claims = summary.summary_json["claims"]
     assert claims and all(c["supported"] for c in claims)

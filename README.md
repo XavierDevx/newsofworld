@@ -36,7 +36,7 @@ What the backend does today (Phase 1):
 flowchart LR
     R[(Source registry<br/>YAML)] --> W
     F[RSS / Atom feeds] -->|guarded fetch| W[Worker cycle]
-    W --> N[Normalize] --> E[Embed] --> C[Cluster] --> S[Summarize<br/>cited, cached]
+    W --> N[Normalize] --> E[Embed] --> C[Cluster] --> T[Topic] --> S[Summarize<br/>cited, cached]
     W <--> DB[(PostgreSQL<br/>+ pgvector)]
     S -->|only the worker<br/>calls the LLM| L{{Gemini / DeepSeek}}
     DB --> A[FastAPI<br/>read API]
@@ -135,7 +135,7 @@ The pipeline was reviewed by an independent reviewer, with the findings, fixes a
 
 | Path | Contents |
 |---|---|
-| `backend/now/` | the application: `ingest`, `normalize`, `cluster`, `trend`, `llm`, `enrich`, `worker`, `api`, `reader`, `opml`, `netguard` |
+| `backend/now/` | the application: `ingest`, `normalize`, `cluster`, `topics`, `trend`, `llm`, `enrich`, `worker`, `api`, `reader`, `opml`, `netguard` |
 | `backend/tests/` | test suite with feed fixtures |
 | `frontend/` | React + TypeScript + Vite PWA (`src/`), unit tests (Vitest) and end-to-end/accessibility tests (`tests/`, Playwright + axe) |
 | `backend/alembic/` | database migrations |
@@ -155,7 +155,7 @@ The pipeline was reviewed by an independent reviewer, with the findings, fixes a
 | 3. Media | related YouTube videos and Bluesky/Mastodon posts |
 | 4. Personalization | explainable ranking from local reading signals, metrics dashboard |
 
-Known limits are documented rather than hidden: the Gemini and DeepSeek adapters have only been tested against recorded responses, the 16 curated feed URLs have not all been verified live, and cross-lingual clustering quality is unmeasured until the labelled evaluation set exists (see [`eval/README.md`](eval/README.md)). A citation proves that the cited article exists and was shown to the model, not that it supports the claim: the check is on existence, not on entailment. The worker exits with a non-zero code only when a stage or the whole cycle fails; a feed that fails is listed in its report and is routine.
+Known limits are documented rather than hidden: the DeepSeek adapter has only been tested against recorded responses (Gemini has run live), most curated feed URLs have only been checked by the first worker run, the topic of a story (Business, Technology, Health, Film & TV) is a nearest-description guess whose accuracy is unmeasured, and cross-lingual clustering quality is unmeasured until the labelled evaluation set exists (see [`eval/README.md`](eval/README.md)). A citation proves that the cited article exists and was shown to the model, not that it supports the claim: the check is on existence, not on entailment. The worker exits with a non-zero code when a stage or the whole cycle fails, when every feed fails, or when more than half of the stories it tried to summarise failed; a feed that fails, or a few failed summaries, are listed in its report and are routine.
 
 ## License
 

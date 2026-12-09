@@ -84,6 +84,10 @@ A POST with no body or form content type gets Netlify's own `400 Bad request, mi
 
 The repository is public. The `secrets` job of CI runs gitleaks (a pinned release, run directly, not the GitHub action, which scans only the commits of each push) over **all refs of the repository on every run**; keep it green. On 2026-12-09 it found nothing in 69 commits. If it ever reports a key, **rotate the key first**, then clean the history.
 
+## Releasing a change that has a migration
+
+Merging to `main` changes two things at once: the worker (its next scheduled run uses the new code) and the Netlify site (rebuilds). Neither applies a migration; the API does, as the Fly release command. A worker whose models have a column the database lacks fails its whole cycle. So, for a change with a migration: **deploy the API first** (`git checkout <branch> && fly deploy --ha=false`: the release command runs `alembic upgrade head` on Neon, and old code keeps working because the new columns are nullable), check `GET /digest`, **then** merge to `main`.
+
 ## Operating
 
 | Need | Command or place |
@@ -107,6 +111,7 @@ Run by Javier on the real services; the outputs were read, not assumed.
 
 - **What Netlify forwards to Fly** (see architecture.md): the rate-limit check went straight to the Fly host, so the shared bucket behind the site is assumed, not observed.
 - **Netlify's proxy time limit** (about 26 seconds, from memory) against the reader's 30 second deadline: a slow publisher may show Netlify's error instead of the API's own 502.
+- **The topic of a story** (Business, Technology, Health, Film & TV; Task 13): the nearest of a few English and Spanish descriptions to the story's centroid, with an untuned minimum. Tests use the offline embedder, so they prove the mechanism and not the accuracy; a story can land in the wrong section or in none (then it is only in World). Measuring needs a hand-labelled sample of real stories. The Chile section is stories with at least half of their articles from Chilean outlets.
 - **Clustering quality.** The threshold (0.78) has not been tuned (Task 6 needs hand-labelled data). The first run made 490 stories from 545 articles, so little merged; that is expected with few sources but is not a measurement. The model runs on real articles now, but it is pinned only as far as `NOW_EMBEDDER_REVISION` is set.
 - **Supply chain.** The worker and the API image install from hashed locks, except torch: it comes from PyTorch's CPU index pinned by version only (the lock could not hash it). The pinned version installed in the first run, but its hash is not checked.
 - **The Gemini adapter** ran live (27 of 30 summaries); the failures are logged by class only, so a rate limit (429) cannot be told from other provider errors. The DeepSeek adapter has only been tested with recorded responses.

@@ -21,6 +21,7 @@ from now.llm import LLMProvider, provider_from_env
 from now.models import Article, Source, Story
 from now.normalize import normalize_pending
 from now.registry import SourceEntry, load_registry
+from now.topics import classify_recent
 
 log = logging.getLogger("now.worker")
 
@@ -166,7 +167,12 @@ def _cycle(
 
     stage("normalize", normalize)
     stage("embed", embed)
+
+    def topics() -> None:
+        classify_recent(session)
+
     stage("cluster", cluster)
+    stage("topics", topics)
     stage("enrich", enrich)
 
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { citedSources, claimSources, paragraphs, readStored, relativeTime, resolveLanguage, safeDecode, safeHttpUrl, writeStored } from "./lib";
+import { citedSources, claimSources, paragraphs, parseSection, readStored, relativeTime, resolveLanguage, safeDecode, safeHttpUrl, SECTIONS, writeStored } from "./lib";
 import type { Article, Summary } from "./types";
 
 const art = (id: number): Article => ({
@@ -128,5 +128,12 @@ describe("stored language survives a broken localStorage", () => {
 describe("paragraphs", () => {
   it("splits reader text into plain paragraphs", () => {
     expect(paragraphs("One  line.\n\n\nTwo <b>lines</b>.\n\n")).toEqual(["One line.", "Two <b>lines</b>."]);
+  });
+});
+
+describe("parseSection", () => {
+  it("accepts every section and nothing else", () => {
+    for (const section of SECTIONS) expect(parseSection(section)).toBe(section);
+    for (const bad of [null, "", "sports", "CHILE", "world ", "__proto__", "constructor"]) expect(parseSection(bad)).toBe("world");
   });
 });
