@@ -33,10 +33,7 @@ SIMILARITY = 0.5  # Jaccard of word 3-shingles: a rewritten lede of the same wir
 SHINGLE = 3
 BASIS_WORDS = 60  # about the first 300 characters
 MIN_SHINGLES = 5  # below this a title or stub is too short to call two texts copies
-MAX_ARTICLES = 300  # comparison is quadratic: only the earliest N articles of a story are compared
-PER_SOURCE_MAX = (
-    5  # first, at most this many per outlet, so one prolific outlet cannot hide the rest
-)
+MAX_ARTICLES = 1000  # hard bound on the work per story: only the earliest N articles are compared
 
 
 def _shingles(a: ArticleRow) -> frozenset[str]:
@@ -58,13 +55,7 @@ def independent_source_count(articles: list[ArticleRow]) -> int:
     """Distinct origins. Articles with the same syndication key or a near-identical text are
     copies of one report; a copy group is one origin per attributed agency, else one origin
     when it spans several outlets, else the outlet itself."""
-    seen: dict[str, int] = {}
-    kept: list[ArticleRow] = []
-    for a in sorted(articles, key=lambda a: (a.published_at, a.id)):
-        seen[a.source_id] = seen.get(a.source_id, 0) + 1
-        if seen[a.source_id] <= PER_SOURCE_MAX:
-            kept.append(a)
-    articles = kept[:MAX_ARTICLES]
+    articles = sorted(articles, key=lambda a: (a.published_at, a.id))[:MAX_ARTICLES]
     parent = list(range(len(articles)))
 
     def find(i: int) -> int:
@@ -75,7 +66,7 @@ def independent_source_count(articles: list[ArticleRow]) -> int:
 
     shingles = [_shingles(a) for a in articles]
     # identical texts (a wire copied by dozens of outlets) merge in linear time and only one
-    # of them takes part in the pairwise comparison
+    # of them takes part in the similarity search
     first_with: dict[frozenset[str], int] = {}
     reps: list[int] = []
     for i, sh in enumerate(shingles):
@@ -84,16 +75,23 @@ def independent_source_count(articles: list[ArticleRow]) -> int:
         else:
             first_with.setdefault(sh, i)
             reps.append(i)
-    for n, i in enumerate(reps):
-        a = articles[i]
-        for j in reps[n + 1 :]:
-            if find(i) == find(j):
-                continue
-            b = articles[j]
-            same_key = a.syndication_key is not None and a.syndication_key == b.syndication_key
-            if same_key or _same_text(shingles[i], shingles[j]):
-                parent[find(j)] = find(i)
-    # copies sharing a syndication key but not a text (merged above only if they were reps)
+    # Prefix filtering: two sets with Jaccard >= SIMILARITY must share a shingle among the first
+    # |x| - ceil(SIMILARITY * |x|) + 1 of each (in one fixed order), so only articles sharing a
+    # prefix shingle are ever compared. Same result as comparing every pair, near-linear cost.
+    index: dict[str, list[int]] = {}
+    for i in reps:
+        sh = shingles[i]
+        if len(sh) < MIN_SHINGLES:
+            continue
+        ordered = sorted(sh)
+        prefix = ordered[: len(ordered) - math.ceil(SIMILARITY * len(ordered)) + 1]
+        candidates = {j for token in prefix for j in index.get(token, ())}
+        for j in candidates:
+            if find(i) != find(j) and _same_text(sh, shingles[j]):
+                parent[find(i)] = find(j)
+        for token in prefix:
+            index.setdefault(token, []).append(i)
+    # copies sharing a syndication key, whatever their text
     by_key: dict[str, int] = {}
     for i, a in enumerate(articles):
         if a.syndication_key is not None:

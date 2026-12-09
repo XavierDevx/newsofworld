@@ -163,7 +163,7 @@ def test_counting_stays_fast_for_huge_stories() -> None:
         _rows(2000, lambda i: "the very same wire text copied by every single outlet today ok")
     )
     assert time.perf_counter() - start < 2.0
-    assert distinct == MAX_ARTICLES  # only the earliest N are compared
+    assert distinct == MAX_ARTICLES  # 2000 distinct outlets: only the earliest N are compared
     assert same == 1  # copies of one text collapse into one origin
 
 
@@ -232,7 +232,6 @@ def test_agency_acronyms_inside_a_sentence_are_not_credits(text: str) -> None:
         ("LONDON (Reuters) - Floods hit the south", "Reuters"),
         ("MADRID (EFE) – Lluvias en el sur", "EFE"),
         ("(AP) — Storm lashes coast", "AP"),
-        ("Quake hits coast (Reuters)", "Reuters"),
     ],
 )
 def test_real_datelines_are_still_detected(text: str, agency: str) -> None:
@@ -407,3 +406,132 @@ def test_fetch_feed_survives_a_server_that_mislabels_deflate() -> None:
     res = fetch_feed(make_source(), client, None)
     assert res.status == "error" and "decoded" in (res.error or "")
     assert time.monotonic() - start < 2.0
+
+
+# ------------------------------------------------------------------ third verification round
+
+
+def test_raw_deflate_survives_a_server_that_sends_one_byte_at_a_time() -> None:
+    import zlib
+
+    from now.netguard import read_body
+
+    data = b"<rss>" + b"z" * 3000 + b"</rss>"
+    c = zlib.compressobj(wbits=-zlib.MAX_WBITS)
+    raw = c.compress(data) + c.flush()
+    far = time.monotonic() + 5
+    assert read_body([raw[:1], raw[1:]], "deflate", 10_000, far) == data
+    assert read_body([bytes([b]) for b in raw], "deflate", 10_000, far) == data
+    z = zlib.compress(data)
+    assert read_body([bytes([b]) for b in z], "deflate", 10_000, far) == data
+
+
+def test_reading_stops_at_the_end_of_the_stream_instead_of_buffering_trailing_bytes() -> None:
+    import gzip
+
+    from now.netguard import read_body
+
+    body = gzip.compress(b"hello")
+    consumed = 0
+
+    def chunks() -> "Iterator[bytes]":
+        nonlocal consumed
+        yield body
+        for _ in range(1000):
+            consumed += 1
+            yield b"\0" * 1_000_000
+
+    start = time.monotonic()
+    assert read_body(chunks(), "gzip", 10_000, start + 5) == b"hello"
+    assert consumed == 0 and time.monotonic() - start < 1.0
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Advanced Placement (AP) - exam results",
+        "Advanced Placement (AP): what to know",
+        "The Automobile Association (AA) - Britain's largest",
+        "Alcoholics Anonymous (AA): weekly meeting",
+        "Retailer says (AP)",
+        "Revenue rose (TASS)",
+        "see TCP/AP/-x",
+    ],
+)
+def test_acronyms_that_look_like_datelines_but_are_not(text: str) -> None:
+    from now.normalize import detect_agency
+
+    assert detect_agency(text) is None
+
+
+def test_claim_text_is_fast_on_hostile_markup() -> None:
+    from now.llm import _claim_text
+
+    start = time.perf_counter()
+    for hostile in ("<!--" * 50_000, "[" * 50_000, "[a" * 50_000, "[a](" * 50_000, "<" * 50_000):
+        _claim_text(hostile)
+    assert time.perf_counter() - start < 0.5
+
+
+def test_similarity_search_matches_comparing_every_pair() -> None:
+    """The prefix-filter index must give exactly the groups of the naive all-pairs version."""
+    import random
+    from datetime import UTC, datetime, timedelta
+
+    from now import trend
+    from now.trend import ArticleRow, _same_text, _shingles
+
+    def naive(rows: "list[ArticleRow]") -> int:
+        parent = list(range(len(rows)))
+
+        def find(i: int) -> int:
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+
+        sh = [_shingles(a) for a in rows]
+        for i, a in enumerate(rows):
+            for j in range(i + 1, len(rows)):
+                b = rows[j]
+                if (a.syndication_key and a.syndication_key == b.syndication_key) or _same_text(
+                    sh[i], sh[j]
+                ):
+                    parent[find(j)] = find(i)
+        groups: dict[int, list[ArticleRow]] = {}
+        for i, a in enumerate(rows):
+            groups.setdefault(find(i), []).append(a)
+        origins: set[str] = set()
+        for g in groups.values():
+            ag = {a.agency for a in g if a.agency}
+            if ag:
+                origins |= {f"agency:{x}" for x in ag}
+            elif len({a.source_id for a in g}) > 1:
+                origins.add(f"syn:{min(a.id for a in g)}")
+            else:
+                origins.add(f"src:{g[0].source_id}")
+        return len(origins)
+
+    rng = random.Random(7)
+    vocab = [f"w{i}" for i in range(40)]
+    t0 = datetime(2026, 12, 8, tzinfo=UTC)
+    for trial in range(60):
+        n = rng.randint(5, 120)
+        wires = [[rng.choice(vocab) for _ in range(rng.randint(8, 30))] for _ in range(6)]
+        rows = []
+        for i in range(n):
+            words = list(rng.choice(wires))
+            for _ in range(rng.randint(0, 6)):  # edit the wire a little
+                words[rng.randrange(len(words))] = rng.choice(vocab)
+            rows.append(
+                ArticleRow(
+                    i,
+                    f"s{rng.randint(0, 8)}",
+                    f"title {i}",
+                    " ".join(words),
+                    t0 + timedelta(seconds=i),
+                    rng.choice([None, None, "AFP", "Reuters"]),
+                    rng.choice([None, None, None, f"k{rng.randint(0, 3)}"]),
+                )
+            )
+        assert trend.independent_source_count(rows) == naive(rows), trial

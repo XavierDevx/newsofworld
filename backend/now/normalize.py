@@ -32,14 +32,18 @@ AGENCIES = (
 )
 _NAMES = "|".join(AGENCIES + tuple(a.upper() for a in AGENCIES))  # names are case-sensitive
 CREDIT_WINDOW = 100  # a "según AFP" / "by AP" credit only counts at the head of the text
-# Datelines: "LONDON (Reuters) - ...", "MADRID (EFE).- ...", "WASHINGTON (AP) _ ...", "MOSCOW /TASS/. ...",
-# "(dpa) - ...", or "(Reuters)" ending the text. The agency must be followed by a dash, colon or
-# slash form, so an acronym in a sentence ("Apple (AP) says", "(AP) exam") is not a credit.
-_DATELINE_NAMES = _NAMES + "|AA"  # AA (Anadolu) is only safe where punctuation follows
+# Datelines open the text: "LONDON (Reuters) - ...", "MADRID (EFE).- ...", "Berlín, 8 dic (dpa) - ...",
+# "NEW YORK (AP) _ ...", "MOSCOW, December 8 /TASS/. ...", or a bare "(Reuters) - ...". The place is
+# ALL CAPS or "City, <date>", so a sentence such as "Advanced Placement (AP) - exam" or an acronym
+# ending a headline is not a credit. Agency names are case-insensitive here only ("dpa").
+_PLACE = (
+    r"(?:[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ .'’-]{1,40}"
+    r"|[A-Za-zÁÉÍÓÚÑáéíóúñ .'’-]{1,30},\s*(?:\d{1,2}\s+\w{3,10}|\w{3,10}\s+\d{1,2}))"
+)
+_DATELINE_NAMES = _NAMES + "|AA"  # AA (Anadolu) is only safe inside a full dateline
 _DATELINE = re.compile(
-    rf"\((?P<a>{_DATELINE_NAMES})\)(?:\.?\s*[-–—_]|\s*:|\s*$)"
-    rf"|/(?P<b>{_DATELINE_NAMES})/\s*[.:\-–—_]",
-    re.IGNORECASE,
+    rf"^\s*(?:{_PLACE},?\s*)?\((?P<a>(?i:{_DATELINE_NAMES}))\)(?:\.?\s*[-–—_]|\s*:)"
+    rf"|^\s*(?:{_PLACE}\s*)?/(?P<b>(?i:{_DATELINE_NAMES}))/\s*[.:\-–—_]"
 )
 _CREDIT = re.compile(
     rf"(?i:según|segun|via|by|source:|con información de)\s+(?P<a>{_NAMES})(?![A-Za-z])"

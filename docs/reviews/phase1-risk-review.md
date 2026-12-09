@@ -312,10 +312,24 @@ Fixed and verified: R2, R4, R5, R6, R7, R8, R10, R11, R12, F4(d), F10(deadline),
 |----|--------|---------------|----------------|
 | NUEVO-1 (critical, regression of R1) | fixed | `read_body` retries raw deflate exactly once, only at the very start of the body; any other zlib error is final (`BodyUndecodable`); the deadline is checked inside the decode loop. Tests: four non-deflate bodies labelled `deflate` end in under a second, end to end through `fetch_feed` too. | |
 | NUEVO-2 | fixed | The dateline accepts `(EFE).-`, `(AP) _`, `/TASS/.`, case-insensitive `(dpa)` and `(AA)` (mapped to Anadolu); it still requires a separator, so `Apple (AP) says` does not count. | A credit with no dash, colon or slash after the agency is not detected. |
-| NUEVO-3 | fixed | At most 5 articles per outlet are compared (earliest first), then the 300 cap: 300 articles of one outlet plus 5 later independent outlets count 6. | Beyond 300 articles from distinct outlets, the latest are not compared. |
+| NUEVO-3 | fixed, then reworked (see the fourth review) | First attempt: at most 5 articles per outlet before a 300 cap. It changed the count for outlets with more than 5 articles, so it was replaced. | |
 | NUEVO-4 | fixed | A compressed body that ends before its stream is rejected; gzip members are concatenated; trailing bytes that are not another gzip member are ignored. | |
 | NUEVO-5 | accepted limit | Documented in the README: `NOW_TRUSTED_PROXY_HOPS` must be set only when the API is reachable exclusively through that many proxies; otherwise a client can pick its own rate-limit bucket. | A trusted-proxy address allow-list would remove it; not done. |
 | NUEVO-6 | fixed | Only real tags (`<name ...>`, `</name>`, comments) are removed; markdown links keep their text; `a < b and c > d` keeps its words (the bare `<` `>` characters are dropped). | The front end must still escape. |
 | NUEVO-7 | informational | `iter_raw()` needs streaming responses; real `client.stream()` responses always are. Only the test fixture (conftest) adapts mock responses. | |
 
 `make check`: 220 passed, 1 skipped, 1 deselected. **Pending verification by a reviewer other than the author.**
+
+## Verification of the NUEVO-1..7 fixes (commit `5367acf`) and fix status
+
+Result of the reviewer's round: NUEVO-1 (the deflate infinite loop) is fixed; no hang, crash or unexpected exception in `read_body` after a 15,000-case fuzz (random, mutated or truncated bodies, odd chunking, 7 encoding labels, a hard 3 s alarm per case; 10,687 accepted, 4,313 rejected, 0 hangs). NUEVO-3, NUEVO-4 and the missing dateline formats were fixed; the reviewer found the following remaining items, all Minor, which are fixed in the commit after this report.
+
+| id | finding | status | what was done | accepted limit |
+|----|---------|--------|---------------|----------------|
+| V1 | `read_body`: trailing bytes after the end of a gzip/deflate stream were buffered chunk by chunk (quadratic: 100 MB of trailing zeros took about 36 s) | fixed | Reading stops as soon as the stream ends unless the next bytes start another gzip member. Test: a 1000 x 1 MB tail is never consumed. | |
+| V2 | `read_body`: raw deflate was rejected when its first network read was a single byte | fixed | The deflate flavour is chosen from the first two bytes (RFC 1950 header check) after regrouping the first chunks; the retry branch that caused NUEVO-1 no longer exists. | |
+| V3 | `_DATELINE`: false positives (`Advanced Placement (AP) - exam`, `(AA)` as Alcoholics Anonymous, `Retailer says (AP)`, `TCP/AP/-x`) | fixed | The dateline must open the text, preceded only by an ALL-CAPS place or `City, <date>`; the "(Agency) at the end of the text" alternative was removed. Tests with each of the reported cases. | A mixed-case outlet prefix such as `Washington Post (AP) - ...` is not a dateline either way; a dateline that does not open the text is not detected. |
+| V4 | `independent_source_count`: the per-outlet cap changed counts for outlets with more than 5 articles (undercount when the 6th item was a wire item, overcount when a bridging article was dropped) | fixed | The per-outlet cap was removed. Pairs are found with prefix filtering over the word-shingle sets (sets with Jaccard >= 0.5 must share a shingle in their prefix), which gives exactly the all-pairs result at near-linear cost; `MAX_ARTICLES` is now 1000 as a hard bound. A test compares the result with the naive all-pairs version on 60 random sets. | Beyond 1000 articles in one story only the earliest 1000 are compared. |
+| V5 | `_claim_text`: `<!--.*?-->` and the markdown-link regex were quadratic (80 KB of `<!--` took 5 s) | fixed | The comment alternative was dropped (`<!...>` is already a tag), the link regex is bounded (label <= 200, target <= 500, one level of parentheses), and the input is cut to 1600 characters before any regex. Markdown links are removed before URLs, so no `[x]( text` leftover. Test: 50,000-fold hostile inputs in under 0.5 s. | |
+
+`make check`: 230 passed, 1 skipped, 1 deselected. **Pending verification by a reviewer other than the author.**
