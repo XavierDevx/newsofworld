@@ -27,7 +27,7 @@ Tests that could not be run in the sandbox (it cannot reach Hugging Face): `pyte
 
 1. **Task 6, missing part (needs Javier):** label at least 60 articles (`backend/scripts/export_candidates.py`, `eval/README.md`), tune the 0.78 threshold and run `pytest -m ml` and `pytest -m eval` with the real model. `SentenceTransformerEmbedder` is written but **has never been run**.
 2. ~~**Task 10** `DESIGN.md`~~ **approved 2026-12-09.** Left over: the logo (SVG wordmark, constraints in DESIGN.md section 10); the language of summaries (Spanish news with Spanish summaries means the worker writing both: a large task, needs `docs/tasks/` first). Design skills: `docs/SETUP-SKILLS.md`.
-3. **Tasks 11 and 12:** front end, Playwright/axe/Lighthouse CI, deployment (Fly.io or Render + Neon; Javier creates the accounts).
+3. **Task 11 (front end) is built, pending independent review; Task 12:** Lighthouse CI, deployment (Fly.io or Render + Neon; Javier creates the accounts).
 
 ## Not verified (treat as risk)
 

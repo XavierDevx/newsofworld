@@ -8,4 +8,6 @@ Suggested attribution: "NOW: News of World, by Javier Ignacio Pastén Salinas (h
 
 The **code** is under a different license: see `LICENSE` (PolyForm Noncommercial 1.0.0).
 
+The logo (`frontend/public/`) is not covered by either license (see the README).
+
 Articles, headlines and third-party content that the project links to are **not** covered by these licenses and belong to their authors.

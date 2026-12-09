@@ -73,6 +73,10 @@ Two palettes, chosen **only by the system setting** (`prefers-color-scheme`); th
 | `accent` on `base` | 6.7 | 7.6 |
 | `no-source` on `base` | 5.8 | 8.2 |
 | `error` on `base` | 5.9 | 7.1 |
+| `text-2` on `sunken` (a pressed list row) | 5.8 | 6.0 |
+| `border-strong` on `base` (a control's edge) | 3.0 | 3.9 |
+
+`text-3` on `sunken` is 4.3 (light) and 4.1 (dark), under AA, so `text-3` is never placed on `sunken`: a pressed row steps its metadata up to `text-2`. A hovered button keeps its fill and takes the `text-2` edge.
 | `border-strong` on `base` | 3.0 | 3.9 |
 
 Every text pair passes AA (4.5). If a hex changes, the table is recomputed in the same commit.
@@ -138,7 +142,7 @@ Story page:
 ```
 
 - Spacing on a 4 px base; the vertical rhythm between list items is 24 px, inside an item 8 px.
-- Tap targets 44 px at least; the list item is one target (the whole headline block).
+- Tap targets 44 px at least for controls (navigation, buttons, choices, the list item as one block). Links inside a list of sources are at least 24 px tall, and the citation marker `[n]` inside a paragraph is about 28 px wide and a line tall: WCAG 2.2 AA (2.5.8), because a 44 px marker would overlap the next line of the prose. *(Amended after the front-end review; Javier to confirm.)*
 - No images in lists. A story has no thumbnail; the product reads text.
 - Header: Digest, Stories, Sources, Settings. Nothing else. Settings is a page, not a menu (section 9.1).
 
@@ -179,7 +183,7 @@ Only motion that answers a person's action: a menu opening, a row taking its pre
 
 ## 8. Quality floor
 
-- WCAG AA for text (section 2.3), visible keyboard focus on every interactive element, tap targets of 44 px.
+- WCAG AA for text (section 2.3), visible keyboard focus on every interactive element, tap targets as in section 4.
 - Respects the reader's font size (rem everywhere) and browser zoom to 200 %.
 - Works with the keyboard alone and with a screen reader: markers are links with a text name ("source 1: Reuters, The quake that..."), not a bare "[1]".
 - Fast on a bad connection: no web fonts beyond the two self-hosted files, no images in lists, no client framework required for the first view.

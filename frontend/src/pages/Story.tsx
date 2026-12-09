@@ -1,0 +1,160 @@
+import { Link, useParams } from "react-router-dom";
+import { api } from "../api";
+import { Show } from "../components/Remote";
+import { useI18n } from "../i18n";
+import { SUMMARY_LANG, citedSources, claimSources, relativeTime, safeHttpUrl } from "../lib";
+import type { Article, StoryDetail } from "../types";
+import { useApi } from "../useApi";
+import { useTitle } from "../useTitle";
+import { independentLabel } from "./StoryList";
+
+function Outlet({ article }: { article: Article }) {
+  return <Link to={`/sources#${encodeURIComponent(article.source.id)}`}>{article.source.name}</Link>;
+}
+
+function ReadHere({ article }: { article: Article }) {
+  const { t } = useI18n();
+  if (article.source.access_policy === "link_only") return null;
+  return (
+    <Link
+      className="read-here"
+      to={`/read?url=${encodeURIComponent(article.url)}`}
+      state={{ lang: article.source.language }}
+    >
+      {t("readHere")}
+    </Link>
+  );
+}
+
+function ArticleLink({ article }: { article: Article }) {
+  const href = safeHttpUrl(article.url);
+  if (!href) {
+    return (
+      <span className="headline" lang={article.source.language ?? undefined}>
+        {article.title}
+      </span>
+    );
+  }
+  return (
+    <a
+      className="headline"
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      lang={article.source.language ?? undefined}
+    >
+      {article.title}
+    </a>
+  );
+}
+
+function StoryBody({ story }: { story: StoryDetail }) {
+  const { t, lang } = useI18n();
+  const claims = story.summary?.claims ?? [];
+  const { numbers, cited, other } = citedSources(story.summary, story.articles);
+  const articleLang = story.primary_article.source.language ?? undefined;
+
+  return (
+    <>
+      <div>
+        <h1 className="page-title" lang={articleLang}>
+          {story.title}
+        </h1>
+        <p className="meta" style={{ marginTop: "0.5rem" }}>
+          {independentLabel(t, story.independent_sources)},{" "}
+          {t("storyUpdated", { time: relativeTime(story.last_published_at, new Date(), lang) })}
+        </p>
+      </div>
+
+      {claims.length === 0 ? (
+        <p className="state">{t("noSummary")}</p>
+      ) : (
+        <div className="claims" data-testid="claims">
+          {claims.map((claim, index) => {
+            // decided from what really resolves, not from `supported` alone
+            const sources = claimSources(claim, story.articles);
+            return (
+              <p className="read" key={index} lang={SUMMARY_LANG}>
+                {claim.text}
+                {sources.length > 0 ? (
+                  sources.map((article) => {
+                    const n = numbers.get(article.id);
+                    return (
+                      <a
+                        key={article.id}
+                        className="marker"
+                        href={safeHttpUrl(article.url) ?? undefined}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        lang={lang}
+                        aria-label={t("markerLabel", { n: n ?? 0, outlet: article.source.name, title: article.title })}
+                      >
+                        [{n}]
+                      </a>
+                    );
+                  })
+                ) : (
+                  <span className="no-source" lang={lang}>
+                    {t("noSource")}
+                  </span>
+                )}
+              </p>
+            );
+          })}
+          {lang !== "en" && t("summaryNote") ? <p className="meta">{t("summaryNote")}</p> : null}
+        </div>
+      )}
+
+      {cited.length > 0 && (
+        <section className="panel" aria-labelledby="sources-h">
+          <h2 id="sources-h">{t("sourcesHeading")}</h2>
+          <ol className="sources">
+            {cited.map((article) => (
+              <li key={article.id}>
+                <span className="n">{numbers.get(article.id)}</span>
+                <span>
+                  <span className="outlet">
+                    <Outlet article={article} />
+                  </span>
+                  <ArticleLink article={article} />
+                  <ReadHere article={article} />
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {other.length > 0 && (
+        <section className="section" aria-labelledby="other-h">
+          <h2 id="other-h">{t(cited.length > 0 ? "otherCoverage" : "coverage")}</h2>
+          <ul className="sources plain">
+            {other.map((article) => (
+              <li key={article.id} style={{ gridTemplateColumns: "1fr" }}>
+                <span>
+                  <span className="outlet">
+                    <Outlet article={article} />
+                  </span>
+                  <ArticleLink article={article} />
+                  <ReadHere article={article} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+export function StoryPage() {
+  const { id = "" } = useParams();
+  const { t } = useI18n();
+  const { state, reload } = useApi((signal) => api.story(id, signal), `story-${id}`);
+  useTitle(state.status === "ok" ? state.data.title : "");
+  return (
+    <Show state={state} retry={reload} notFound={t("storyNotFound")} heading>
+      {(story) => <StoryBody story={story} />}
+    </Show>
+  );
+}
