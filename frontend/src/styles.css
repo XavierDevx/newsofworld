@@ -135,7 +135,9 @@ a:hover {
 }
 
 .logo {
-  display: block;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--text);
   line-height: 0;
 }
@@ -173,9 +175,15 @@ a:hover {
 }
 
 .page {
+  overflow-wrap: anywhere; /* a title or URL without spaces must not widen the page */
+  hyphens: auto;
   max-width: 36rem;
   margin: 0 auto;
   padding: 1.5rem 1rem 4rem;
+}
+
+.page:focus {
+  outline: none; /* focus lands here on a route change; it is a landmark, not a control */
 }
 
 .page > * + * {
@@ -226,6 +234,12 @@ a:hover {
   color: inherit;
 }
 
+/* text-3 is under 4.5:1 on the pressed tone, so the pressed row steps up to text-2 */
+.item:hover .meta,
+.item:active .meta {
+  color: var(--text-2);
+}
+
 .item h2 {
   font-family: var(--font-read);
   font-size: var(--s2);
@@ -265,9 +279,11 @@ a:hover {
   font-family: var(--font-ui);
   font-size: var(--s-1);
   font-weight: 600;
-  margin-left: 0.25rem;
+  display: inline-block;
+  min-width: 1.75rem; /* 28 px wide, about a line tall: above WCAG 2.2 AA (24 px), without growing the line */
+  padding: 0.3rem 0.25rem;
+  text-align: center;
   white-space: nowrap;
-  padding: 0.5rem 0.125rem; /* a larger target around a small label */
 }
 
 .no-source {
@@ -306,13 +322,25 @@ a:hover {
   font-weight: 600;
 }
 
+.sources > li > span:last-child {
+  min-width: 0;
+}
+
 .sources .outlet {
   display: block;
   color: var(--text-2);
   font-size: var(--s-1);
 }
 
+.sources .outlet a,
+.sources .read-here {
+  display: inline-block;
+  padding: 0.25rem 0; /* links in a list are 24 px tall or more */
+}
+
 .sources .headline {
+  display: block;
+  padding: 0.125rem 0;
   font-family: var(--font-read);
   font-size: var(--s0);
   line-height: 1.5;
@@ -320,7 +348,6 @@ a:hover {
 
 .sources .read-here {
   font-size: var(--s-1);
-  margin-left: 0.5rem;
 }
 
 .profile + .profile {
@@ -351,7 +378,8 @@ a:hover {
   color: var(--text-2);
 }
 
-.state.error {
+.state.error,
+.error-title {
   color: var(--error);
 }
 
@@ -370,6 +398,7 @@ button,
 
 button:hover {
   background: var(--sunken);
+  border-color: var(--text-2); /* border-strong is under 3:1 against sunken */
 }
 
 fieldset {
@@ -405,5 +434,18 @@ legend {
   * {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* A phone: the header scrolls away instead of keeping two rows on screen. */
+@media (max-width: 30rem) {
+  .header {
+    position: static;
+  }
+  .nav {
+    gap: 0;
+  }
+  .nav a {
+    padding: 0 0.5rem;
   }
 }

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { resolveLanguage, type Lang } from "./lib";
+import { readStored, resolveLanguage, writeStored, type Lang } from "./lib";
 
 const en = {
   skip: "Skip to content",
@@ -37,7 +37,7 @@ const en = {
   readerFailed: "The article could not be loaded.",
   readerMissing: "Choose an article from a story to read it here.",
   sourcesTitle: "Sources",
-  sourcesIntro: "Who publishes what we read, described with where each label comes from. There is no score.",
+  sourcesIntro: "Who publishes what we read, described with where each label comes from. There is no left-right rating.",
   country: "Country",
   language: "Language",
   type: "Type",
@@ -101,7 +101,7 @@ const es: Record<Key, string> = {
   readerFailed: "No se pudo cargar el artículo.",
   readerMissing: "Elige un artículo de una historia para leerlo aquí.",
   sourcesTitle: "Fuentes",
-  sourcesIntro: "Quién publica lo que leemos, descrito con el origen de cada dato. No hay ninguna puntuación.",
+  sourcesIntro: "Quién publica lo que leemos, descrito con el origen de cada dato. No hay ninguna escala izquierda-derecha.",
   country: "País",
   language: "Idioma",
   type: "Tipo",
@@ -142,7 +142,7 @@ const Context = createContext<I18n | null>(null);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(() =>
-    resolveLanguage(localStorage.getItem(STORAGE_KEY), navigator.language),
+    resolveLanguage(readStored(STORAGE_KEY), navigator.language),
   );
 
   useEffect(() => {
@@ -150,7 +150,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, [lang]);
 
   const setLang = useCallback((next: Lang) => {
-    localStorage.setItem(STORAGE_KEY, next);
+    writeStored(STORAGE_KEY, next);
     setLangState(next);
   }, []);
 

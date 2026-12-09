@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { mockApi } from "./fixtures";
+import { mockApi, detail } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockApi(page);
@@ -12,8 +12,9 @@ test("today shows the stories and the end-of-digest marker", async ({ page }) =>
   await expect(page.getByRole("link", { name: /Quake hits the coast/ }).first()).toBeVisible();
   await expect(page.getByText("3 independent sources, 2 hours ago")).toBeVisible();
   await expect(page.getByText("That is everything for the last 24 hours.")).toBeVisible();
-  // the lead of a story with a summary is its first supported claim
-  await expect(page.getByText("A strong quake struck the coast.").first()).toBeVisible();
+  // a list shows the primary article's own extract, never a model claim without its marker
+  await expect(page.getByText("Extract of article 1.").first()).toBeVisible();
+  await expect(page.getByText("A strong quake struck the coast.")).toHaveCount(0);
 });
 
 test("every claim links to a source article or says no source", async ({ page }) => {
@@ -38,6 +39,30 @@ test("every claim links to a source article or says no source", async ({ page })
   await expect(page.getByRole("region", { name: "Other coverage" }).getByText("Unrelated coverage")).toBeVisible();
 });
 
+test("a claim whose citations cannot be resolved says no source, and a repeated id is one marker", async ({ page }) => {
+  await page.goto("/story/5");
+  const claims = page.getByTestId("claims").locator("p.read");
+  await expect(claims).toHaveCount(4);
+  for (const index of [0, 1, 3]) {
+    await expect(claims.nth(index).locator("a.marker")).toHaveCount(0);
+    await expect(claims.nth(index).getByText("no source")).toBeVisible();
+  }
+  await expect(claims.nth(2).locator("a.marker")).toHaveCount(1);
+  await expect(claims.nth(2).getByText("no source")).toHaveCount(0);
+  // an article whose URL is not http(s) is shown as text, never as a link
+  await expect(page.getByRole("link", { name: "Hostile link" })).toHaveCount(0);
+  await expect(page.getByText("Hostile link")).toBeVisible();
+});
+
+test("claims carry the language of the summaries, not of the interface", async ({ page }) => {
+  await page.goto("/settings");
+  await page.getByLabel("Español").check();
+  await page.goto("/story/1");
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  await expect(page.getByTestId("claims").locator("p.read").first()).toHaveAttribute("lang", "en");
+  await expect(page.getByText("sin fuente")).toHaveAttribute("lang", "es");
+});
+
 test("a reader-enabled source offers reading here and link_only does not", async ({ page }) => {
   await page.goto("/story/1");
   await expect(page.getByRole("link", { name: "Read here" })).toHaveCount(1);
@@ -56,13 +81,57 @@ test("reader shows a refusal and the original link for a link_only source", asyn
   await expect(page.getByRole("link", { name: "Open the original" })).toHaveAttribute("href", "https://news.example/1");
 });
 
+test("the reader never links a URL taken from the query string", async ({ page }) => {
+  // the API says the article is unknown (404) or the URL invalid (400): nothing is offered
+  for (const status of [404, 400]) {
+    await mockApi(page, { "/read": () => ({ status, body: { detail: "nope" } }) });
+    await page.goto("/read?url=https%3A%2F%2Fevil.example%2Fphish");
+    await expect(page.getByRole("heading", { name: "The article could not be loaded." })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open the original" })).toHaveCount(0);
+  }
+  // a refusal links the stored article's URL from the API body, not the query string
+  await mockApi(page, {
+    "/read": () => ({ status: 403, body: { detail: { reason: "link_only", original_url: "https://news.example/1" } } }),
+  });
+  await page.goto("/read?url=https%3A%2F%2Fevil.example%2Fphish");
+  await expect(page.getByRole("link", { name: "Open the original" })).toHaveAttribute("href", "https://news.example/1");
+  // and a non-http original is dropped
+  await mockApi(page, { "/read": () => ({ status: 403, body: { detail: { original_url: "javascript:alert(1)" } } }) });
+  await page.goto("/read?url=javascript%3Aalert(1)");
+  await expect(page.getByRole("link", { name: "Open the original" })).toHaveCount(0);
+});
+
+test("the reader text takes the article language from the story page", async ({ page }) => {
+  await page.goto("/story/1");
+  await page.getByRole("link", { name: "Read here" }).click();
+  await expect(page.locator(".reader-text")).toHaveAttribute("lang", "en");
+});
+
 test("sources show profiles with provenance and no score", async ({ page }) => {
   await page.goto("/sources");
   await expect(page.getByRole("heading", { name: "Wire One" })).toBeVisible();
   await expect(page.getByText("Fixture provenance").first()).toBeVisible();
   await expect(page.getByText("No editorial profile yet.")).toBeVisible();
-  await expect(page.getByText(/\b(left|right)\b/i)).toHaveCount(0); // no left-right placement
-  await expect(page.getByText("There is no score.")).toBeVisible();
+  // every profile field is a labelled, descriptive one: there is no left-right placement or numeric score
+  const terms = await page.locator("dt").allTextContents();
+  expect(new Set(terms)).toEqual(new Set(["Country", "Language", "Type", "Ownership", "Editorial line", "Quality", "Where this comes from"]));
+  await expect(page.getByText("There is no left-right rating.")).toBeVisible();
+});
+
+test("the whole registry is loaded, not just the first page", async ({ page }) => {
+  const filler = (i: number) => ({ id: `s${i}`, name: `Filler ${i}`, country: null, language: null, type: null, access_policy: "link_only", profile_available: false });
+  const requested: string[] = [];
+  await mockApi(page, {
+    "/sources": (url) => {
+      requested.push(url.search);
+      const offset = Number(url.searchParams.get("offset"));
+      const sources = offset === 0 ? Array.from({ length: 500 }, (_, i) => filler(i)) : [filler(500)];
+      return { status: 200, body: { sources, total: 501 } };
+    },
+  });
+  await page.goto("/sources");
+  await expect(page.getByRole("heading", { name: "Filler 500" })).toBeAttached();
+  expect(requested).toEqual(["?limit=500&offset=0", "?limit=500&offset=500"]);
 });
 
 test("errors say what happened and offer a retry", async ({ page }) => {
@@ -78,6 +147,68 @@ test("errors say what happened and offer a retry", async ({ page }) => {
 test("an unknown story says so", async ({ page }) => {
   await page.goto("/story/99");
   await expect(page.getByText("This story does not exist.")).toBeVisible();
+});
+
+test("a malformed story id is reported as not found, without a pointless retry", async ({ page }) => {
+  await page.goto("/story/abc");
+  await expect(page.getByRole("heading", { level: 1, name: "This story does not exist." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+});
+
+test("an unexpected payload shows the error state, not a blank page", async ({ page }) => {
+  await mockApi(page, { "/digest": () => ({ status: 200, body: {} }) });
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toContainText("Could not load this page. Try again.");
+  await mockApi(page, { "/stories/1": () => ({ status: 200, body: { ...detail, articles: undefined } }) });
+  await page.goto("/story/1");
+  await expect(page.getByRole("heading", { level: 1, name: "Could not load this page. Try again." })).toBeVisible();
+});
+
+test("an unreadable date does not crash the page", async ({ page }) => {
+  await mockApi(page, { "/digest": () => ({ status: 200, body: { stories: [{ ...detail, independent_sources: 1, last_published_at: "garbage" }], end: true } }) });
+  await page.goto("/");
+  await expect(page.getByText("1 independent source")).toBeVisible();
+});
+
+test("a render error shows the error state and navigation still works", async ({ page }) => {
+  // a claim with a non-array article_ids passes the shape check only if the check is wrong
+  await mockApi(page, { "/stories/1": () => ({ status: 200, body: { ...detail, summary: { claims: [{ text: "x", article_ids: "oops", supported: true }] } } }) });
+  await page.goto("/story/1");
+  await expect(page.getByRole("heading", { level: 1, name: "Could not load this page. Try again." })).toBeVisible();
+  await page.getByRole("link", { name: "Sources" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Sources" })).toBeVisible();
+});
+
+test("a malformed fragment on /sources does not crash the page", async ({ page }) => {
+  await page.goto("/sources#%E0%A4%A");
+  await expect(page.getByRole("heading", { level: 1, name: "Sources" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Wire One" })).toBeVisible();
+});
+
+test("the app works when localStorage throws, and the language still switches for the session", async ({ page }) => {
+  await page.addInitScript(() => {
+    const fail = () => {
+      throw new DOMException("blocked", "SecurityError");
+    };
+    Object.defineProperty(window, "localStorage", { get: fail });
+  });
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+  await page.getByLabel("Español").check();
+  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+});
+
+test("long unbroken strings do not widen the page", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/story/6");
+  await expect(page.getByTestId("claims")).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("the document title uses a comma, never a middle dot", async ({ page }) => {
+  await page.goto("/story/1");
+  await expect(page).toHaveTitle("Quake hits the coast, NOW");
 });
 
 test("the interface language is switchable and stored, and the lang attribute follows it", async ({ page }) => {
@@ -109,19 +240,91 @@ test("nothing leaves the page except the API", async ({ page }) => {
     const url = new URL(request.url());
     if (url.hostname !== "127.0.0.1") foreign.push(request.url());
   });
-  for (const path of ["/", "/stories", "/story/1", "/sources", "/settings"]) {
+  for (const path of ["/", "/stories", "/story/1", "/sources", "/settings", "/read?url=https%3A%2F%2Fnews.example%2F3"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
   }
+  await page.goto("/settings");
+  await page.getByLabel("Español").check();
+  await page.goto("/story/1");
+  await page.waitForLoadState("networkidle");
   expect(foreign).toEqual([]);
 });
 
-test("keyboard: skip link and visible focus", async ({ page }) => {
+test.describe("service worker", () => {
+  test("is stamped per build and caches the shell only, never the API or reader text", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload(); // now controlled by the worker
+    await page.goto("/story/1");
+    await page.evaluate(() => fetch("/api/digest").then((r) => r.text()));
+    await page.evaluate(() => fetch("/api/read?url=https%3A%2F%2Fnews.example%2F3").then((r) => r.text()));
+    const cached = await page.evaluate(async () => {
+      const out: Record<string, string[]> = {};
+      for (const name of await caches.keys()) {
+        out[name] = (await (await caches.open(name)).keys()).map((r) => new URL(r.url).pathname);
+      }
+      return out;
+    });
+    const names = Object.keys(cached);
+    expect(names).toHaveLength(1);
+    expect(names[0]).toMatch(/^now-shell-[0-9a-f]{12}$/); // the build placeholder was replaced
+    const paths = cached[names[0]];
+    expect(paths).toContain("/");
+    expect(paths.some((p) => p.startsWith("/api"))).toBe(false);
+    expect(paths.every((p) => p === "/" || p.startsWith("/assets/") || /\.(svg|webmanifest)$/.test(p))).toBe(true);
+  });
+});
+
+test("keyboard: skip link, visible focus, and focus moves to the page on a route change", async ({ page }) => {
   await page.goto("/");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator("#content")).toBeFocused();
+
+  // a focused control shows a real outline
+  await page.goto("/");
+  await page.keyboard.press("Tab"); // skip link
+  await page.keyboard.press("Tab"); // logo
+  const outline = await page.evaluate(() => {
+    const style = getComputedStyle(document.activeElement as Element);
+    return { style: style.outlineStyle, width: style.outlineWidth };
+  });
+  expect(outline).toEqual({ style: "solid", width: "2px" });
+
+  // opening a story with the keyboard leaves focus on the new page, not on <body>
+  await page.getByRole("link", { name: /Quake hits the coast/ }).first().focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "Quake hits the coast" })).toBeVisible();
+  await expect(page.locator("#content")).toBeFocused();
+});
+
+test("a pressed list row keeps its metadata readable (AA on the pressed tone)", async ({ browser }) => {
+  for (const scheme of ["light", "dark"] as const) {
+    const context = await browser.newContext({ colorScheme: scheme });
+    const page = await context.newPage();
+    await mockApi(page);
+    await page.goto("/");
+    const item = page.locator("a.item").first();
+    await item.hover();
+    await page.waitForTimeout(250); // past the 120 ms transition
+    const colours = await item.evaluate((el) => ({
+      bg: getComputedStyle(el).backgroundColor,
+      fg: getComputedStyle(el.querySelector(".meta") as Element).color,
+    }));
+    const channels = (css: string) => (css.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
+    const lum = ([r, g, b]: number[]) => {
+      const [x, y, z] = [r, g, b].map((v) => {
+        const c = v / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * x + 0.7152 * y + 0.0722 * z;
+    };
+    const [l1, l2] = [lum(channels(colours.bg)), lum(channels(colours.fg))].sort((p, q) => q - p);
+    expect((l1 + 0.05) / (l2 + 0.05)).toBeGreaterThanOrEqual(4.5);
+    await context.close();
+  }
 });
 
 for (const scheme of ["light", "dark"] as const) {
@@ -130,13 +333,33 @@ for (const scheme of ["light", "dark"] as const) {
       const context = await browser.newContext({ colorScheme: scheme, locale });
       const page = await context.newPage();
       await mockApi(page);
-      for (const path of ["/", "/stories", "/story/1", "/sources", "/settings", "/read?url=https%3A%2F%2Fnews.example%2F3", "/story/99"]) {
+      const paths = [
+        "/", "/stories", "/story/1", "/story/5", "/sources", "/settings",
+        "/read?url=https%3A%2F%2Fnews.example%2F3", "/story/99", "/story/abc", "/nowhere",
+      ];
+      const audit = async (label: string) => {
+        const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+        const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+        expect(serious.map((v) => `${label}: ${v.id}`), JSON.stringify(serious.map((v) => v.nodes.map((n) => n.html)))).toEqual([]);
+      };
+      for (const path of paths) {
         await page.goto(path);
         await page.waitForLoadState("networkidle");
-        const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
-        const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-        expect(serious.map((v) => `${path}: ${v.id}`), JSON.stringify(serious.map((v) => v.nodes.map((n) => n.html)))).toEqual([]);
+        await audit(path);
       }
+      // error, refused and empty states too
+      await mockApi(page, { "/digest": () => ({ status: 500, body: {} }) });
+      await page.goto("/");
+      await expect(page.getByRole("alert")).toBeVisible();
+      await audit("error state");
+      await mockApi(page, { "/read": () => ({ status: 403, body: { detail: { original_url: "https://news.example/1" } } }) });
+      await page.goto("/read?url=https%3A%2F%2Fnews.example%2F1");
+      await expect(page.getByRole("alert")).toBeVisible();
+      await audit("refused state");
+      await mockApi(page, { "/digest": () => ({ status: 200, body: { stories: [], end: true } }) });
+      await page.goto("/");
+      await expect(page.getByText(/No stories|No hay historias/)).toBeVisible();
+      await audit("empty state");
       await context.close();
     });
   }

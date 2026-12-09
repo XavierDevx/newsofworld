@@ -9,7 +9,7 @@ import { StoryList } from "./pages/StoryList";
 
 function NotFound() {
   const { t } = useI18n();
-  return <p className="state">{t("notFound")}</p>;
+  return <h1 className="page-title">{t("notFound")}</h1>;
 }
 
 export function App() {

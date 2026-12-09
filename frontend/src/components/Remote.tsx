@@ -8,11 +8,14 @@ export function Show<T>({
   state,
   retry,
   notFound,
+  heading,
   children,
 }: {
   state: Remote<T>;
   retry: () => void;
   notFound?: string;
+  /** The page has no title of its own while loading or failing: the message becomes its h1. */
+  heading?: boolean;
   children: (data: T) => ReactNode;
 }) {
   const { t } = useI18n();
@@ -24,12 +27,18 @@ export function Show<T>({
     );
   }
   if (state.status === "error") {
-    if (notFound && state.error instanceof ApiError && state.error.status === 404) {
-      return <p className="state">{notFound}</p>;
+    // 404: no such story; 422: the id is not even a number. Neither can succeed on retry.
+    const gone = state.error instanceof ApiError && (state.error.status === 404 || state.error.status === 422);
+    if (notFound && gone) {
+      return heading ? <h1 className="page-title">{notFound}</h1> : <p className="state">{notFound}</p>;
     }
     return (
       <div role="alert">
-        <p className="state error">{t("loadError")}</p>
+        {heading ? (
+          <h1 className="page-title">{t("loadError")}</h1>
+        ) : (
+          <p className="state error">{t("loadError")}</p>
+        )}
         <p style={{ marginTop: "1rem" }}>
           <button type="button" onClick={retry}>
             {t("retry")}

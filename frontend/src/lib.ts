@@ -1,5 +1,8 @@
 import type { Article, Claim, Summary } from "./types";
 
+/** Language of the generated summaries. They are English for now; the summaries task changes this. */
+export const SUMMARY_LANG = "en";
+
 export type Lang = "en" | "es";
 
 /** The stored choice if valid, otherwise the browser's language, otherwise English. */
@@ -11,7 +14,9 @@ export function resolveLanguage(stored: string | null, browser: string | undefin
 /** "2 hours ago" in the interface language; dates in the future are treated as now. */
 export function relativeTime(iso: string | null, now: Date, lang: Lang): string {
   if (!iso) return "";
-  const seconds = Math.max(0, Math.round((now.getTime() - new Date(iso).getTime()) / 1000));
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return "";
+  const seconds = Math.max(0, Math.round((now.getTime() - then) / 1000));
   const formatter = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
   if (seconds < 60) return formatter.format(0, "second");
   const minutes = Math.round(seconds / 60);
@@ -21,6 +26,63 @@ export function relativeTime(iso: string | null, now: Date, lang: Lang): string 
   return formatter.format(-Math.round(hours / 24), "day");
 }
 
+/** An http(s) URL as a string, or null. Anything else (javascript:, data:, garbage) is never linked. */
+export function safeHttpUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** decodeURIComponent that returns the input instead of throwing on a malformed escape. */
+export function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/** localStorage can throw (blocked site data, private mode, full quota): the app must still work. */
+export function readStored(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function writeStored(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    /* the choice then lasts for this session only */
+  }
+}
+
+/**
+ * The articles a claim really cites: supported claims only, each id resolved against the story's
+ * own articles (unknown ids dropped, repeats counted once, unlinkable URLs dropped).
+ * An empty result means the claim must be shown as "no source", whatever `supported` says.
+ */
+export function claimSources(claim: Claim, articles: Article[]): Article[] {
+  if (!claim.supported) return [];
+  const byId = new Map(articles.map((a) => [a.id, a]));
+  const seen = new Set<number>();
+  const found: Article[] = [];
+  for (const id of claim.article_ids) {
+    const article = byId.get(id);
+    if (article && !seen.has(id) && safeHttpUrl(article.url)) {
+      seen.add(id);
+      found.push(article);
+    }
+  }
+  return found;
+}
+
 export interface CitedSources {
   /** article id -> marker number, numbered in order of first citation */
   numbers: Map<number, number>;
@@ -28,27 +90,19 @@ export interface CitedSources {
   other: Article[];
 }
 
-/** Number the articles a summary cites (only ids that belong to the story count). */
+/** Number the articles the summary cites, in order of first citation. */
 export function citedSources(summary: Summary | null, articles: Article[]): CitedSources {
-  const byId = new Map(articles.map((a) => [a.id, a]));
   const numbers = new Map<number, number>();
   const cited: Article[] = [];
   for (const claim of summary?.claims ?? []) {
-    if (!claim.supported) continue;
-    for (const id of claim.article_ids) {
-      const article = byId.get(id);
-      if (article && !numbers.has(id)) {
-        numbers.set(id, numbers.size + 1);
+    for (const article of claimSources(claim, articles)) {
+      if (!numbers.has(article.id)) {
+        numbers.set(article.id, numbers.size + 1);
         cited.push(article);
       }
     }
   }
   return { numbers, cited, other: articles.filter((a) => !numbers.has(a.id)) };
-}
-
-/** The sentence shown under a headline in a list: the first supported claim, if any. */
-export function leadClaim(summary: Summary | null): Claim | null {
-  return summary?.claims.find((c) => c.supported) ?? null;
 }
 
 /** Split reader text into paragraphs for display (text nodes only, never markup). */

@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { Show } from "../components/Remote";
 import { useI18n } from "../i18n";
-import { leadClaim, relativeTime } from "../lib";
+import { relativeTime } from "../lib";
 import type { StoryCard } from "../types";
 import { useApi } from "../useApi";
 import { useTitle } from "../useTitle";
@@ -13,16 +13,15 @@ export function independentLabel(t: ReturnType<typeof useI18n>["t"], n: number):
 
 function Item({ story }: { story: StoryCard }) {
   const { t, lang } = useI18n();
-  const lead = leadClaim(story.summary);
   const articleLang = story.primary_article.source.language ?? undefined;
   const age = relativeTime(story.last_published_at, new Date(), lang);
   return (
     <li>
       <Link className="item" to={`/story/${story.id}`}>
         <h2 lang={articleLang}>{story.title}</h2>
-        {lead ? (
-          <p className="lead">{lead.text}</p>
-        ) : story.primary_article.extract ? (
+        {/* Lists show the primary article's own extract (third-party metadata), never a model
+            claim: a claim without its marker would break the citation rule. Claims live on the story page. */}
+        {story.primary_article.extract ? (
           <p className="lead" lang={articleLang}>
             {story.primary_article.extract}
           </p>

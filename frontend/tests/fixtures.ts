@@ -59,19 +59,49 @@ const card = (id: number, withSummary: boolean) => ({
 
 export const detail = { ...card(1, true), articles };
 
-export async function mockApi(page: Page, overrides: Record<string, () => { status: number; body: unknown }> = {}) {
+// Claims the backend should never send but a stale cached summary could: the UI must still be honest.
+const hostile = article(7, "Hostile link", profile("odd", "Odd Source"));
+hostile.url = "javascript:alert(1)";
+export const staleDetail = {
+  ...card(5, false),
+  summary: {
+    claims: [
+      { text: "Cites an article that left the story.", article_ids: [99], supported: true, label: null },
+      { text: "Supported but cites nothing.", article_ids: [], supported: true, label: null },
+      { text: "Cites the same article twice.", article_ids: [1, 1], supported: true, label: null },
+      { text: "Cites an unlinkable article.", article_ids: [7], supported: true, label: null },
+    ],
+  },
+  articles: [articles[0], hostile],
+};
+
+const LONG = "Unbrokenstring".repeat(30);
+export const longDetail = {
+  ...card(6, false),
+  title: LONG,
+  summary: { claims: [{ text: LONG, article_ids: [1], supported: true, label: null }] },
+  articles: [{ ...articles[0], title: LONG, url: `https://news.example/${LONG}` }],
+};
+
+export async function mockApi(page: Page, overrides: Record<string, (url: URL) => { status: number; body: unknown }> = {}) {
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.replace(/^\/api/, "");
     const custom = overrides[path];
     const result = custom
-      ? custom()
+      ? custom(url)
       : path === "/digest" || path === "/stories"
         ? { status: 200, body: { stories: [card(1, true), card(2, false)], end: true } }
         : path === "/stories/1"
           ? { status: 200, body: detail }
-          : path.startsWith("/stories/")
-            ? { status: 404, body: { detail: "story not found" } }
+          : path === "/stories/5"
+            ? { status: 200, body: staleDetail }
+            : path === "/stories/6"
+              ? { status: 200, body: longDetail }
+              : path.startsWith("/stories/")
+                ? /^\/stories\/\d+$/.test(path)
+                  ? { status: 404, body: { detail: "story not found" } }
+                  : { status: 422, body: { detail: [{ msg: "not an integer" }] } }
             : path === "/sources"
               ? {
                   status: 200,

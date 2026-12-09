@@ -1,19 +1,25 @@
 import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { api } from "../api";
 import { Show } from "../components/Remote";
 import { useI18n } from "../i18n";
+import { safeDecode } from "../lib";
 import { useApi } from "../useApi";
 import { useTitle } from "../useTitle";
+
+/** The source registry is written in English. */
+const REGISTRY_LANG = "en";
 
 export function SourcesPage() {
   const { t, label } = useI18n();
   useTitle(t("sourcesTitle"));
   const { state, reload } = useApi((signal) => api.sources(signal), "sources");
 
+  const { hash } = useLocation();
   useEffect(() => {
-    if (state.status !== "ok" || !window.location.hash) return;
-    document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView();
-  }, [state]);
+    if (state.status !== "ok" || !hash) return;
+    document.getElementById(safeDecode(hash.slice(1)))?.scrollIntoView();
+  }, [state, hash]);
 
   return (
     <>
@@ -38,13 +44,13 @@ export function SourcesPage() {
                     <dt>{t("type")}</dt>
                     <dd>{label("type", source.type)}</dd>
                     <dt>{t("ownership")}</dt>
-                    <dd>{source.ownership}</dd>
+                    <dd lang={REGISTRY_LANG}>{source.ownership}</dd>
                     <dt>{t("editorialLine")}</dt>
-                    <dd>{source.editorial_line}</dd>
+                    <dd lang={REGISTRY_LANG}>{source.editorial_line}</dd>
                     <dt>{t("quality")}</dt>
                     <dd>{label("quality", source.quality)}</dd>
                     <dt>{t("provenance")}</dt>
-                    <dd>{source.provenance}</dd>
+                    <dd lang={REGISTRY_LANG}>{source.provenance}</dd>
                   </dl>
                 ) : (
                   <p className="state" style={{ marginTop: "0.5rem" }}>

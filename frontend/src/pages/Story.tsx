@@ -2,7 +2,7 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
 import { Show } from "../components/Remote";
 import { useI18n } from "../i18n";
-import { citedSources, relativeTime } from "../lib";
+import { SUMMARY_LANG, citedSources, claimSources, relativeTime, safeHttpUrl } from "../lib";
 import type { Article, StoryDetail } from "../types";
 import { useApi } from "../useApi";
 import { useTitle } from "../useTitle";
@@ -16,17 +16,29 @@ function ReadHere({ article }: { article: Article }) {
   const { t } = useI18n();
   if (article.source.access_policy === "link_only") return null;
   return (
-    <Link className="read-here" to={`/read?url=${encodeURIComponent(article.url)}`}>
+    <Link
+      className="read-here"
+      to={`/read?url=${encodeURIComponent(article.url)}`}
+      state={{ lang: article.source.language }}
+    >
       {t("readHere")}
     </Link>
   );
 }
 
 function ArticleLink({ article }: { article: Article }) {
+  const href = safeHttpUrl(article.url);
+  if (!href) {
+    return (
+      <span className="headline" lang={article.source.language ?? undefined}>
+        {article.title}
+      </span>
+    );
+  }
   return (
     <a
       className="headline"
-      href={article.url}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
       lang={article.source.language ?? undefined}
@@ -58,32 +70,37 @@ function StoryBody({ story }: { story: StoryDetail }) {
         <p className="state">{t("noSummary")}</p>
       ) : (
         <div className="claims" data-testid="claims">
-          {claims.map((claim, index) => (
-            <p className="read" key={index}>
-              {claim.text}
-              {claim.supported ? (
-                claim.article_ids.map((id) => {
-                  const article = story.articles.find((a) => a.id === id);
-                  const n = numbers.get(id);
-                  if (!article || n === undefined) return null;
-                  return (
-                    <a
-                      key={id}
-                      className="marker"
-                      href={article.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={t("markerLabel", { n, outlet: article.source.name, title: article.title })}
-                    >
-                      [{n}]
-                    </a>
-                  );
-                })
-              ) : (
-                <span className="no-source">{t("noSource")}</span>
-              )}
-            </p>
-          ))}
+          {claims.map((claim, index) => {
+            // decided from what really resolves, not from `supported` alone
+            const sources = claimSources(claim, story.articles);
+            return (
+              <p className="read" key={index} lang={SUMMARY_LANG}>
+                {claim.text}
+                {sources.length > 0 ? (
+                  sources.map((article) => {
+                    const n = numbers.get(article.id);
+                    return (
+                      <a
+                        key={article.id}
+                        className="marker"
+                        href={safeHttpUrl(article.url) ?? undefined}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        lang={lang}
+                        aria-label={t("markerLabel", { n: n ?? 0, outlet: article.source.name, title: article.title })}
+                      >
+                        [{n}]
+                      </a>
+                    );
+                  })
+                ) : (
+                  <span className="no-source" lang={lang}>
+                    {t("noSource")}
+                  </span>
+                )}
+              </p>
+            );
+          })}
           {lang !== "en" && t("summaryNote") ? <p className="meta">{t("summaryNote")}</p> : null}
         </div>
       )}
@@ -136,7 +153,7 @@ export function StoryPage() {
   const { state, reload } = useApi((signal) => api.story(id, signal), `story-${id}`);
   useTitle(state.status === "ok" ? state.data.title : "");
   return (
-    <Show state={state} retry={reload} notFound={t("storyNotFound")}>
+    <Show state={state} retry={reload} notFound={t("storyNotFound")} heading>
       {(story) => <StoryBody story={story} />}
     </Show>
   );

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { citedSources, leadClaim, paragraphs, relativeTime, resolveLanguage } from "./lib";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { citedSources, claimSources, paragraphs, readStored, relativeTime, resolveLanguage, safeDecode, safeHttpUrl, writeStored } from "./lib";
 import type { Article, Summary } from "./types";
 
 const art = (id: number): Article => ({
@@ -36,6 +36,9 @@ describe("relativeTime", () => {
     expect(relativeTime("2026-12-10T12:00:00Z", now, "en")).toBe("now");
     expect(relativeTime(null, now, "en")).toBe("");
   });
+  it("returns nothing for a date it cannot read instead of throwing", () => {
+    expect(relativeTime("garbage", now, "en")).toBe("");
+  });
 });
 
 describe("citedSources", () => {
@@ -60,17 +63,69 @@ describe("citedSources", () => {
   });
 });
 
-describe("leadClaim and paragraphs", () => {
-  it("picks the first supported claim", () => {
-    const summary: Summary = {
-      claims: [
-        { text: "no", article_ids: [], supported: false, label: "no source" },
-        { text: "yes", article_ids: [1], supported: true, label: null },
-      ],
-    };
-    expect(leadClaim(summary)?.text).toBe("yes");
-    expect(leadClaim(null)).toBeNull();
+describe("claimSources: a claim is cited only if its ids resolve", () => {
+  const articles = [art(1), art(2)];
+  const claim = (article_ids: number[], supported = true) => ({ text: "x", article_ids, supported, label: null });
+  it("resolves ids against the story and counts a repeated id once", () => {
+    expect(claimSources(claim([2, 1, 2]), articles).map((a) => a.id)).toEqual([2, 1]);
   });
+  it("returns nothing for supported claims whose ids are unknown or empty (shown as no source)", () => {
+    expect(claimSources(claim([99]), articles)).toEqual([]);
+    expect(claimSources(claim([]), articles)).toEqual([]);
+  });
+  it("returns nothing for an unsupported claim even if it lists ids", () => {
+    expect(claimSources(claim([1], false), articles)).toEqual([]);
+  });
+  it("does not cite an article whose URL cannot be linked", () => {
+    const bad = { ...art(3), url: "javascript:alert(1)" };
+    expect(claimSources(claim([3]), [bad])).toEqual([]);
+  });
+});
+
+describe("safeHttpUrl", () => {
+  it("accepts http and https only", () => {
+    expect(safeHttpUrl("https://news.example/a")).toBe("https://news.example/a");
+    expect(safeHttpUrl("http://news.example/a")).toBe("http://news.example/a");
+    for (const bad of ["javascript:alert(1)", "data:text/html,x", "vbscript:x", "//evil.example", "not a url", "", null, 3]) {
+      expect(safeHttpUrl(bad)).toBeNull();
+    }
+  });
+});
+
+describe("safeDecode", () => {
+  it("decodes, and keeps malformed input as it is", () => {
+    expect(safeDecode("a%20b")).toBe("a b");
+    expect(safeDecode("%E0%A4%A")).toBe("%E0%A4%A");
+    expect(safeDecode("100%")).toBe("100%");
+  });
+});
+
+describe("stored language survives a broken localStorage", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("reads null and writes nothing when storage throws", () => {
+    const broken = {
+      getItem() {
+        throw new Error("SecurityError");
+      },
+      setItem() {
+        throw new Error("QuotaExceededError");
+      },
+    };
+    vi.stubGlobal("window", { localStorage: broken });
+    expect(readStored("k")).toBeNull();
+    expect(() => writeStored("k", "v")).not.toThrow();
+  });
+  it("reads null when even reaching localStorage throws", () => {
+    vi.stubGlobal("window", {
+      get localStorage(): never {
+        throw new Error("SecurityError");
+      },
+    });
+    expect(readStored("k")).toBeNull();
+  });
+});
+
+describe("paragraphs", () => {
   it("splits reader text into plain paragraphs", () => {
     expect(paragraphs("One  line.\n\n\nTwo <b>lines</b>.\n\n")).toEqual(["One line.", "Two <b>lines</b>."]);
   });

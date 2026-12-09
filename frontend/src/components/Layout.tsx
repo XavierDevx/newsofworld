@@ -1,18 +1,27 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
 import { useI18n } from "../i18n";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { Logo } from "./Logo";
 
-function ScrollToTop() {
+/** On a route change: back to the top and focus on the page, so keyboard and screen-reader users start there. */
+function RouteChange() {
   const { pathname } = useLocation();
+  const first = useRef(true);
   useEffect(() => {
     window.scrollTo(0, 0);
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    document.getElementById("content")?.focus({ preventScroll: true });
   }, [pathname]);
   return null;
 }
 
 export function Layout() {
   const { t } = useI18n();
+  const { pathname, search } = useLocation();
   return (
     <>
       <a className="skip" href="#content">
@@ -33,9 +42,11 @@ export function Layout() {
           </nav>
         </div>
       </header>
-      <ScrollToTop />
+      <RouteChange />
       <main id="content" className="page" tabIndex={-1}>
-        <Outlet />
+        <ErrorBoundary key={pathname + search}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
     </>
   );

@@ -103,7 +103,7 @@ npm run dev                                               # http://localhost:517
 make frontend                                             # (from the root) typecheck, unit tests, build, Playwright + axe
 ```
 
-The interface follows [`DESIGN.md`](DESIGN.md): a single reading column, a cream palette in light mode and greys in dark mode (they follow the system), English or Spanish interface (Settings). It only talks to the API (`VITE_API_BASE`, default `/api`); a test fails if any request leaves for another host.
+The interface follows [`DESIGN.md`](DESIGN.md): a single reading column, a cream palette in light mode and greys in dark mode (they follow the system), English or Spanish interface (Settings). It only talks to the API (`VITE_API_BASE`, default `/api`); a test fails if a page request leaves for another host (service-worker traffic is covered separately: it never touches `/api`).
 
 ## API
 
@@ -157,6 +157,10 @@ Known limits are documented rather than hidden: the Gemini and DeepSeek adapters
 ## License
 
 The **code** is licensed under [PolyForm Noncommercial 1.0.0](LICENSE): you can use, study, modify and share it for any noncommercial purpose. It is **source-available, not open source** in the OSI sense. The **documentation and the source registry** are licensed under [CC BY-NC-SA 4.0](LICENSE-DOCS.md). This is not legal advice.
+
+## Third-party notices
+
+The bundled font and the front-end runtime libraries are listed, with their licences, in [`THIRD-PARTY.md`](THIRD-PARTY.md).
 
 ## Logo
 
