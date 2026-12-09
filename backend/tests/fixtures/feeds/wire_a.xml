@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>A</title><link>https://a.example</link><description>d</description>
+<item><title>Strong earthquake hits northern coast</title><link>https://a.example/world/quake-coast?utm_source=rss</link><guid>a-1</guid>
+<pubDate>Tue, 08 Dec 2026 10:00:00 GMT</pubDate><description>LIMA (Reuters) - A strong earthquake struck the northern coast on Tuesday, damaging buildings and cutting power, officials said.</description></item>
+</channel></rss>

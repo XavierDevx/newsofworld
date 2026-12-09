@@ -1,68 +1,70 @@
-# NOW Fase 1 (núcleo) Implementation Plan
+# NOW Phase 1 (core) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+>
+> English translation of the original Spanish plan. Literal strings that are test data for agency detection (for example `"según AFP"`) are kept in Spanish on purpose. The label for unsupported claims was originally `"sin fuente"` and was renamed to `"no source"` on 2026-12-09.
 
-**Goal:** Un NOW funcionando de punta a punta: ingesta de RSS, historias agrupadas, tendencia, resumen con citas verificadas, digest finito, API y front básico.
+**Goal:** A NOW that works end to end: RSS ingestion, grouped stories, trend, summaries with verified citations, a finite digest, an API and a basic front end.
 
-**Architecture:** Monorepo con `backend/` (Python, FastAPI, worker de ingesta separado de la API, Postgres con pgvector) y `frontend/` (React + Vite + TS, PWA). El registro de fuentes es YAML versionado en `sources/`. El LLM va detrás de un adaptador intercambiable y solo se invoca en el worker.
+**Architecture:** Monorepo with `backend/` (Python, FastAPI, ingestion worker separate from the API, Postgres with pgvector) and `frontend/` (React + Vite + TS, PWA). The source registry is versioned YAML in `sources/`. The LLM sits behind an interchangeable adapter and is only invoked in the worker.
 
 **Tech Stack:** Python 3.12, FastAPI, SQLAlchemy 2 + Alembic, httpx, feedparser, trafilatura, sentence-transformers (`paraphrase-multilingual-MiniLM-L12-v2`, local), pgvector, pytest, ruff, mypy; React, Vite, TypeScript, Playwright, axe-core, Lighthouse.
 
-**Spec:** `docs/superpowers/specs/2026-12-07-now-design.md`. Este plan cubre solo la Fase 1 (sección 7). "Cómo llegamos aquí", el grafo y la línea de tiempo (6.2a, Fase 2) tendrán su propio plan, bloqueado por un set etiquetado a mano de cadenas de antecedentes. Multimedia (Fase 3) y personalización con ML (Fase 4) también quedan fuera.
+**Spec:** `docs/superpowers/specs/2026-12-07-now-design.md`. This plan covers only Phase 1 (section 7). "How we got here", the graph and the timeline (6.2a, Phase 2) will have their own plan, blocked by a hand-labelled set of antecedent chains. Media (Phase 3) and ML personalization (Phase 4) are also out of scope.
 
-**Modelos (CLAUDE.md):** Sonnet orquesta y ejecuta; Haiku escribe y corre las pruebas.
+**Models (CLAUDE.md):** Sonnet orchestrates and executes; Haiku writes and runs the tests.
 
 ## Global Constraints
 
-- El repo no contiene texto de artículos de terceros: solo metadatos, extractos cortos (máx. 300 caracteres), resúmenes con cita y enlaces. El modo lector extrae a demanda y **no almacena**.
-- Licencias: código PolyForm Noncommercial 1.0.0; docs y registro de fuentes CC BY-NC-SA 4.0. Dependencias con licencia compatible (puerta en CI).
-- Keys de IA solo en el backend, por variable de entorno. Nada de lo que lee el usuario se envía a un LLM.
-- Toda afirmación del resumen cita un `article_id` existente de la historia; sin sustento se muestra "sin fuente".
-- Sin puntaje único izquierda-derecha de fuentes. Sin scroll infinito.
-- Una historia cuenta fuentes **independientes**: lo republicado de un mismo cable cuenta como una.
-- Ingesta idempotente por URL canónica, probada con concurrencia.
-- Costo cero: Gemini free tier o DeepSeek, Open-Meteo sin key, Neon y Fly.io/Render en plan gratuito.
-- Documentación en español; código, identificadores y commits en inglés.
+- The repo contains no third-party article text: only metadata, short extracts (max. 300 characters), cited summaries and links. Reader mode extracts on demand and **does not store**.
+- Licenses: code PolyForm Noncommercial 1.0.0; docs and source registry CC BY-NC-SA 4.0. Dependencies with a compatible license (CI gate).
+- AI keys only in the backend, through an environment variable. Nothing the user reads is sent to an LLM.
+- Every claim in the summary cites an existing `article_id` of the story; without support, "no source" is shown.
+- No single left-right score for sources. No infinite scroll.
+- A story counts **independent** sources: what is republished from the same wire counts as one.
+- Ingestion idempotent by canonical URL, tested with concurrency.
+- Zero cost: Gemini free tier or DeepSeek, Open-Meteo without a key, Neon and Fly.io/Render on a free plan.
+- The repository is written in English (originally: documentation in Spanish; code, identifiers and commits in English).
 
 ## Review Focus
 
-1. Feed con XML mal formado, codificación rara o ítems sin fecha: no debe romper el ciclo; sin fecha se usa `fetched_at`. (Task 4)
-2. Fuente lenta, con 429 o caída: no bloquea a las demás; se aplica backoff y se registra. (Task 4)
-3. El LLM cita un id inexistente o inventa una afirmación: el verificador la marca "sin fuente" y no se publica como sustentada. (Task 7)
-4. Modo lector pedido para una fuente `link_only` o bloqueada por robots.txt: se rechaza y no se guarda nada. (Task 8)
-5. Día sin historias, o artículos en japonés o árabe: el digest muestra su final claro y los embeddings no fallan. (Tasks 5 y 8)
+1. A feed with malformed XML, odd encoding or items without a date: must not break the cycle; without a date, `fetched_at` is used. (Task 4)
+2. A slow source, with 429 or down: does not block the others; backoff is applied and recorded. (Task 4)
+3. The LLM cites a nonexistent id or invents a claim: the verifier marks it "no source" and it is not published as supported. (Task 7)
+4. Reader mode requested for a `link_only` source or one blocked by robots.txt: refused and nothing is stored. (Task 8)
+5. A day without stories, or articles in Japanese or Arabic: the digest shows its clear end and embeddings do not fail. (Tasks 5 and 8)
 
 ---
 
-### Task 1: Esqueleto del repo y puertas de CI
+### Task 1: Repo skeleton and CI gates
 
 **Files:**
-- Create: `backend/pyproject.toml`, `backend/now/__init__.py`, `backend/tests/test_smoke.py`, `docker-compose.yml` (Postgres con pgvector), `.github/workflows/ci.yml`, `.gitignore`, `.gitleaks.toml`
-- Modify: `README.md` (agregar sección "Desarrollo local")
+- Create: `backend/pyproject.toml`, `backend/now/__init__.py`, `backend/tests/test_smoke.py`, `docker-compose.yml` (Postgres with pgvector), `.github/workflows/ci.yml`, `.gitignore`, `.gitleaks.toml`
+- Modify: `README.md` (add a "Local development" section)
 
 **Interfaces:**
-- Produces: comando único `make check` (ruff, mypy, pytest, pip-audit, licencias) que usan todas las tareas; Postgres local en `postgresql://now:now@localhost:5432/now`.
+- Produces: a single `make check` command (ruff, mypy, pytest, pip-audit, licenses) used by all tasks; local Postgres at `postgresql://now:now@localhost:5432/now`.
 
-- [ ] **Step 1: Test de humo** `test_smoke.py::test_package_imports` con `import now; assert now.__name__ == "now"`.
-- [ ] **Step 2:** `git init`, crear `pyproject.toml` y `Makefile` con `check`; correr `make check`, esperado PASS.
-- [ ] **Step 3:** CI en GitHub Actions con las mismas puertas más gitleaks y Postgres como servicio.
+- [ ] **Step 1: Smoke test** `test_smoke.py::test_package_imports` with `import now; assert now.__name__ == "now"`.
+- [ ] **Step 2:** `git init`, create `pyproject.toml` and a `Makefile` with `check`; run `make check`, expected PASS.
+- [ ] **Step 3:** CI on GitHub Actions with the same gates plus gitleaks and Postgres as a service.
 - [ ] **Step 4: Commit** `chore: scaffold backend and CI gates`.
 
-### Task 2: Contratos: esquema de BD y registro de fuentes
+### Task 2: Contracts: DB schema and source registry
 
 **Files:**
-- Create: `backend/now/models.py`, `backend/now/db.py`, `backend/alembic/versions/0001_initial.py`, `backend/now/registry.py`, `sources/sources.yaml` (15 fuentes iniciales), `sources/SCHEMA.md`
+- Create: `backend/now/models.py`, `backend/now/db.py`, `backend/alembic/versions/0001_initial.py`, `backend/now/registry.py`, `sources/sources.yaml` (15 initial sources), `sources/SCHEMA.md`
 - Test: `backend/tests/test_registry.py`, `backend/tests/test_migrations.py`
 
 **Interfaces:**
-- Produces: `db.get_engine(url: str) -> Engine`; tablas `sources(id, feed_url, access_policy, ...)`, `raw_items(id, source_id, guid, payload, fetched_at)`, `articles(id, source_id, canonical_url UNIQUE, title, published_at, lang, extract, agency, syndication_key, embedding vector(384), story_id)`, `stories(id, first_published_at, primary_article_id)`, `story_summaries(story_id, content_hash, summary_json, created_at)`. `registry.SourceEntry` (pydantic: `id, name, country, language, type, ownership, editorial_line, quality, provenance, access_policy, feed_url`) y `registry.load_registry(path: Path) -> list[SourceEntry]`. `access_policy` es `Literal["link_only","reader_transient","reader_licensed"]`; `type` es `Literal["agency","state","public","private","partisan","tabloid","independent","specialized"]`.
+- Produces: `db.get_engine(url: str) -> Engine`; tables `sources(id, feed_url, access_policy, ...)`, `raw_items(id, source_id, guid, payload, fetched_at)`, `articles(id, source_id, canonical_url UNIQUE, title, published_at, lang, extract, agency, syndication_key, embedding vector(384), story_id)`, `stories(id, first_published_at, primary_article_id)`, `story_summaries(story_id, content_hash, summary_json, created_at)`. `registry.SourceEntry` (pydantic: `id, name, country, language, type, ownership, editorial_line, quality, provenance, access_policy, feed_url`) and `registry.load_registry(path: Path) -> list[SourceEntry]`. `access_policy` is `Literal["link_only","reader_transient","reader_licensed"]`; `type` is `Literal["agency","state","public","private","partisan","tabloid","independent","specialized"]`.
 
-- [ ] **Step 1: Tests.** `test_registry_rejects_missing_provenance` (entrada sin `provenance` → `ValidationError`); `test_registry_rejects_unknown_access_policy`; `test_sources_yaml_loads` (el YAML real carga ≥ 15 entradas con `id` únicos); `test_migration_upgrade_downgrade` (upgrade head y downgrade base sin error).
-- [ ] **Step 2:** Correr; esperado FAIL.
-- [ ] **Step 3:** Implementar modelos, migración y `load_registry`. Las 15 fuentes mezclan agencias o medios públicos, medios independientes y blogs especializados; `reader_licensed` queda **prohibido** en el YAML hasta verificar cada licencia (el validador lo rechaza si falta el campo `license_url`).
-- [ ] **Step 4:** Correr; esperado PASS. **Step 5: Commit** `feat: schema and source registry contracts`.
+- [ ] **Step 1: Tests.** `test_registry_rejects_missing_provenance` (entry without `provenance` → `ValidationError`); `test_registry_rejects_unknown_access_policy`; `test_sources_yaml_loads` (the real YAML loads ≥ 15 entries with unique `id`s); `test_migration_upgrade_downgrade` (upgrade head and downgrade base without error).
+- [ ] **Step 2:** Run; expected FAIL.
+- [ ] **Step 3:** Implement models, migration and `load_registry`. The 15 sources mix agencies or public media, independent media and specialized blogs; `reader_licensed` stays **forbidden** in the YAML until each license is verified (the validator rejects it if the `license_url` field is missing).
+- [ ] **Step 4:** Run; expected PASS. **Step 5: Commit** `feat: schema and source registry contracts`.
 
-### Task 3: Canonicalización de URL
+### Task 3: URL canonicalization
 
 **Files:**
 - Create: `backend/now/urls.py`
@@ -71,23 +73,23 @@
 **Interfaces:**
 - Produces: `canonicalize_url(url: str) -> str`.
 
-- [ ] **Step 1: Tests** (`pytest.mark.parametrize`): `https://x.com/a/?utm_source=t&fbclid=1` → `https://x.com/a`; `https://x.com/amp/a` y `https://x.com/a/amp` y `https://amp.x.com/a` → `https://x.com/a`; `HTTP://X.com/a#frag` → `https://x.com/a`; se conservan parámetros que no son de tracking (`?id=7`) y se ordenan.
-- [ ] **Step 2:** Correr; esperado FAIL. **Step 3:** Implementar con `urllib.parse`; lista de parámetros de tracking como constante. **Step 4:** PASS. **Step 5: Commit** `feat: canonical url`.
+- [ ] **Step 1: Tests** (`pytest.mark.parametrize`): `https://x.com/a/?utm_source=t&fbclid=1` → `https://x.com/a`; `https://x.com/amp/a` and `https://x.com/a/amp` and `https://amp.x.com/a` → `https://x.com/a`; `HTTP://X.com/a#frag` → `https://x.com/a`; non-tracking parameters (`?id=7`) are kept and sorted.
+- [ ] **Step 2:** Run; expected FAIL. **Step 3:** Implement with `urllib.parse`; list of tracking parameters as a constant. **Step 4:** PASS. **Step 5: Commit** `feat: canonical url`.
 
-### Task 4: Ingesta idempotente y resiliente
+### Task 4: Idempotent, resilient ingestion
 
 **Files:**
 - Create: `backend/now/ingest.py`
-- Test: `backend/tests/test_ingest.py`, `backend/tests/fixtures/feeds/` (RSS válido, XML roto, sin fechas)
+- Test: `backend/tests/test_ingest.py`, `backend/tests/fixtures/feeds/` (valid RSS, broken XML, no dates)
 
 **Interfaces:**
 - Consumes: `canonicalize_url`, `SourceEntry`, `get_engine`.
-- Produces: `fetch_feed(source: SourceEntry, client: httpx.Client, state: FetchState | None) -> FetchResult` (con ETag y If-Modified-Since; `FetchResult.status in {"ok","not_modified","error"}`); `store_items(session: Session, source: SourceEntry, items: list[FeedItem]) -> int` (devuelve filas nuevas).
+- Produces: `fetch_feed(source: SourceEntry, client: httpx.Client, state: FetchState | None) -> FetchResult` (with ETag and If-Modified-Since; `FetchResult.status in {"ok","not_modified","error"}`); `store_items(session: Session, source: SourceEntry, items: list[FeedItem]) -> int` (returns new rows).
 
-- [ ] **Step 1: Tests.** `test_store_items_is_idempotent` (mismo feed dos veces → 0 nuevas la segunda); `test_concurrent_store_same_url_yields_one_row` (dos hilos con la misma URL canónica → `count == 1`, sin excepción); `test_malformed_xml_returns_error_not_raise`; `test_item_without_date_uses_fetched_at`; `test_429_triggers_backoff_and_does_not_block_other_sources` (cliente simulado con `httpx.MockTransport`; la segunda fuente se procesa); `test_not_modified_skips_parsing`.
-- [ ] **Step 2:** Correr; esperado FAIL. **Step 3:** Implementar con `INSERT ... ON CONFLICT (canonical_url) DO NOTHING`; backoff exponencial con tope y límite de tasa por dominio. **Step 4:** PASS. **Step 5: Commit** `feat: idempotent resilient ingestion`.
+- [ ] **Step 1: Tests.** `test_store_items_is_idempotent` (same feed twice → 0 new the second time); `test_concurrent_store_same_url_yields_one_row` (two threads with the same canonical URL → `count == 1`, no exception); `test_malformed_xml_returns_error_not_raise`; `test_item_without_date_uses_fetched_at`; `test_429_triggers_backoff_and_does_not_block_other_sources` (simulated client with `httpx.MockTransport`; the second source is processed); `test_not_modified_skips_parsing`.
+- [ ] **Step 2:** Run; expected FAIL. **Step 3:** Implement with `INSERT ... ON CONFLICT (canonical_url) DO NOTHING`; exponential backoff with a cap and per-domain rate limit. **Step 4:** PASS. **Step 5: Commit** `feat: idempotent resilient ingestion`.
 
-### Task 5: Normalización, agencia y sindicación
+### Task 5: Normalization, agency and syndication
 
 **Files:**
 - Create: `backend/now/normalize.py`
@@ -98,25 +100,25 @@
 - Produces: `detect_agency(text: str) -> str | None`; `syndication_key(title: str, extract: str) -> str`; `normalize_item(item: FeedItem, source: SourceEntry) -> ArticleDraft` (`ArticleDraft`: `title, canonical_url, published_at, lang, extract, agency, syndication_key`).
 
 - [ ] **Step 1: Tests.** `detect_agency("(Reuters) - Texto")` → `"Reuters"`; `"según AFP"` → `"AFP"`; `"texto sin agencia"` → `None`; `test_syndication_key_equal_for_same_cable_with_different_headline_casing_and_whitespace`; `test_extract_is_truncated_to_300_chars`; `test_japanese_and_arabic_titles_normalize_without_error`.
-- [ ] **Step 2–4:** FAIL, implementar (idioma con `langdetect` o el del feed), PASS. **Step 5: Commit** `feat: normalization and agency detection`.
+- [ ] **Step 2–4:** FAIL, implement (language with `langdetect` or the feed's), PASS. **Step 5: Commit** `feat: normalization and agency detection`.
 
-### Task 6: Embeddings y agrupación en historias (EDD)
+### Task 6: Embeddings and clustering into stories (EDD)
 
-**Precondición:** `eval/clustering_labeled.csv` (columnas `article_id,story_label`) con al menos 60 artículos reales etiquetados a mano por Javier. El primer paso genera el CSV candidato; **la etiqueta la pone Javier, no el agente**.
+**Precondition:** `eval/clustering_labeled.csv` (columns `article_id,story_label`) with at least 60 real articles labelled by hand by Javier. The first step generates the candidate CSV; **the label is set by Javier, not the agent**.
 
 **Files:**
 - Create: `backend/now/cluster.py`, `backend/scripts/export_candidates.py`, `eval/README.md`
 - Test: `backend/tests/test_cluster.py`, `backend/tests/test_cluster_eval.py`
 
 **Interfaces:**
-- Consumes: tablas `articles`, `stories`.
-- Produces: `embed(texts: list[str]) -> np.ndarray` (forma `(n, 384)`, normalizada); `assign_story(session: Session, article_id: int, threshold: float = 0.78, window_hours: int = 72) -> int` (devuelve `story_id`; crea la historia si ninguna supera el umbral); `pairwise_f1(pred: dict[int,int], gold: dict[int,int]) -> float`.
+- Consumes: tables `articles`, `stories`.
+- Produces: `embed(texts: list[str]) -> np.ndarray` (shape `(n, 384)`, normalized); `assign_story(session: Session, article_id: int, threshold: float = 0.78, window_hours: int = 72) -> int` (returns `story_id`; creates the story if none exceeds the threshold); `pairwise_f1(pred: dict[int,int], gold: dict[int,int]) -> float`.
 
-- [ ] **Step 1:** Exportar 100 artículos candidatos de un ciclo real de ingesta a CSV y pedir a Javier que etiquete. Detenerse hasta tenerlo.
-- [ ] **Step 2: Tests.** `test_embed_shape_and_unit_norm` (incluye texto japonés y árabe); `test_same_event_two_languages_same_story` (par EN/ES de un fixture); `test_unrelated_articles_new_story`; `test_story_primary_is_earliest_article`; `test_cluster_eval_pairwise_f1_at_least_0_80` (marcado `eval`, usa el CSV; umbral inicial 0.80, se ajusta con Javier tras ver el primer resultado).
-- [ ] **Step 3–4:** FAIL, implementar centroide por historia y asignación al más cercano dentro de la ventana; ajustar `threshold` con el CSV, PASS. **Step 5: Commit** `feat: multilingual embeddings and incremental clustering`.
+- [ ] **Step 1:** Export 100 candidate articles from a real ingestion cycle to CSV and ask Javier to label them. Stop until it exists.
+- [ ] **Step 2: Tests.** `test_embed_shape_and_unit_norm` (includes Japanese and Arabic text); `test_same_event_two_languages_same_story` (an EN/ES pair from a fixture); `test_unrelated_articles_new_story`; `test_story_primary_is_earliest_article`; `test_cluster_eval_pairwise_f1_at_least_0_80` (marked `eval`, uses the CSV; initial threshold 0.80, tuned with Javier after seeing the first result).
+- [ ] **Step 3–4:** FAIL, implement a centroid per story and assignment to the nearest within the window; tune `threshold` with the CSV, PASS. **Step 5: Commit** `feat: multilingual embeddings and incremental clustering`.
 
-### Task 7: Tendencia y resumen con citas verificadas
+### Task 7: Trend and summary with verified citations
 
 **Files:**
 - Create: `backend/now/trend.py`, `backend/now/llm.py`, `backend/now/enrich.py`
@@ -124,71 +126,71 @@
 
 **Interfaces:**
 - Consumes: `articles`, `stories`.
-- Produces: `independent_source_count(articles: list[ArticleRow]) -> int` (colapsa por `syndication_key` y por `agency`); `trend_score(story: StoryStats, now: datetime) -> float`; `LLMProvider` (Protocol: `generate(prompt: str) -> str`) con `GeminiProvider` y `DeepSeekProvider`; `StorySummary` (`claims: list[Claim]`, `Claim(text: str, article_ids: list[int])`); `summarize_story(provider: LLMProvider, articles: list[ArticleRow]) -> StorySummary`; `verify_citations(summary: StorySummary, valid_ids: set[int]) -> list[Claim]` (devuelve las afirmaciones sin sustento); `enrich_story(session, provider, story_id) -> None` (cache por `content_hash`, no llama al LLM si el hash no cambió).
+- Produces: `independent_source_count(articles: list[ArticleRow]) -> int` (collapses by `syndication_key` and by `agency`); `trend_score(story: StoryStats, now: datetime) -> float`; `LLMProvider` (Protocol: `generate(prompt: str) -> str`) with `GeminiProvider` and `DeepSeekProvider`; `StorySummary` (`claims: list[Claim]`, `Claim(text: str, article_ids: list[int])`); `summarize_story(provider: LLMProvider, articles: list[ArticleRow]) -> StorySummary`; `verify_citations(summary: StorySummary, valid_ids: set[int]) -> list[Claim]` (returns the unsupported claims); `enrich_story(session, provider, story_id) -> None` (cached by `content_hash`, does not call the LLM if the hash did not change).
 
-- [ ] **Step 1: Tests.** `test_twenty_outlets_same_wire_count_as_one_source`; `test_trend_score_grows_with_independent_sources_and_decays_with_age`; `test_verify_citations_flags_nonexistent_article_id`; `test_enrich_story_uses_cache_when_hash_unchanged` (proveedor falso cuenta llamadas: 1, no 2); `test_unsupported_claim_is_rendered_as_sin_fuente`; `test_provider_is_swappable_via_config` (mismo test con ambos adaptadores usando respuestas simuladas, sin red).
-- [ ] **Step 2–4:** FAIL, implementar; el prompt incluye solo títulos y extractos y pide JSON con `article_ids` por afirmación; PASS. **Step 5: Commit** `feat: trend score and cited summaries`.
+- [ ] **Step 1: Tests.** `test_twenty_outlets_same_wire_count_as_one_source`; `test_trend_score_grows_with_independent_sources_and_decays_with_age`; `test_verify_citations_flags_nonexistent_article_id`; `test_enrich_story_uses_cache_when_hash_unchanged` (a fake provider counts calls: 1, not 2); `test_unsupported_claim_is_rendered_as_no_source`; `test_provider_is_swappable_via_config` (same test with both adapters using simulated responses, no network).
+- [ ] **Step 2–4:** FAIL, implement; the prompt includes only titles and extracts and asks for JSON with `article_ids` per claim; PASS. **Step 5: Commit** `feat: trend score and cited summaries`.
 
-### Task 8: API, modo lector y OPML
+### Task 8: API, reader mode and OPML
 
 **Files:**
 - Create: `backend/now/api.py`, `backend/now/reader.py`, `backend/now/opml.py`
 - Test: `backend/tests/test_api.py`, `backend/tests/test_reader.py`, `backend/tests/test_opml.py`
 
 **Interfaces:**
-- Consumes: todo lo anterior.
-- Produces: `GET /stories?section=` y `GET /digest` (finito: lista más `{"end": true}`), `GET /stories/{id}`, `GET /sources`, `POST /sources/opml`, `GET /read?url=`; `reader.fetch_reader(url: str, source: SourceEntry, client: httpx.Client) -> ReaderResult` que lanza `ReaderRefused` si `access_policy == "link_only"` o robots.txt lo prohíbe; `opml.parse_opml(xml: bytes) -> list[OpmlFeed]`.
+- Consumes: everything above.
+- Produces: `GET /stories?section=` and `GET /digest` (finite: list plus `{"end": true}`), `GET /stories/{id}`, `GET /sources`, `POST /sources/opml`, `GET /read?url=`; `reader.fetch_reader(url: str, source: SourceEntry, client: httpx.Client) -> ReaderResult` which raises `ReaderRefused` if `access_policy == "link_only"` or robots.txt forbids it; `opml.parse_opml(xml: bytes) -> list[OpmlFeed]`.
 
-- [ ] **Step 1: Tests.** `test_digest_empty_day_returns_end_marker`; `test_digest_has_at_most_20_stories_and_end_marker`; `test_read_refused_for_link_only_source` (HTTP 403, nada insertado en la BD); `test_read_refused_when_robots_disallow`; `test_read_does_not_persist_text` (tras la llamada, ninguna tabla contiene el cuerpo); `test_opml_import_creates_sources_and_skips_duplicates`; `test_story_detail_includes_source_profile_and_primary_article`.
-- [ ] **Step 2–4:** FAIL, implementar con `trafilatura` para extraer; PASS. **Step 5: Commit** `feat: api, reader mode and opml import`.
+- [ ] **Step 1: Tests.** `test_digest_empty_day_returns_end_marker`; `test_digest_has_at_most_20_stories_and_end_marker`; `test_read_refused_for_link_only_source` (HTTP 403, nothing inserted in the DB); `test_read_refused_when_robots_disallow`; `test_read_does_not_persist_text` (after the call, no table contains the body); `test_opml_import_creates_sources_and_skips_duplicates`; `test_story_detail_includes_source_profile_and_primary_article`.
+- [ ] **Step 2–4:** FAIL, implement with `trafilatura` for extraction; PASS. **Step 5: Commit** `feat: api, reader mode and opml import`.
 
-### Task 9: Worker, ciclo completo y prueba de extremo a extremo de datos
+### Task 9: Worker, full cycle and end-to-end data test
 
 **Files:**
 - Create: `backend/now/worker.py`, `backend/now/config.py`
 - Test: `backend/tests/test_worker_e2e.py`
 
 **Interfaces:**
-- Produces: `run_cycle(settings: Settings, client: httpx.Client, provider: LLMProvider) -> CycleReport` (`CycleReport`: `fetched, new_articles, new_stories, enriched, errors`); `python -m now.worker` ejecuta un ciclo.
+- Produces: `run_cycle(settings: Settings, client: httpx.Client, provider: LLMProvider) -> CycleReport` (`CycleReport`: `fetched, new_articles, new_stories, enriched, errors`); `python -m now.worker` runs one cycle.
 
-- [ ] **Step 1: Test.** `test_cycle_from_feed_fixtures_to_enriched_story`: tres fixtures de feeds (dos con el mismo cable, uno en otro idioma) → `new_stories == 1`, `independent_source_count == 2`, resumen con citas válidas, segundo ciclo idéntico → `new_articles == 0`.
-- [ ] **Step 2–4:** FAIL, implementar, PASS. **Step 5: Commit** `feat: worker cycle`.
-- [ ] **Step 6 (paso de riesgo, otra persona o agente distinto del autor):** revisar Tasks 4 a 9 buscando condiciones de carrera, rutas que guarden texto de terceros y fugas de keys; registrar hallazgos en `docs/revisiones/fase1-riesgo.md`.
+- [ ] **Step 1: Test.** `test_cycle_from_feed_fixtures_to_enriched_story`: three feed fixtures (two with the same wire, one in another language) → `new_stories == 1`, `independent_source_count == 2`, summary with valid citations, an identical second cycle → `new_articles == 0`.
+- [ ] **Step 2–4:** FAIL, implement, PASS. **Step 5: Commit** `feat: worker cycle`.
+- [ ] **Step 6 (risk step, a person or agent other than the author):** review Tasks 4 to 9 looking for race conditions, paths that store third-party text and key leaks; record findings in `docs/reviews/phase1-risk-review.md`.
 
-### Task 10: Dirección de arte (`DESIGN.md`)
+### Task 10: Art direction (`DESIGN.md`)
 
 **Files:**
 - Create: `DESIGN.md`
 
-- [ ] **Step 1:** Con la skill `frontend-design` (y taste-skill o anti-slop si Javier ya las instaló), proponer 2 direcciones (tipografía, color, densidad de lectura, movimiento, tratamiento de "fin del camino") con ejemplos concretos para las pantallas Hoy y Historia.
-- [ ] **Step 2:** Javier elige y aprueba. **Detenerse; no escribir componentes sin `DESIGN.md` aprobado.**
+- [ ] **Step 1:** With the `frontend-design` skill (and taste-skill or anti-slop if Javier has already installed them), propose 2 directions (typography, color, reading density, motion, treatment of "end of the road") with concrete examples for the Today and Story screens.
+- [ ] **Step 2:** Javier chooses and approves. **Stop; do not write components without an approved `DESIGN.md`.**
 
-### Task 11: Front básico (PWA)
+### Task 11: Basic front end (PWA)
 
 **Files:**
 - Create: `frontend/` (Vite + React + TS), `frontend/src/pages/{Today,Story,Sources,Reader}.tsx`, `frontend/src/api.ts`, `frontend/src/WeatherWidget.tsx`, `frontend/tests/e2e.spec.ts`
 - Modify: `.github/workflows/ci.yml` (Playwright, axe, Lighthouse)
 
 **Interfaces:**
-- Consumes: endpoints de Task 8 y Open-Meteo (`https://api.open-meteo.com/v1/forecast`, sin key).
-- Produces: pantallas Hoy (digest con final claro), Historia (primaria arriba, otras fuentes con perfil editorial, resumen con citas enlazadas, "sin fuente" visible), Fuentes (perfiles, importar OPML), Modo lectura, widget de clima.
+- Consumes: Task 8 endpoints and Open-Meteo (`https://api.open-meteo.com/v1/forecast`, no key).
+- Produces: screens Today (digest with a clear end), Story (primary on top, other sources with editorial profile, summary with linked citations, "no source" visible), Sources (profiles, import OPML), Reader mode, weather widget.
 
-- [ ] **Step 1: Tests Playwright.** `today shows end-of-digest marker`; `story page links every claim to a source article`; `reader page shows refusal message for link_only source and offers the original link`; `weather widget falls back to a "sin ubicación" state when geolocation is denied`; axe sin violaciones críticas en las 4 pantallas; Lighthouse accesibilidad ≥ 0.95 y rendimiento ≥ 0.85 (valores iniciales, se ajustan con Javier).
-- [ ] **Step 2–4:** FAIL, implementar siguiendo `DESIGN.md`, PASS. **Step 5: Commit** `feat: basic pwa frontend`.
+- [ ] **Step 1: Playwright tests.** `today shows end-of-digest marker`; `story page links every claim to a source article`; `reader page shows refusal message for link_only source and offers the original link`; `weather widget falls back to a "no location" state when geolocation is denied`; axe with no critical violations on the 4 screens; Lighthouse accessibility ≥ 0.95 and performance ≥ 0.85 (initial values, tuned with Javier).
+- [ ] **Step 2–4:** FAIL, implement following `DESIGN.md`, PASS. **Step 5: Commit** `feat: basic pwa frontend`.
 
-### Task 12: Despliegue y README de arquitectura
+### Task 12: Deployment and architecture README
 
 **Files:**
-- Create: `docs/arquitectura.md`, `fly.toml` (o `render.yaml`), `docs/despliegue.md`
-- Modify: `README.md` (estado, diagrama, aviso "source-available", contacto de retiro de fuentes)
+- Create: `docs/architecture.md`, `fly.toml` (or `render.yaml`), `docs/deployment.md`
+- Modify: `README.md` (status, diagram, "source-available" notice, contact for removing sources)
 
-- [ ] **Step 1:** Confirmar con Javier Fly.io o Render y crear la base en Neon; **las cuentas y claves las crea él**, no el agente.
-- [ ] **Step 2:** Desplegar API y worker programado; verificar `GET /digest` en producción. **Step 3:** Correr gitleaks sobre todo el historial antes de hacer público el repo. **Step 4: Commit** `docs: architecture and deployment`.
+- [ ] **Step 1:** Confirm Fly.io or Render with Javier and create the database on Neon; **the accounts and keys are created by him**, not the agent.
+- [ ] **Step 2:** Deploy the API and the scheduled worker; verify `GET /digest` in production. **Step 3:** Run gitleaks over the whole history before making the repo public. **Step 4: Commit** `docs: architecture and deployment`.
 
 ---
 
 ## Self-review
 
-- **Cobertura del spec (Fase 1):** ingesta (T4), normalización y agencia (T5), historias (T6), tendencia y resumen con citas (T7), digest y API (T8), OPML (T8), modo lector (T8), clima (T11), front básico (T11), despliegue y README (T12), contratos y CI (T1, T2), `DESIGN.md` (T10), licencias y auditoría (T1, T11). Fuera de este plan a propósito: 6.2a, grafo, GDELT, Guardian y NYT, multimedia, ML, analítica de consumo (G14).
-- **Tamaño de la lista de fuentes:** el spec pide 60 a 100; este plan arranca con 15 y la ampliación es trabajo de curación de Javier, con verificación de licencias.
-- **Tipos consistentes:** `SourceEntry`, `FeedItem`, `ArticleDraft`, `StorySummary` y `verify_citations` se usan con las mismas firmas donde se consumen.
+- **Spec coverage (Phase 1):** ingestion (T4), normalization and agency (T5), stories (T6), trend and cited summary (T7), digest and API (T8), OPML (T8), reader mode (T8), weather (T11), basic front end (T11), deployment and README (T12), contracts and CI (T1, T2), `DESIGN.md` (T10), licenses and audit (T1, T11). Out of this plan on purpose: 6.2a, graph, GDELT, Guardian and NYT, media, ML, consumption analytics (G14).
+- **Size of the source list:** the spec asks for 60 to 100; this plan starts with 15 and the expansion is Javier's curation work, with license verification.
+- **Consistent types:** `SourceEntry`, `FeedItem`, `ArticleDraft`, `StorySummary` and `verify_citations` are used with the same signatures where they are consumed.

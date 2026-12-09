@@ -1,0 +1,224 @@
+"""Worker: one ingestion cycle (fetch, normalize, embed, cluster, enrich). The only LLM caller."""
+
+import json
+import logging
+import os
+import sys
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime, timedelta
+
+import httpx
+from sqlalchemy import Connection, func, select, text
+from sqlalchemy.orm import Session
+
+from now.cluster import assign_pending, embed_pending
+from now.config import Settings, quiet_http_loggers
+from now.db import get_engine
+from now.enrich import enrich_story
+from now.ingest import USER_AGENT, DomainLimiter, ingest_sources
+from now.llm import LLMProvider, provider_from_env
+from now.models import Article, Source, Story
+from now.normalize import normalize_pending
+from now.registry import SourceEntry, load_registry
+
+log = logging.getLogger("now.worker")
+
+CYCLE_LOCK_KEY = 7_204_001  # pg advisory lock: one cycle at a time (clustering is not re-entrant)
+ENRICH_WINDOW_HOURS = 72
+
+
+@dataclass
+class CycleReport:
+    fetched: int = 0
+    new_articles: int = 0
+    new_stories: int = 0
+    enriched: int = 0
+    errors: list[str] = field(default_factory=list)
+
+
+def _db_only_sources(session: Session, known: set[str]) -> list[SourceEntry]:
+    """Sources imported by OPML have no curated profile. They are fetched as link_only and
+    their unknown fields stay None: nothing is invented for them (model_construct skips
+    the validation that demands a profile)."""
+    rows = session.scalars(select(Source).where(Source.id.not_in(known))).all()
+    return [
+        SourceEntry.model_construct(
+            id=r.id,
+            name=r.name,
+            feed_url=r.feed_url,
+            access_policy="link_only",
+            country=r.country,
+            language=r.language,
+            type=r.type,
+        )
+        for r in rows
+    ]
+
+
+def _max_id(session: Session, column: object) -> int:
+    return int(session.scalar(select(func.coalesce(func.max(column), 0))) or 0)
+
+
+class LockLost(Exception):
+    """The advisory lock vanished mid-cycle (its connection died): another worker may be running."""
+
+
+def _lock_held(conn: Connection) -> bool:
+    try:
+        held = conn.execute(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND classid = 0 "
+                "AND objid = :k AND pid = pg_backend_pid() AND granted)"
+            ),
+            {"k": CYCLE_LOCK_KEY},
+        ).scalar()
+        conn.commit()
+        return bool(held)
+    except Exception:  # noqa: BLE001 - a dead connection means the lock is gone
+        return False
+
+
+def _cycle(
+    session: Session,
+    settings: Settings,
+    client: httpx.Client,
+    provider: LLMProvider,
+    report: CycleReport,
+    lock_ok: Callable[[], bool],
+) -> None:
+    registry = load_registry(settings.sources_path)
+    sources = registry + _db_only_sources(session, {e.id for e in registry})
+    trusted = {e.id for e in registry}
+    marks = {"article": _max_id(session, Article.id), "story": _max_id(session, Story.id)}
+
+    def stage(name: str, fn: Callable[[], None]) -> None:
+        """Each stage runs only while the lock is held; a failure is recorded (type only) and
+        the next stage still runs on whatever the previous ones managed to store."""
+        if not lock_ok():
+            raise LockLost
+        try:
+            fn()
+        except Exception as exc:  # noqa: BLE001 - containment boundary between stages
+            session.rollback()
+            report.errors.append(f"stage {name}: {type(exc).__name__}")
+
+    def ingest() -> None:
+        limiter = DomainLimiter(settings.domain_interval_s)
+        results = ingest_sources(session, sources, client, limiter=limiter)
+        report.fetched = sum(1 for r in results.values() if r.status == "ok")
+        if results and all(r.status == "error" for r in results.values()):
+            report.errors.append("all feeds failed")  # an outage is not routine
+        report.errors += [
+            f"feed {sid}: {r.error}" for sid, r in results.items() if r.status == "error"
+        ]
+        report.new_articles = int(
+            session.scalar(
+                select(func.count()).select_from(Article).where(Article.id > marks["article"])
+            )
+            or 0
+        )
+
+    def cluster() -> None:
+        try:
+            assign_pending(session)
+        except Exception:
+            session.rollback()  # a failed transaction could not even run the count below
+            raise
+        finally:  # a late failure must not hide the stories already created
+            report.new_stories = int(
+                session.scalar(
+                    select(func.count()).select_from(Story).where(Story.id > marks["story"])
+                )
+                or 0
+            )
+
+    def enrich() -> None:
+        cutoff = datetime.now(UTC) - timedelta(hours=ENRICH_WINDOW_HOURS)
+        story_ids = session.scalars(
+            select(Story.id)
+            .where(Story.last_published_at >= cutoff)
+            .order_by(Story.last_published_at.desc())
+            .limit(settings.enrich_limit)
+        ).all()
+        for story_id in story_ids:
+            try:
+                report.enriched += int(enrich_story(session, provider, story_id, trusted))
+            except Exception as exc:  # noqa: BLE001 - provider errors come in many shapes
+                session.rollback()
+                # type only: never echo exception text, it may carry URLs or provider details
+                report.errors.append(f"enrich story {story_id}: {type(exc).__name__}")
+
+    stage("ingest", ingest)
+
+    def normalize() -> None:
+        normalize_pending(session, {s.id: s for s in sources})
+
+    def embed() -> None:
+        embed_pending(session)
+
+    stage("normalize", normalize)
+    stage("embed", embed)
+    stage("cluster", cluster)
+    stage("enrich", enrich)
+
+
+def run_cycle(settings: Settings, client: httpx.Client, provider: LLMProvider) -> CycleReport:
+    """One cycle. Never raises for pipeline problems: the report says what happened, partial
+    results included."""
+    report = CycleReport()
+    engine = get_engine(settings.database_url)
+    try:
+        with engine.connect() as lock_conn:
+            got = lock_conn.execute(
+                text("SELECT pg_try_advisory_lock(:k)"), {"k": CYCLE_LOCK_KEY}
+            ).scalar()
+            lock_conn.commit()
+            if not got:
+                report.errors.append("another cycle is running")
+                return report
+            try:
+                with Session(engine) as session:
+                    _cycle(
+                        session, settings, client, provider, report, lambda: _lock_held(lock_conn)
+                    )
+            except LockLost:
+                report.errors.append("lock lost: cycle stopped")
+            except Exception as exc:  # noqa: BLE001 - e.g. an unreadable registry
+                report.errors.append(f"cycle aborted: {type(exc).__name__}")
+            finally:
+                try:
+                    lock_conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": CYCLE_LOCK_KEY})
+                    lock_conn.commit()
+                except Exception as exc:  # noqa: BLE001 - connection gone: the lock went with it
+                    log.warning("could not release the cycle lock: %s", type(exc).__name__)
+    finally:
+        engine.dispose()
+    return report
+
+
+def main() -> int:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    quiet_http_loggers()
+    try:
+        provider = provider_from_env(os.environ)
+    except KeyError as exc:
+        print(f"missing environment variable {exc.args[0]}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    try:
+        settings = Settings.from_env(os.environ)
+    except ValueError as exc:  # e.g. a too short NOW_ADMIN_TOKEN: say so instead of a traceback
+        print(str(exc), file=sys.stderr)
+        return 2
+    with httpx.Client(timeout=20, headers={"User-Agent": USER_AGENT}) as client:
+        report = run_cycle(settings, client, provider)
+    print(json.dumps(asdict(report)))
+    # a feed that fails is routine (the report lists it); a failed stage or cycle is not
+    return 1 if any(not e.startswith("feed ") for e in report.errors) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

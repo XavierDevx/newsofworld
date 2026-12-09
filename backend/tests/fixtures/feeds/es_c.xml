@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>C</title><link>https://c.example</link><description>d</description>
+<item><title>Fuerte terremoto sacude la costa norte</title><link>https://c.example/mundo/terremoto-costa</link><guid>c-1</guid>
+<pubDate>Tue, 08 Dec 2026 10:40:00 GMT</pubDate><description>Un fuerte terremoto sacudió la costa norte este martes y dejó daños en edificios y cortes de luz, informaron autoridades locales.</description></item>
+</channel></rss>

@@ -1,0 +1,131 @@
+"""Trend layer: independent-source counting and a documented score."""
+
+import math
+import re
+from dataclasses import dataclass
+from datetime import datetime
+
+HALF_LIFE_HOURS = 12.0
+VELOCITY_CAP = 5.0
+DEFAULT_QUALITY = 0.7
+
+
+@dataclass
+class ArticleRow:
+    id: int
+    source_id: str
+    title: str
+    extract: str
+    published_at: datetime
+    agency: str | None
+    syndication_key: str | None
+
+
+@dataclass
+class StoryStats:
+    independent_sources: int
+    first_published_at: datetime
+    last_published_at: datetime
+    quality: float = 1.0
+
+
+SIMILARITY = 0.5  # Jaccard of word 3-shingles: a rewritten lede of the same wire still matches
+SHINGLE = 3
+BASIS_WORDS = 60  # about the first 300 characters
+MIN_SHINGLES = 5  # below this a title or stub is too short to call two texts copies
+MAX_ARTICLES = 1000  # hard bound on the work per story: only the earliest N articles are compared
+
+
+def _shingles(a: ArticleRow) -> frozenset[str]:
+    words = re.findall(r"\w+", a.extract.lower())[:BASIS_WORDS]
+    if len(" ".join(words)) < 40:  # no usable extract: fall back to the title
+        words = re.findall(r"\w+", a.title.lower())
+    if len(words) < SHINGLE:
+        return frozenset(words)
+    return frozenset(" ".join(words[i : i + SHINGLE]) for i in range(len(words) - SHINGLE + 1))
+
+
+def _same_text(x: frozenset[str], y: frozenset[str]) -> bool:
+    if len(x) < MIN_SHINGLES or len(y) < MIN_SHINGLES:
+        return False
+    return len(x & y) / len(x | y) >= SIMILARITY
+
+
+def independent_source_count(articles: list[ArticleRow]) -> int:
+    """Distinct origins. Articles with the same syndication key or a near-identical text are
+    copies of one report; a copy group is one origin per attributed agency, else one origin
+    when it spans several outlets, else the outlet itself."""
+    articles = sorted(articles, key=lambda a: (a.published_at, a.id))[:MAX_ARTICLES]
+    parent = list(range(len(articles)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    shingles = [_shingles(a) for a in articles]
+    # identical texts (a wire copied by dozens of outlets) merge in linear time and only one
+    # of them takes part in the similarity search
+    first_with: dict[frozenset[str], int] = {}
+    reps: list[int] = []
+    for i, sh in enumerate(shingles):
+        if len(sh) >= MIN_SHINGLES and sh in first_with:
+            parent[find(i)] = find(first_with[sh])
+        else:
+            first_with.setdefault(sh, i)
+            reps.append(i)
+    # Prefix filtering: two sets with Jaccard >= SIMILARITY must share a shingle among the first
+    # |x| - ceil(SIMILARITY * |x|) + 1 of each (in one fixed order), so only articles sharing a
+    # prefix shingle are ever compared. Same result as comparing every pair, near-linear cost.
+    index: dict[str, list[int]] = {}
+    for i in reps:
+        sh = shingles[i]
+        if len(sh) < MIN_SHINGLES:
+            continue
+        ordered = sorted(sh)
+        prefix = ordered[: len(ordered) - math.ceil(SIMILARITY * len(ordered)) + 1]
+        candidates = {j for token in prefix for j in index.get(token, ())}
+        for j in candidates:
+            if find(i) != find(j) and _same_text(sh, shingles[j]):
+                parent[find(i)] = find(j)
+        for token in prefix:
+            index.setdefault(token, []).append(i)
+    # copies sharing a syndication key, whatever their text
+    by_key: dict[str, int] = {}
+    for i, a in enumerate(articles):
+        if a.syndication_key is not None:
+            parent[find(i)] = find(by_key.setdefault(a.syndication_key, i))
+    groups: dict[int, list[ArticleRow]] = {}
+    for i, a in enumerate(articles):
+        groups.setdefault(find(i), []).append(a)
+    origins: set[str] = set()
+    for group in groups.values():
+        agencies = {a.agency for a in group if a.agency}
+        if agencies:
+            origins |= {f"agency:{x}" for x in agencies}
+        elif len({a.source_id for a in group}) > 1:
+            origins.add(f"syn:{min(a.id for a in group)}")
+        else:
+            origins.add(f"src:{group[0].source_id}")
+    return len(origins)
+
+
+def build_stats(articles: list[ArticleRow], quality: dict[str, float]) -> StoryStats:
+    return StoryStats(
+        independent_sources=independent_source_count(articles),
+        first_published_at=min(a.published_at for a in articles),
+        last_published_at=max(a.published_at for a in articles),
+        quality=sum(quality.get(a.source_id, DEFAULT_QUALITY) for a in articles) / len(articles),
+    )
+
+
+def trend_score(story: StoryStats, now: datetime) -> float:
+    """log2(1+n) * (1+velocity) * quality * 0.5^(age/12h); velocity = sources per hour, capped."""
+    n = story.independent_sources
+    span_h = max((story.last_published_at - story.first_published_at).total_seconds() / 3600, 1.0)
+    velocity = min(n / span_h, VELOCITY_CAP) / VELOCITY_CAP
+    age_h = max((now - story.last_published_at).total_seconds() / 3600, 0.0)
+    return float(
+        math.log2(1 + n) * (1 + velocity) * story.quality * 0.5 ** (age_h / HALF_LIFE_HOURS)
+    )

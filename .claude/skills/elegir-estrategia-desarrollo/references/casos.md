@@ -1,40 +1,40 @@
-# Casos resueltos
+# Solved cases
 
-Cada caso nuevo se agrega al final con el mismo formato. Releer antes de decidir otro.
+Each new case is added at the end in the same format. Re-read before deciding another.
 
 ---
 
-## Caso 1: NOW (News of World) · 2026-12-08
+## Case 1: NOW (News of World) · 2026-12-08
 
-**Contexto:** proyecto personal de portafolio, orientado a ingeniería de datos, APIs y backend, desarrollado con IA. Repositorio público con licencia no comercial. Un solo desarrollador. No es producto, pero se mantendrá en el tiempo y puede recibir aportes. Diseño en `docs/superpowers/specs/2026-12-07-now-design.md`.
+**Context:** personal portfolio project aimed at data engineering, APIs and backend, developed with AI. Public repository with a noncommercial license. A single developer. Not a product, but it will be maintained over time and may receive contributions. Design in `docs/superpowers/specs/2026-12-07-now-design.md`.
 
-**Señales generales:** valor entendido en lo conceptual (contexto de noticias) pero incierto en la pieza diferenciadora ("Cómo llegamos aquí"); varias partes de salida probabilística (agrupación, cadena de antecedentes, resúmenes, ranking); verificación hoy inexistente para esas partes; costo de error bajo en producto, pero **alto en lo legal** (texto de terceros, licencias de fuentes); ingesta con riesgo de concurrencia (dos procesos sobre la misma URL).
+**General signals:** value understood conceptually (news context) but uncertain in the differentiating piece ("How we got here"); several parts with probabilistic output (clustering, antecedent chain, summaries, ranking); verification currently nonexistent for those parts; low cost of error in product but **high in legal matters** (third-party text, source licenses); ingestion with concurrency risk (two processes on the same URL).
 
-| Componente o tipo de tarea | Estrategia | Por qué | Precondición | Artefacto mínimo |
+| Component or task type | Strategy | Why | Precondition | Minimum artifact |
 |---|---|---|---|---|
-| Registro de fuentes y política de acceso | SDD spec-anchored | Datos curados, riesgo legal, otros lo editarán | Esquema validable del YAML | Esquema + validador en CI |
-| Ingesta, normalización, deduplicación | SDD spec-anchored + TDD en funciones puras | Comportamiento claro y determinista; la idempotencia es requisito | Reglas de URL canónica y sindicación escritas | Spec corta + pruebas de canonicalización, dedupe **y concurrencia** |
-| Esquema de BD y API | SDD spec-anchored; spec-as-source solo para tipos y stubs si el generador es maduro | Contrato público y de larga vida | Esquema versionado | Esquema SQL + contrato de API |
-| Agrupación en historias | EDD | Salida probabilística, medible con ejemplos | Set de historias etiquetadas a mano | Set de evaluación + métrica y umbral |
-| Cómo llegamos aquí (3 a 5 antecedentes) | EDD, **bloqueado por la precondición** | Pieza diferenciadora y la más incierta; relaciones causales inferidas por IA | No existe set de referencia: construirlo primero. Mientras, revisión humana de cada cadena y regla "sin sustento, menos nodos" | Set etiquetado + criterio de "cadena razonable" + métrica de cobertura sustentada |
-| Resumen y contexto con citas (LLM) | EDD con comprobaciones automáticas | Salida probabilística con verificación parcialmente automatizable | Chequeo de que cada afirmación cita un artículo existente | Verificador de citas + tasa de "sin fuente" |
-| Ranking: tendencia | SDD spec-first ligero | Fórmula determinista, documentable | Definición de fuente independiente | Fórmula documentada + pruebas |
-| Ranking: personalización con ML | EDD con evaluación offline | Pocos datos; es una demostración | Registro de eventos y partición para evaluar | Panel de métricas y la limitación declarada |
-| Analítica de consumo | SDD spec-first + TDD en agregaciones | Eventos bien definidos | Esquema de eventos | Esquema de eventos + pruebas de agregación |
-| Interfaz | Exploratoria guiada por dirección de arte, luego SDD de tokens de diseño | Se juzga mirándola; la spec útil es el sistema de diseño | `DESIGN.md` antes de escribir componentes | `DESIGN.md` + tokens + puertas de accesibilidad y rendimiento |
-| CI, auditoría y licencias | SDD spec-first | Lista de verificación convertible en puertas | Herramientas elegidas | Pipeline con las puertas |
-| **Trabajo de fondo** (arreglos, funcionalidades chicas, refactors acotados) | **ODD orgánico, camino corto** | Rápido y barato para tareas acotadas | Criterio escrito de qué es "tarea grande" | Pruebas + decisión en el commit |
-| **Tareas grandes** (nueva fase, cambios que cruzan módulos, contratos o datos) | **ODD camino largo / SDD**: documento único con la spec textual | No caben en una sesión y las decisiones deben persistir | Documento en `docs/tareas/` | Spec textual + pruebas |
-| **Paso de riesgo** en todo cambio de ingesta, datos o política de fuentes | Revisión separada del autor del código | Un agente que juzga su propio riesgo no es suficiente | Revisor (humano o agente distinto) | Registro de hallazgos por cambio |
+| Source registry and access policy | Spec-anchored SDD | Curated data, legal risk, others will edit it | Validatable YAML schema | Schema + validator in CI |
+| Ingestion, normalization, deduplication | Spec-anchored SDD + TDD on pure functions | Clear, deterministic behavior; idempotency is a requirement | Canonical URL and syndication rules written down | Short spec + canonicalization, dedupe **and concurrency** tests |
+| DB schema and API | Spec-anchored SDD; spec-as-source only for types and stubs if the generator is mature | Public, long-lived contract | Versioned schema | SQL schema + API contract |
+| Clustering into stories | EDD | Probabilistic output, measurable with examples | Hand-labelled story set | Evaluation set + metric and threshold |
+| How we got here (3 to 5 antecedents) | EDD, **blocked by the precondition** | Differentiating and most uncertain piece; causal relations inferred by AI | No reference set exists: build it first. Meanwhile, human review of every chain and the rule "without support, fewer nodes" | Labelled set + criterion for "reasonable chain" + supported-coverage metric |
+| Summary and context with citations (LLM) | EDD with automatic checks | Probabilistic output with partially automatable verification | Check that every claim cites an existing article | Citation verifier + "no source" rate |
+| Ranking: trend | Light spec-first SDD | Deterministic, documentable formula | Definition of independent source | Documented formula + tests |
+| Ranking: ML personalization | EDD with offline evaluation | Little data; it is a demonstration | Event log and a split for evaluation | Metrics panel and the declared limitation |
+| Consumption analytics | Spec-first SDD + TDD on aggregations | Well-defined events | Event schema | Event schema + aggregation tests |
+| Interface | Exploratory guided by art direction, then SDD of design tokens | Judged by looking at it; the useful spec is the design system | `DESIGN.md` before writing components | `DESIGN.md` + tokens + accessibility and performance gates |
+| CI, audit and licenses | Spec-first SDD | Checklist convertible into gates | Tools chosen | Pipeline with the gates |
+| **Background work** (fixes, small features, bounded refactors) | **Organic ODD, short path** | Fast and cheap for bounded tasks | Written criterion of what a "large task" is | Tests + decision in the commit |
+| **Large tasks** (new phase, changes crossing modules, contracts or data) | **ODD long path / SDD**: single document with the literal spec | They do not fit in one session and decisions must persist | Document in `docs/tasks/` | Literal spec + tests |
+| **Risk step** on every change to ingestion, data or source policy | Review separate from the code's author | An agent judging its own risk is not enough | Reviewer (human or a different agent) | Findings log per change |
 
-**Híbrido resultante:** columna vertebral de SDD ligero (contratos, datos, política legal), núcleo diferenciador con EDD, interfaz exploratoria con dirección de arte, y **ODD orgánico como modo de trabajo diario** con paso de riesgo obligatorio. TDD donde haya funciones puras.
+**Resulting hybrid:** a light-SDD backbone (contracts, data, legal policy), the differentiating core with EDD, an exploratory interface with art direction, and **organic ODD as the daily working mode** with a mandatory risk step. TDD wherever there are pure functions.
 
-**Qué podría estar mal en esta recomendación:**
+**What could be wrong in this recommendation:**
 
-- El riesgo mayor es "Cómo llegamos aquí": EDD supone verificación y hoy no existe. Si el set etiquetado no se construye, se vuelve vibe coding con otro nombre.
-- El ODD orgánico deja la clasificación y el riesgo en manos del agente. Sin criterio escrito de "tarea grande" y sin revisión separada, esa es la fuente de los errores que nadie ve.
-- La evidencia que respalda el ODD orgánico es una demostración de un caso, un modelo y un proyecto; sus cifras de tiempo y costo no son generalizables.
-- Un proyecto solitario penaliza el exceso de especificación. Si las specs pesan más que el código, bajar a spec-first ligero en todo salvo contratos y política de fuentes.
-- La personalización con ML sobre un solo usuario no demuestra mejora real; sirve como demostración técnica y así debe declararse.
+- The biggest risk is "How we got here": EDD assumes verification and today it does not exist. If the labelled set is not built, it becomes vibe coding under another name.
+- Organic ODD leaves classification and risk in the agent's hands. Without a written criterion for "large task" and without a separate review, that is the source of the errors nobody sees.
+- The evidence behind organic ODD is a demonstration of one case, one model and one project; its time and cost figures are not generalizable.
+- A solo project penalizes over-specification. If the specs weigh more than the code, drop to light spec-first everywhere except contracts and source policy.
+- ML personalization on a single user does not show real improvement; it works as a technical demonstration and must be declared as such.
 
-**Primeros tres artefactos (antes de escribir código de producto):** contratos mínimos (esquema de BD, API y registro de fuentes), set de evaluación etiquetado a mano, y `DESIGN.md`.
+**First three artifacts (before writing product code):** minimal contracts (DB schema, API and source registry), a hand-labelled evaluation set, and `DESIGN.md`.

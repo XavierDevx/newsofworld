@@ -1,0 +1,44 @@
+"""Runtime settings, read from the environment. Secrets (LLM keys) are NOT kept here."""
+
+import logging
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from now.db import DEFAULT_URL
+
+MIN_ADMIN_TOKEN_CHARS = 16
+DEFAULT_SOURCES = Path(__file__).resolve().parents[2] / "sources" / "sources.yaml"
+
+
+@dataclass(frozen=True)
+class Settings:
+    database_url: str = DEFAULT_URL
+    sources_path: Path = DEFAULT_SOURCES
+    domain_interval_s: float = 1.0
+    enrich_limit: int = 30
+    admin_token: str | None = field(default=None, repr=False)
+    trusted_proxy_hops: int = 0
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str]) -> "Settings":
+        token = env.get("NOW_ADMIN_TOKEN") or None
+        if token is not None and len(token) < MIN_ADMIN_TOKEN_CHARS:
+            raise ValueError(
+                f"NOW_ADMIN_TOKEN must have at least {MIN_ADMIN_TOKEN_CHARS} characters"
+            )
+        return cls(
+            database_url=env.get("DATABASE_URL", DEFAULT_URL),
+            sources_path=Path(env.get("NOW_SOURCES", str(DEFAULT_SOURCES))),
+            domain_interval_s=float(env.get("NOW_DOMAIN_INTERVAL_S", "1.0")),
+            enrich_limit=int(env.get("NOW_ENRICH_LIMIT", "30")),
+            admin_token=token,
+            trusted_proxy_hops=max(0, int(env.get("NOW_TRUSTED_PROXY_HOPS", "0"))),
+        )
+
+
+def quiet_http_loggers() -> None:
+    """httpx and httpcore log every request URL at INFO, and feed URLs of imported sources can
+    carry tokens: keep them at WARNING whatever the root logger level is."""
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)

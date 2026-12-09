@@ -1,0 +1,182 @@
+# NOW source registry. CC BY-NC-SA 4.0. Schema: sources/SCHEMA.md
+# access_policy stays at link_only until each site's robots.txt and terms have been reviewed.
+# The feed_url values have not been verified live; the worker reports the ones that fail.
+sources:
+- id: bbc-world
+  name: BBC News (World)
+  country: GB
+  language: en
+  type: public
+  ownership: Public broadcaster funded by the licence fee
+  editorial_line: General-interest; bound by an institutional impartiality charter.
+  quality: high
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  access_policy: link_only
+  feed_url: https://feeds.bbci.co.uk/news/world/rss.xml
+- id: dw-english
+  name: Deutsche Welle (English)
+  country: DE
+  language: en
+  type: public
+  ownership: International broadcaster funded by the German federal budget
+  editorial_line: General-interest with a European focus; editorial independence guaranteed by law.
+  quality: high
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  access_policy: link_only
+  feed_url: https://rss.dw.com/rdf/rss-en-all
+- id: npr-news
+  name: NPR News
+  country: US
+  language: en
+  type: public
+  ownership: Nonprofit with mixed funding (donations, sponsorship, member stations)
+  editorial_line: General-interest US public radio.
+  quality: high
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  access_policy: link_only
+  feed_url: https://feeds.npr.org/1001/rss.xml
+- id: un-news
+  name: UN News
+  country: INT
+  language: en
+  type: public
+  ownership: United Nations (intergovernmental organization)
+  editorial_line: Institutional UN coverage; reflects the agenda of its agencies.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  access_policy: link_only
+  feed_url: https://news.un.org/feed/subscribe/en/news/all/rss.xml
+- id: aljazeera-english
+  name: Al Jazeera English
+  country: QA
+  language: en
+  type: state
+  ownership: Network owned by the state of Qatar
+  editorial_line: General-interest with strong coverage of the Middle East and the Global South; funded
+    by the State of Qatar.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  access_policy: link_only
+  feed_url: https://www.aljazeera.com/xml/rss/all.xml
+- id: france24-english
+  name: France 24 (English)
+  country: FR
+  language: en
+  type: state
+  ownership: French public media funded by the State
+  editorial_line: International general-interest with a francophone perspective.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  access_policy: link_only
+  feed_url: https://www.france24.com/en/rss
+- id: guardian-world
+  name: The Guardian (World)
+  country: GB
+  language: en
+  type: private
+  ownership: Owned by Guardian Media Group, controlled by the Scott Trust
+  editorial_line: Liberal-progressive daily by its own editorial statement; funded by readers and donations.
+  quality: high
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  access_policy: link_only
+  feed_url: https://www.theguardian.com/world/rss
+- id: propublica
+  name: ProPublica
+  country: US
+  language: en
+  type: independent
+  ownership: Nonprofit newsroom funded by donations
+  editorial_line: Public-interest investigative journalism.
+  quality: high
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  access_policy: link_only
+  feed_url: https://feeds.propublica.org/propublica/main
+- id: global-voices
+  name: Global Voices
+  country: INT
+  language: en
+  type: independent
+  ownership: Community of citizen journalists and translators, nonprofit
+  editorial_line: Local and blogger voices from around the world, with emphasis on citizen media and freedom
+    of expression.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  access_policy: link_only
+  feed_url: https://globalvoices.org/feed/
+- id: the-conversation
+  name: The Conversation (Global)
+  country: AU
+  language: en
+  type: independent
+  ownership: Nonprofit with university support
+  editorial_line: Analysis written by academics on current events.
+  quality: high
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  access_policy: link_only
+  feed_url: https://theconversation.com/global/articles.atom
+- id: rest-of-world
+  name: Rest of World
+  country: US
+  language: en
+  type: specialized
+  ownership: Nonprofit newsroom funded by donations
+  editorial_line: Technology outside the United States and Western Europe.
+  quality: high
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  access_policy: link_only
+  feed_url: https://restofworld.org/feed/
+- id: ars-technica
+  name: Ars Technica
+  country: US
+  language: en
+  type: specialized
+  ownership: Owned by Condé Nast
+  editorial_line: Technology, science and public policy, for technical readers.
+  quality: high
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  access_policy: link_only
+  feed_url: https://feeds.arstechnica.com/arstechnica/index
+- id: 404-media
+  name: 404 Media
+  country: US
+  language: en
+  type: independent
+  ownership: Journalist-owned cooperative funded by subscriptions
+  editorial_line: Technology, surveillance and internet culture, with a critical line toward the industry.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  access_policy: link_only
+  feed_url: https://www.404media.co/rss/
+- id: ansa-english
+  name: ANSA (English)
+  country: IT
+  language: en
+  type: agency
+  ownership: Cooperative of Italian newspaper publishers
+  editorial_line: Italian news agency; fast-paced wire.
+  quality: high
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  access_policy: link_only
+  feed_url: https://www.ansa.it/english/news/english_nr_rss.xml
+- id: xinhua-english
+  name: Xinhua (English)
+  country: CN
+  language: en
+  type: agency
+  ownership: State agency of China
+  editorial_line: Official agency of the Chinese government; reflects the position of the State.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  access_policy: link_only
+  feed_url: https://www.xinhuanet.com/english/rss/worldrss.xml
+- id: mongabay
+  name: Mongabay
+  country: US
+  language: en
+  type: specialized
+  ownership: Nonprofit funded by donations
+  editorial_line: Conservation and environment, focused on tropical regions.
+  quality: high
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  access_policy: link_only
+  feed_url: https://news.mongabay.com/feed/

@@ -1,0 +1,36 @@
+# Handoff (historical, written 2026-12-08; status updated 2026-12-09)
+
+> This note was written when Tasks 1 to 7 were done. Tasks 8 and 9 and the risk-review fixes have since been completed; see `CLAUDE.md` for the current status and `docs/reviews/phase1-ledger.md` for per-task decisions.
+
+State then: **Tasks 1 to 7 of the plan finished** on branch `fase-1-nucleo`. Remaining: **Task 10** onwards.
+
+Plan: `docs/superpowers/plans/2026-12-08-now-fase1-nucleo.md`. Design: `docs/superpowers/specs/2026-12-07-now-design.md`. Per-task decision log (rulings): `docs/reviews/phase1-ledger.md`. Read it before continuing: the real signatures differ a little from the plan and are noted there.
+
+## How to resume
+
+```bash
+git checkout fase-1-nucleo
+docker compose up -d db                       # Postgres with pgvector (a local Postgres 16 was used in the sandbox)
+cd backend && uv venv .venv && uv pip install -e ".[dev,ml]" && cd ..
+make check
+```
+
+Tests that could not be run in the sandbox (it cannot reach Hugging Face): `pytest -m ml` (real multilingual model) and `pytest -m eval` (needs `eval/clustering_labeled.csv`).
+
+## Working mode (decided by Javier)
+
+- Native execution: Sonnet implements everything in one session; Haiku for tests; **the final review of the whole branch is done by Opus**.
+- Strict TDD (failing test, then code), one commit per task, ledger updated.
+- Do not build plans or solutions that were not asked for: ask.
+
+## Pending
+
+1. **Task 6, missing part (needs Javier):** label at least 60 articles (`backend/scripts/export_candidates.py`, `eval/README.md`), tune the 0.78 threshold and run `pytest -m ml` and `pytest -m eval` with the real model. `SentenceTransformerEmbedder` is written but **has never been run**.
+2. **Task 10** `DESIGN.md`: Javier chooses the art direction before any component. Design skills: `docs/SETUP-SKILLS.md`.
+3. **Tasks 11 and 12:** front end, Playwright/axe/Lighthouse CI, deployment (Fly.io or Render + Neon; Javier creates the accounts).
+
+## Not verified (treat as risk)
+
+- Gemini and DeepSeek adapters: only tested with simulated responses; endpoints, default models (`gemini-2.0-flash`, `deepseek-chat`) and formats not checked with real calls.
+- 16 sources in `sources/sources.yaml`: feed URLs not verified live; all `link_only`; there are no Chilean sources yet (Javier must curate them).
+- The CI license gate only fails on AGPL; tighten it with an allow-list.

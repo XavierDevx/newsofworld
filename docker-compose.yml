@@ -1,0 +1,11 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: now
+      POSTGRES_PASSWORD: now
+      POSTGRES_DB: now
+    ports: ["127.0.0.1:5432:5432"]  # local development only: never expose it
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+volumes:
+  pgdata:

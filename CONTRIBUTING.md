@@ -1,15 +1,20 @@
-# Cómo contribuir
+# Contributing
 
-NOW es un proyecto de portafolio, **source-available bajo PolyForm Noncommercial 1.0.0**. Se puede estudiar y mejorar para fines no comerciales. Los aportes son bienvenidos.
+NOW is a portfolio project, **source-available under PolyForm Noncommercial 1.0.0**. You may study and improve it for noncommercial purposes. Contributions are welcome.
 
-## Antes de enviar un cambio
+## Before sending a change
 
-1. Abre un issue si el cambio es grande (toca esquema, API, registro de fuentes o más de un módulo).
-2. Firma tus commits con DCO (`git commit -s`): certificas que tienes derecho a aportar ese código bajo la licencia del proyecto.
-3. No incluyas texto de artículos de terceros en el repo.
-4. Para **agregar una fuente** al registro: indica país, tipo, propiedad o financiamiento, línea editorial en texto y la política de acceso (`link_only`, `reader_transient` o `reader_licensed`). Para `reader_licensed` enlaza la licencia que permite republicar.
-5. Los cambios en ingesta, datos o política de fuentes necesitan pruebas, incluida la concurrencia.
+1. Open an issue first if the change is large (it touches the schema, the public API, the source registry, or more than one module).
+2. Sign off your commits under the DCO (`git commit -s`): you certify that you have the right to contribute that code under the project's license.
+3. Do not include third-party article text in the repository.
+4. To **add a source** to the registry, provide its country, type, ownership or funding, a plain-text editorial line, and its access policy (`link_only`, `reader_transient` or `reader_licensed`). For `reader_licensed`, link the license that permits republishing.
+5. Changes to ingestion, data or source policy need tests, including concurrency.
+6. Run `make check` before opening a pull request (lint, types, tests, dependency audit, license gate).
 
-## Uso comercial
+## Commercial use
 
-No está permitido bajo esta licencia. Si quieres usar NOW comercialmente, contacta al autor para una licencia aparte.
+Not permitted under this license. If you want to use NOW commercially, contact the author for a separate license.
+
+## Reporting vulnerabilities
+
+Do not open a public issue for security problems. See [SECURITY.md](SECURITY.md).
