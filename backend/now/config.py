@@ -7,6 +7,7 @@ from pathlib import Path
 
 from now.db import DEFAULT_URL
 
+MIN_ADMIN_TOKEN_CHARS = 16
 DEFAULT_SOURCES = Path(__file__).resolve().parents[2] / "sources" / "sources.yaml"
 
 
@@ -21,12 +22,17 @@ class Settings:
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> "Settings":
+        token = env.get("NOW_ADMIN_TOKEN") or None
+        if token is not None and len(token) < MIN_ADMIN_TOKEN_CHARS:
+            raise ValueError(
+                f"NOW_ADMIN_TOKEN must have at least {MIN_ADMIN_TOKEN_CHARS} characters"
+            )
         return cls(
             database_url=env.get("DATABASE_URL", DEFAULT_URL),
             sources_path=Path(env.get("NOW_SOURCES", str(DEFAULT_SOURCES))),
             domain_interval_s=float(env.get("NOW_DOMAIN_INTERVAL_S", "1.0")),
             enrich_limit=int(env.get("NOW_ENRICH_LIMIT", "30")),
-            admin_token=env.get("NOW_ADMIN_TOKEN") or None,
+            admin_token=token,
             trusted_proxy_hops=max(0, int(env.get("NOW_TRUSTED_PROXY_HOPS", "0"))),
         )
 

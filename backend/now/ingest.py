@@ -8,6 +8,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from typing import Literal
 from urllib.parse import urljoin, urlsplit
 
@@ -94,12 +95,22 @@ class DomainLimiter:
         self._last[domain] = self._clock()
 
 
-def _parse_retry_after(value: str | None) -> float | None:
-    try:
-        seconds = float(value) if value else None
-    except ValueError:
+def _parse_retry_after(value: str | None, now: datetime | None = None) -> float | None:
+    """Seconds, or an HTTP date (RFC 9110 allows both; a date in the past means 0).
+    Anything else, a negative number or a non-finite one is ignored."""
+    if not value:
         return None
-    return seconds if seconds is not None and math.isfinite(seconds) and seconds >= 0 else None
+    try:
+        seconds = float(value)
+    except ValueError:
+        try:
+            when = parsedate_to_datetime(value)
+        except (TypeError, ValueError, IndexError):
+            return None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=UTC)
+        return max((when - (now or datetime.now(UTC))).total_seconds(), 0.0)
+    return seconds if math.isfinite(seconds) and seconds >= 0 else None
 
 
 class FeedTooLarge(Exception):
@@ -132,7 +143,9 @@ def _get_guarded(client: httpx.Client, url: str, headers: dict[str, str]) -> Fet
         ) as resp:
             location = resp.headers.get("location")
             if resp.is_redirect and location:
-                url = urljoin(url, location)
+                previous, url = urlsplit(url).scheme, urljoin(url, location)
+                if previous == "https" and urlsplit(url).scheme == "http":
+                    raise BlockedAddress("redirect downgrades https to http")
                 continue
             try:
                 body = read_body(

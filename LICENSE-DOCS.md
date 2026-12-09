@@ -1,6 +1,6 @@
 # License for documentation and data
 
-The documentation (`docs/`, `README.md`, `CONTRIBUTING.md`) and the source registry with its editorial profiles are licensed under **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)**.
+The documentation (`docs/`, `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CLAUDE.md`, `eval/README.md`, `sources/SCHEMA.md`, the agent skill texts under `.claude/skills/`) and the source registry with its editorial profiles (`sources/sources.yaml`) are licensed under **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)**.
 
 Legal text: https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
 

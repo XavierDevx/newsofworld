@@ -1,5 +1,6 @@
 """Reader mode: extract article text on demand. Never stores it (see CLAUDE.md invariants)."""
 
+import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable
@@ -112,17 +113,20 @@ class RobotsCache:
     ) -> None:
         self._ttl, self._clock = ttl, clock
         self._entries: OrderedDict[str, tuple[float, Protego | bool]] = OrderedDict()
+        self._lock = threading.Lock()  # /read runs in a thread pool; the download is outside it
 
     def allows(self, url: str, client: httpx.Client) -> bool:
         origin = _origin(url)
         now = self._clock()
-        cached = self._entries.get(origin)
+        with self._lock:
+            cached = self._entries.get(origin)
         if cached is None or cached[0] <= now:
             cached = self._fetch(origin, client, now)
-            self._entries[origin] = cached
-            self._entries.move_to_end(origin)
-            while len(self._entries) > ROBOTS_MAX_ORIGINS:  # bounded: least recently fetched out
-                self._entries.popitem(last=False)
+            with self._lock:
+                self._entries[origin] = cached
+                self._entries.move_to_end(origin)
+                while len(self._entries) > ROBOTS_MAX_ORIGINS:  # least recently fetched out
+                    self._entries.popitem(last=False)
         rules = cached[1]
         if isinstance(rules, bool):
             return rules
@@ -141,6 +145,14 @@ class RobotsCache:
         return now + self._ttl, Protego.parse(page.content.decode("utf-8", errors="replace"))
 
 
+def _host_allowed(url: str, source: SourceEntry) -> bool:
+    try:
+        host = (urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return False
+    return any(host == h or host.endswith("." + h) for h in source.reader_hosts)
+
+
 def fetch_reader(
     url: str, source: SourceEntry, client: httpx.Client, robots: RobotsCache | None = None
 ) -> ReaderResult:
@@ -148,6 +160,8 @@ def fetch_reader(
         raise ReaderRefused(f"source {source.id} is link_only")
     if urlsplit(url).scheme not in ("http", "https"):
         raise ReaderRefused("only http(s) URLs")
+    if not _host_allowed(url, source):
+        raise ReaderRefused(f"host is not one of source {source.id}'s reader_hosts")
     if not (robots or RobotsCache()).allows(url, client):
         raise ReaderRefused("robots.txt disallows or is unavailable")
     page = _get(client, url, MAX_BYTES)

@@ -354,3 +354,30 @@ W1 fixed: a 20,000-case differential fuzz and a 30,000-case member-boundary fuzz
 Accepted limits recorded for W2: a single capitalised word or an ALL-CAPS phrase at the start followed by an agency acronym in brackets and a dash (`Apple (AP) - says`, `Tickets (AA) - on sale`) is read as a dateline; mixed-case cities of two or more words with no date (`New York (AFP) -`, `Ciudad de México (AFP) -`, `Frankfurt am Main (dpa) -`) are not detected, because accepting them would also accept `Advanced Placement (AP) -`.
 
 `make check`: 289 passed, 1 skipped, 1 deselected.
+
+## Final whole-branch review (Opus, commit `92e5b05`) and fix status
+
+Verdict: no Critical findings; the branch can be merged and made public once the Important items are fixed. Verified by the reviewer: `make check` (289 passed), full-history secret grep (none; one private path in the ledger), the LLM path (the API never imports it; only curated sources reach the prompt; citations are checked against exactly the articles shown), the SSRF guard on every outbound fetch, fail-closed error paths, feedparser not fetching external DTDs, and the registry refusing extra fields (no left-right score can be added). Not verified: live feeds and live LLM endpoints, the real MiniLM model, the GitHub Actions run.
+
+| id | severity | finding | status | what was done | accepted limit |
+|----|----------|---------|--------|---------------|----------------|
+| I-1 | Important | The test suite wiped whatever `DATABASE_URL` pointed at (`downgrade base` + `TRUNCATE`) | fixed | Tests use `NOW_TEST_DATABASE_URL` only and refuse to start unless the database name ends in `_test`; CI and README updated. | |
+| I-2 | Important | Default Gemini model (`gemini-2.0-flash`) was retired on 2026-06-01 (from search results, not checked live) | fixed | No default for Gemini: `NOW_LLM_MODEL` is required and the worker exits with code 2 and a message if it is missing. | The DeepSeek default `deepseek-chat` can also be retired; it is overridable. |
+| I-3 | Important | Reader mode applied a source's policy to any host its feed linked to (a page of `other-publisher.example` was fetched for a `reader_transient` source) | fixed | New registry field `reader_hosts` (required for every policy except `link_only`, validated as host names); `fetch_reader` refuses any URL whose host is not one of them or a subdomain; redirects were already same-host only. Tests: foreign host, look-alike suffix, registry validation. | |
+| I-4 | Important | The ingestion concurrency test did not run concurrently (the `ensure_source` upsert serialised the threads; the per-item `except` hid an `IntegrityError`) | fixed | Two different sources race on one URL with the source rows committed first, and the log must contain no "item skipped"; a second deterministic test holds an uncommitted row and shows the other writer blocks, then returns 0. Both tests fail when `ON CONFLICT` is removed (checked). | |
+| M1 | Minor | Models and migrations disagreed (two indexes missing in the models, nullable timestamps, no index on `stories.last_published_at`) | fixed | Migration 0003 (NOT NULL timestamps, index on `stories.last_published_at`), indexes declared in the models, and a test that runs Alembic's `compare_metadata` and requires no difference. | |
+| M2 | Minor | `_Window` and `RobotsCache` were not thread-safe (`/read` runs in a thread pool) | fixed | A lock in each (the robots download itself runs outside the lock). | Not reproduced by the reviewer; fixed by construction. |
+| M3 | Minor | Slow `/read` calls could occupy the pool shared with `/digest` | fixed | At most 4 reads at once (`503` with `Retry-After`), test with one slot. | |
+| M4 | Minor | Feed fetches followed https to http redirects; `Retry-After` as an HTTP date was ignored | fixed | Downgrades are refused; both `Retry-After` forms are parsed. Tests. | |
+| M5 | Minor | `NOW_ADMIN_TOKEN` had no minimum length | fixed | At least 16 characters or the API refuses to start. | |
+| M6 | Minor | An empty LLM answer was cached for good; the cache key ignored model and prompt | fixed | Empty answers are not stored (the next cycle retries); the key now includes the prompt version and the model. Tests. | A story that always yields an empty answer costs one call per cycle, bounded by `NOW_ENRICH_LIMIT`. |
+| M7 | Minor | Citations prove existence, not support | documented | README states it. | Inherent to the design; entailment is not checked. |
+| M8 | Minor | The worker exited 1 whenever one feed failed | fixed | Exit code 1 only for a failed stage or cycle; feed failures stay in the report. | |
+| M9 | Minor | `normalize_item` was dead code only tests used | fixed | Removed with `ArticleDraft`; the tests go through `store_items` + `normalize_pending`. | |
+| M10 | Minor | The end-to-end test uses a hand-written embedder, a fake LLM and mock HTTP | accepted limit | Stated in the README (adapters tested on recorded responses; cross-lingual quality unmeasured until the eval set exists). | Needs live keys and the real model. |
+| M11 | Minor | Registry values could exceed the column widths | fixed | `id` at most 64, `country` and `language` at most 8; test. | |
+| M12 | Minor | The default `NOW_SOURCES` path only works with an editable install | documented | README table says to set it otherwise. | |
+| M13 | Minor | Repository hygiene (private path in the ledger, README out of date, stale CLAUDE.md status, unclear licence scope) | fixed | All corrected; `LICENSE-DOCS.md` now lists every documentation path. | The `Claude-Session:` commit trailers are left to the owner. |
+| M14 | Minor | Postgres published on 0.0.0.0; no `permissions:` in CI; actions pinned by tag; no lockfile | partly fixed | Port bound to 127.0.0.1; `permissions: contents: read`. | Actions stay pinned by tag and dependencies are not locked (pins could not be verified offline). |
+
+`make check`: 303 passed, 1 skipped, 1 deselected. **Pending verification by a reviewer other than the author.**

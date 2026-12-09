@@ -15,10 +15,10 @@ AccessPolicy = Literal["link_only", "reader_transient", "reader_licensed"]
 class SourceEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]*$")
+    id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]*$", max_length=64)  # sources.id is String(64)
     name: str
-    country: str
-    language: str
+    country: str = Field(max_length=8)  # String(8) columns
+    language: str = Field(max_length=8)
     type: SourceType
     ownership: str
     editorial_line: str
@@ -27,6 +27,20 @@ class SourceEntry(BaseModel):
     access_policy: AccessPolicy
     feed_url: str
     license_url: str | None = None
+    # hosts whose pages reader mode may fetch for this source (the host or any subdomain);
+    # a feed can link to other sites, whose terms nobody reviewed
+    reader_hosts: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _reader_needs_hosts(self) -> "SourceEntry":
+        if self.access_policy != "link_only" and not self.reader_hosts:
+            raise ValueError(f"{self.access_policy} requires reader_hosts")
+        if any(
+            h != h.strip().lower() or "/" in h or ":" in h or "." not in h
+            for h in self.reader_hosts
+        ):
+            raise ValueError("reader_hosts must be lower-case host names such as news.example.org")
+        return self
 
     @model_validator(mode="after")
     def _licensed_needs_license(self) -> "SourceEntry":

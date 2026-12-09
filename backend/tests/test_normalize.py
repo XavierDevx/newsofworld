@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from now.ingest import FeedItem, store_items
 from now.models import Article
-from now.normalize import detect_agency, normalize_item, normalize_pending, syndication_key
+from now.normalize import detect_agency, normalize_pending, syndication_key
 from tests.helpers import make_source
 
 
@@ -38,11 +38,12 @@ def test_syndication_key_equal_for_same_cable_with_different_headline_casing_and
     )
 
 
-def test_extract_is_truncated_to_300_chars() -> None:
+def test_extract_is_truncated_to_300_chars_through_the_pipeline(session: Session) -> None:
     item = FeedItem("g", "https://a.example/x", "T", None, "<p>" + "word " * 200 + "</p>")
-    draft = normalize_item(item, make_source())
-    assert len(draft.extract) == 300
-    assert "<" not in draft.extract
+    store_items(session, make_source(), [item])
+    art = session.scalars(select(Article)).one()
+    assert len(art.extract) == 300
+    assert "<" not in art.extract
 
 
 @pytest.mark.parametrize(
@@ -53,13 +54,14 @@ def test_extract_is_truncated_to_300_chars() -> None:
         ("Strong earthquake hits the coast today", "en"),
     ],
 )
-def test_non_latin_titles_normalize_without_error(title: str, lang: str) -> None:
-    draft = normalize_item(
-        FeedItem("g", "https://a.example/y?utm_source=x", title, None, ""), make_source()
-    )
-    assert draft.lang == lang
-    assert draft.canonical_url == "https://a.example/y"
-    assert draft.published_at.tzinfo is not None
+def test_non_latin_titles_normalize_without_error(session: Session, title: str, lang: str) -> None:
+    src = make_source()
+    store_items(session, src, [FeedItem("g", "https://a.example/y?utm_source=x", title, None, "")])
+    normalize_pending(session, {src.id: src})
+    art = session.scalars(select(Article)).one()
+    assert art.lang == lang
+    assert art.canonical_url == "https://a.example/y"
+    assert art.published_at.tzinfo is not None
 
 
 def test_normalize_pending_fills_fields(session: Session) -> None:

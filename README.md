@@ -8,7 +8,7 @@
 
 **A place to understand the context of the news, not just read it.**
 
-NOW groups articles from many outlets and languages into *stories*, ranks them by how many **independent** sources report them, and summarizes each story with an LLM where **every claim links to a real article**, or is shown as "unsupported". Each source carries a descriptive editorial profile (ownership, type, editorial line) with its provenance, and there is never a single left-right score.
+NOW groups articles from many outlets and languages into *stories*, ranks them by how many **independent** sources report them, and summarizes each story with an LLM where **every claim links to a real article**, or is shown as "no source". Each source carries a descriptive editorial profile (ownership, type, editorial line) with its provenance, and there is never a single left-right score.
 
 The guiding idea: a piece of news is not only what happened today but **how we got here**. For each story NOW will show a bounded path of 3 to 5 real, linked antecedents, with an explicit "end of the road" instead of an infinite scroll.
 
@@ -16,7 +16,7 @@ The guiding idea: a piece of news is not only what happened today but **how we g
 
 ## About
 
-Existing news tools each miss something. Google News ranks low-quality sources highly, Feedly has a good interface but charges for AI, Inoreader accumulates more feeds than anyone can read, and AMP pages get in the way. NOW is an attempt at the opposite: free AI to summarize and interpret, global reach without ideological bias but with the editorial stance of each source in plain view, and priority for wire-agency reporting.
+Existing news tools each miss something. Google News ranks low-quality sources highly, Feedly has a good interface but charges for AI, Inoreader accumulates more feeds than anyone can read, and AMP pages get in the way. NOW is an attempt at the opposite: free AI to summarize and interpret, global reach without ideological bias but with the editorial stance of each source in plain view, and wire-agency copies counted once, as a single origin.
 
 What the backend does today (Phase 1):
 
@@ -64,7 +64,7 @@ Requirements: Python 3.12, [uv](https://docs.astral.sh/uv/), Docker (for Postgre
 
 ```bash
 docker compose up -d db                                   # PostgreSQL 16 + pgvector
-docker compose exec db createdb -U now now_test           # database used by the tests
+docker compose exec db createdb -U now now_test           # database used by the tests (it is wiped on every run)
 cd backend && uv venv .venv && uv pip install -e ".[dev,ml]" && cd ..
 make check                                                # ruff, mypy, pytest, pip-audit, licenses
 ```
@@ -82,12 +82,13 @@ Configuration is read from the environment:
 | Variable | Purpose | Default |
 |---|---|---|
 | `DATABASE_URL` | SQLAlchemy URL | `postgresql+psycopg://now:now@localhost:5432/now` |
-| `NOW_SOURCES` | path to the source registry | `sources/sources.yaml` |
+| `NOW_TEST_DATABASE_URL` | database the test suite wipes (downgrade + truncate); its name must end in `_test`. `DATABASE_URL` is never used by the tests | `postgresql+psycopg://now:now@localhost:5432/now_test` |
+| `NOW_SOURCES` | path to the source registry; set it when not running from a checkout with an editable install | `sources/sources.yaml` |
 | `NOW_LLM_PROVIDER` | `gemini` or `deepseek` | `gemini` |
 | `GEMINI_API_KEY` / `DEEPSEEK_API_KEY` | key for the chosen provider (backend only) | none |
-| `NOW_LLM_MODEL` | override the provider's default model | provider default |
+| `NOW_LLM_MODEL` | model name. **Required for `gemini`** (Google retires models on a schedule, so there is no default); optional for `deepseek` | `deepseek-chat` |
 | `NOW_EMBEDDER` | `minilm` (multilingual model, needs `.[ml]`) or `hash` (offline character trigrams, tests only, not cross-lingual) | `minilm` |
-| `NOW_ADMIN_TOKEN` | bearer token for `POST /sources/opml`; unset disables the endpoint | none |
+| `NOW_ADMIN_TOKEN` | bearer token for `POST /sources/opml` (at least 16 characters, shorter values stop the API at startup); unset disables the endpoint | none |
 | `NOW_TRUSTED_PROXY_HOPS` | number of reverse proxies in front of the API; `X-Forwarded-For` is only trusted with a value above 0, so set it only if the API is reachable exclusively through that many proxies | `0` |
 | `NOW_DOMAIN_INTERVAL_S` | minimum seconds between requests to one domain | `1.0` |
 | `NOW_ENRICH_LIMIT` | maximum stories summarized per cycle | `30` |
@@ -101,7 +102,7 @@ Configuration is read from the environment:
 | `GET /stories/{id}` | One story: primary article, all articles with editorial profiles, cited summary |
 | `GET /sources` | Source registry (paginated); imported feeds expose only their host |
 | `POST /sources/opml` | Import an OPML file (admin bearer token; 1 MB and 200 feeds max) |
-| `GET /read?url=` | Reader mode for a stored article, only if its source allows it; `no-store` |
+| `GET /read?url=` | Reader mode for a stored article, only if its source allows it and the page is on one of its `reader_hosts`; `no-store`; at most 4 reads at once (`503` otherwise) |
 
 Interactive docs are available at `/docs` when the API is running.
 
@@ -110,7 +111,7 @@ Interactive docs are available at `/docs` when the API is running.
 `make check` runs, and CI repeats on every push:
 
 - `ruff` lint and format, `mypy --strict`
-- `pytest` (about 170 tests: unit, API, an end-to-end data cycle from feed fixtures to a cited summary, and regression tests for every security finding)
+- `pytest` (unit, API, an end-to-end data cycle from feed fixtures to a cited summary, and regression tests for every security finding)
 - `pip-audit` (known vulnerabilities) and a dependency license gate
 - `gitleaks` secret scanning on the full history
 
@@ -138,7 +139,7 @@ The pipeline was reviewed by an independent reviewer, with the findings, fixes a
 | 3. Media | related YouTube videos and Bluesky/Mastodon posts |
 | 4. Personalization | explainable ranking from local reading signals, metrics dashboard |
 
-Known limits are documented rather than hidden: the Gemini and DeepSeek adapters have only been tested against recorded responses, the 16 curated feed URLs have not all been verified live, and cross-lingual clustering quality is unmeasured until the labelled evaluation set exists (see [`eval/README.md`](eval/README.md)).
+Known limits are documented rather than hidden: the Gemini and DeepSeek adapters have only been tested against recorded responses, the 16 curated feed URLs have not all been verified live, and cross-lingual clustering quality is unmeasured until the labelled evaluation set exists (see [`eval/README.md`](eval/README.md)). A citation proves that the cited article exists and was shown to the model, not that it supports the claim: the check is on existence, not on entailment. The worker exits with a non-zero code only when a stage or the whole cycle fails; a feed that fails is listed in its report and is routine.
 
 ## License
 

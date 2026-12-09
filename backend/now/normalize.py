@@ -3,17 +3,13 @@
 import hashlib
 import re
 import unicodedata
-from dataclasses import dataclass
-from datetime import UTC, datetime
 
 from langdetect import DetectorFactory, LangDetectException, detect
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from now.ingest import EXTRACT_MAX, FeedItem, _extract
 from now.models import Article
 from now.registry import SourceEntry
-from now.urls import canonicalize_url
 
 DetectorFactory.seed = 0
 
@@ -62,17 +58,6 @@ _CREDIT = re.compile(
 )
 
 
-@dataclass
-class ArticleDraft:
-    title: str
-    canonical_url: str
-    published_at: datetime
-    lang: str | None
-    extract: str
-    agency: str | None
-    syndication_key: str
-
-
 def detect_agency(text: str) -> str | None:
     """Agency named in a dateline "(Reuters)" anywhere, or in a credit at the head of the text.
     A mid-text mention ("... según AFP" far into a report) is not attribution."""
@@ -107,19 +92,6 @@ def _lang(text: str, fallback: str | None) -> str | None:
         return detect(text) if text.strip() else fallback
     except LangDetectException:
         return fallback
-
-
-def normalize_item(item: FeedItem, source: SourceEntry) -> ArticleDraft:
-    extract = _extract(item.summary)
-    return ArticleDraft(
-        title=item.title,
-        canonical_url=canonicalize_url(item.url),
-        published_at=item.published_at or datetime.now(UTC),
-        lang=_lang(f"{item.title}. {extract}", source.language),
-        extract=extract[:EXTRACT_MAX],
-        agency=agency_of(item.title, extract),
-        syndication_key=syndication_key(item.title, extract),
-    )
 
 
 def normalize_pending(session: Session, sources: dict[str, SourceEntry]) -> int:

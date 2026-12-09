@@ -203,11 +203,15 @@ def main() -> int:
     except KeyError as exc:
         print(f"missing environment variable {exc.args[0]}", file=sys.stderr)
         return 2
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
     settings = Settings.from_env(os.environ)
     with httpx.Client(timeout=20, headers={"User-Agent": USER_AGENT}) as client:
         report = run_cycle(settings, client, provider)
     print(json.dumps(asdict(report)))
-    return 1 if report.errors else 0
+    # a feed that fails is routine (the report lists it); a failed stage or cycle is not
+    return 1 if any(not e.startswith("feed ") for e in report.errors) else 0
 
 
 if __name__ == "__main__":

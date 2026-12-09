@@ -128,7 +128,50 @@ def test_provider_is_swappable_via_config(name: str) -> None:
         return httpx.Response(200, json={"choices": [{"message": {"content": GOOD}}]})
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    env = {"NOW_LLM_PROVIDER": name, "GEMINI_API_KEY": "g", "DEEPSEEK_API_KEY": "d"}
+    env = {
+        "NOW_LLM_PROVIDER": name,
+        "NOW_LLM_MODEL": "some-model",
+        "GEMINI_API_KEY": "g",
+        "DEEPSEEK_API_KEY": "d",
+    }
     provider = provider_from_env(env, client)
     assert isinstance(provider, GeminiProvider if name == "gemini" else DeepSeekProvider)
     assert len(summarize_story(provider, ARTS).claims) == 2
+
+
+def test_gemini_needs_an_explicit_model() -> None:
+    with pytest.raises(ValueError, match="NOW_LLM_MODEL"):
+        provider_from_env({"NOW_LLM_PROVIDER": "gemini", "GEMINI_API_KEY": "g"})
+
+
+def test_empty_summary_is_not_cached_so_the_next_cycle_retries(session: Session) -> None:
+    sid = make_story(session)
+    empty = FakeProvider(json.dumps({"claims": []}))
+    trusted = {"src-a", "src-b", "src-c"}
+    assert enrich_story(session, empty, sid, trusted) is False
+    assert session.get(StorySummaryRow, sid) is None
+    good = FakeProvider(GOOD)
+    assert enrich_story(session, good, sid, trusted) is True  # not blocked by the empty answer
+    assert good.calls == 1
+
+
+class _Tagged(FakeProvider):
+    def __init__(self, reply: str, model_id: str) -> None:
+        super().__init__(reply)
+        self.model_id = model_id
+
+
+def test_changing_the_model_or_the_prompt_rebuilds_the_cached_summary(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import now.enrich as enrich_module
+
+    sid = make_story(session)
+    trusted = {"src-a", "src-b", "src-c"}
+    first = _Tagged(GOOD, "gemini:model-1")
+    enrich_story(session, first, sid, trusted)
+    assert enrich_story(session, first, sid, trusted) is False  # same model, same prompt: cached
+    second = _Tagged(GOOD, "gemini:model-2")
+    assert enrich_story(session, second, sid, trusted) is True and second.calls == 1
+    monkeypatch.setattr(enrich_module, "PROMPT_VERSION", "other-instructions")
+    assert enrich_story(session, second, sid, trusted) is True and second.calls == 2

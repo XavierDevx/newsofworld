@@ -7,7 +7,14 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from now.llm import MAX_ARTICLES, LLMProvider, StorySummary, summarize_story, verify_citations
+from now.llm import (
+    MAX_ARTICLES,
+    PROMPT_VERSION,
+    LLMProvider,
+    StorySummary,
+    summarize_story,
+    verify_citations,
+)
 from now.models import Article
 from now.models import StorySummary as StorySummaryRow
 from now.trend import ArticleRow
@@ -31,8 +38,10 @@ def to_public_json(summary: StorySummary, valid_ids: set[int]) -> dict[str, Any]
     return {"claims": claims}
 
 
-def content_hash(articles: list[ArticleRow]) -> str:
-    payload = json.dumps([(a.id, a.title, a.extract) for a in articles], sort_keys=True)
+def content_hash(articles: list[ArticleRow], tag: str = "") -> str:
+    """Cache key: the articles shown to the model, plus the prompt version and model, so a
+    change of any of them rebuilds the summary instead of serving a stale one."""
+    payload = json.dumps([tag, [(a.id, a.title, a.extract) for a in articles]], sort_keys=True)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
@@ -59,12 +68,14 @@ def enrich_story(
         )
         for a in rows
     ]
-    digest = content_hash(articles)
+    digest = content_hash(articles, f"{PROMPT_VERSION}|{getattr(provider, 'model_id', '')}")
     existing = session.get(StorySummaryRow, story_id)
     if existing is not None and existing.content_hash == digest:
         return False
     summary = summarize_story(provider, articles)
     payload = to_public_json(summary, {a.id for a in articles})
+    if not payload["claims"]:  # an empty answer must not be cached: the next cycle retries
+        return False
     if existing is None:
         session.add(StorySummaryRow(story_id=story_id, content_hash=digest, summary_json=payload))
     else:

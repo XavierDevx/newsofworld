@@ -23,6 +23,8 @@ def make_source(
         "feed_url": feed_url,
     }
     data.update(over)
+    if data["access_policy"] != "link_only":
+        data.setdefault("reader_hosts", ["a.example"])
     return SourceEntry(**data)
 
 

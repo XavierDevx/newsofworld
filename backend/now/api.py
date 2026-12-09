@@ -3,6 +3,7 @@
 import hmac
 import ipaddress
 import os
+import threading
 from collections import OrderedDict, deque
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
@@ -35,6 +36,7 @@ OPML_MAX_FEEDS = 200
 AUTH_MAX_FAILURES = 10
 AUTH_WINDOW_S = 300.0
 READ_MAX_PER_MIN = 30
+READ_MAX_CONCURRENT = 4  # a read can take ~60 s: never let them fill the shared thread pool
 SOURCES_PAGE_MAX = 500
 QUALITY_WEIGHT = {"high": 1.0, "medium": 0.7, "low": 0.4}
 
@@ -42,13 +44,15 @@ QUALITY_WEIGHT = {"high": 1.0, "medium": 0.7, "low": 0.4}
 class _Window:
     """In-memory sliding window per key (per process). Memory is bounded: a key whose hits
     have all expired is dropped, and at most MAX_KEYS keys are kept (the least recently used
-    is evicted), so an attacker rotating source addresses cannot grow the process."""
+    is evicted), so an attacker rotating source addresses cannot grow the process. Endpoints
+    that are plain `def` run in a thread pool, so every method takes the lock."""
 
     MAX_KEYS = 10_000
 
     def __init__(self, limit: int, seconds: float) -> None:
         self.limit, self.seconds = limit, seconds
         self._hits: OrderedDict[str, deque[float]] = OrderedDict()
+        self._lock = threading.Lock()
 
     def _live(self, key: str, now: float) -> deque[float] | None:
         hits = self._hits.get(key)
@@ -62,18 +66,20 @@ class _Window:
         return hits
 
     def blocked(self, key: str, now: float) -> bool:
-        hits = self._live(key, now)
-        return hits is not None and len(hits) >= self.limit
+        with self._lock:
+            hits = self._live(key, now)
+            return hits is not None and len(hits) >= self.limit
 
     def add(self, key: str, now: float) -> None:
-        hits = self._live(key, now)
-        if hits is None:
-            hits = self._hits[key] = deque()
-            while len(self._hits) > self.MAX_KEYS:
-                self._hits.popitem(last=False)
-        else:
-            self._hits.move_to_end(key)
-        hits.append(now)
+        with self._lock:
+            hits = self._live(key, now)
+            if hits is None:
+                hits = self._hits[key] = deque()
+                while len(self._hits) > self.MAX_KEYS:
+                    self._hits.popitem(last=False)
+            else:
+                self._hits.move_to_end(key)
+            hits.append(now)
 
 
 def _rate_key(address: str) -> str:
@@ -130,6 +136,7 @@ def create_app(
     now: Callable[[], datetime] | None = None,
     admin_token: str | None = None,
     trusted_proxy_hops: int = 0,
+    read_concurrency: int = READ_MAX_CONCURRENT,
 ) -> FastAPI:
     app = FastAPI(title="NOW: News of World")
     entries = {e.id: e for e in registry}
@@ -139,6 +146,7 @@ def create_app(
     robots = RobotsCache()
     auth_failures = _Window(AUTH_MAX_FAILURES, AUTH_WINDOW_S)
     read_hits = _Window(READ_MAX_PER_MIN, 60.0)
+    read_slots = threading.BoundedSemaphore(read_concurrency)
 
     def get_session() -> Iterator[Session]:
         with Session(engine) as session:
@@ -406,12 +414,16 @@ def create_app(
         refusal = {"original_url": article_url}
         if entry is None:
             raise HTTPException(403, {"reason": "source has no access policy", **refusal})
+        if not read_slots.acquire(blocking=False):
+            raise HTTPException(503, "reader is busy", headers={"Retry-After": "5"})
         try:
             result = fetch_reader(article_url, entry, http, robots)
         except ReaderRefused as exc:
             raise HTTPException(403, {"reason": str(exc), **refusal}) from exc
         except ReaderFailed as exc:
             raise HTTPException(502, {"reason": str(exc), **refusal}) from exc
+        finally:
+            read_slots.release()
         response.headers["Cache-Control"] = "no-store"
         return {
             "url": result.url,

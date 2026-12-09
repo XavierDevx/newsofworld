@@ -58,3 +58,11 @@ def test_duplicate_ids_rejected(tmp_path: Path) -> None:
     f.write_text(yaml.safe_dump({"sources": [entry(), entry()]}))
     with pytest.raises(ValueError, match="duplicate"):
         load_registry(f)
+
+
+@pytest.mark.parametrize(
+    "field,value", [("id", "a" * 65), ("country", "x" * 9), ("language", "x" * 9)]
+)
+def test_registry_values_must_fit_the_database_columns(field: str, value: str) -> None:
+    with pytest.raises(ValidationError):
+        SourceEntry(**entry(**{field: value}))

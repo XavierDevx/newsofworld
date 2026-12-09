@@ -62,7 +62,7 @@ def _client(payload: object, status: int = 200) -> httpx.Client:
 )
 def test_gemini_blocked_or_odd_responses_raise_llmerror(payload: object) -> None:
     with pytest.raises(LLMError):
-        GeminiProvider("k", client=_client(payload)).generate("p")
+        GeminiProvider("k", "m", client=_client(payload)).generate("p")
 
 
 def test_deepseek_odd_responses_raise_llmerror_and_it_is_a_valueerror() -> None:
@@ -73,7 +73,7 @@ def test_deepseek_odd_responses_raise_llmerror_and_it_is_a_valueerror() -> None:
         transport=httpx.MockTransport(lambda req: httpx.Response(200, text="<html>"))
     )
     with pytest.raises(LLMError):
-        GeminiProvider("k", client=bad_json).generate("p")
+        GeminiProvider("k", "m", client=bad_json).generate("p")
 
 
 # ------------------------------------------------------------------ F7: weak citations

@@ -49,7 +49,7 @@ class Story(Base):
     centroid: Mapped[Any] = mapped_column(Vector(EMBEDDING_DIM), nullable=True)
     article_count: Mapped[int] = mapped_column(Integer, default=0)
     last_published_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
+        DateTime(timezone=True), nullable=True, index=True
     )
 
 
@@ -59,14 +59,16 @@ class Article(Base):
     source_id: Mapped[str] = mapped_column(ForeignKey("sources.id"))
     canonical_url: Mapped[str] = mapped_column(Text, unique=True)
     title: Mapped[str] = mapped_column(Text)
-    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     lang: Mapped[str | None] = mapped_column(String(8), nullable=True)
     extract: Mapped[str] = mapped_column(String(300), default="")
     agency: Mapped[str | None] = mapped_column(String(64), nullable=True)
     syndication_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     embedding: Mapped[Any] = mapped_column(Vector(EMBEDDING_DIM), nullable=True)
-    story_id: Mapped[int | None] = mapped_column(ForeignKey("stories.id"), nullable=True)
+    story_id: Mapped[int | None] = mapped_column(
+        ForeignKey("stories.id"), nullable=True, index=True
+    )
 
 
 class StorySummary(Base):

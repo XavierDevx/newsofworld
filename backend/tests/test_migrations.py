@@ -22,3 +22,17 @@ def test_migration_upgrade_downgrade() -> None:
     command.downgrade(cfg, "base")
     assert TABLES.isdisjoint(set(inspect(eng).get_table_names()))
     eng.dispose()
+
+
+def test_models_and_migrations_agree(engine) -> None:  # type: ignore[no-untyped-def]
+    """`alembic revision --autogenerate` must find nothing to change: otherwise the next one
+    would silently drop indexes or loosen constraints."""
+    from alembic.autogenerate import compare_metadata
+    from alembic.migration import MigrationContext
+
+    from now.models import Base
+
+    with engine.connect() as conn:
+        ctx = MigrationContext.configure(conn, opts={"compare_type": True})
+        diff = compare_metadata(ctx, Base.metadata)
+    assert diff == []

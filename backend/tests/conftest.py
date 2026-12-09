@@ -7,7 +7,7 @@ import httpx
 import pytest
 from alembic.config import Config
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.orm import Session
 
 from alembic import command
@@ -15,7 +15,13 @@ from now import netguard
 
 os.environ.setdefault("NOW_EMBEDDER", "hash")
 BACKEND = Path(__file__).resolve().parent.parent
-TEST_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg://now:now@localhost:5432/now_test")
+# The suite downgrades the schema and truncates every table: it must never inherit the
+# application's DATABASE_URL, so it has its own variable and refuses a non-test database.
+TEST_URL = os.environ.get(
+    "NOW_TEST_DATABASE_URL", "postgresql+psycopg://now:now@localhost:5432/now_test"
+)
+if not make_url(TEST_URL).database or not (make_url(TEST_URL).database or "").endswith("_test"):
+    raise RuntimeError("NOW_TEST_DATABASE_URL must point at a database whose name ends in _test")
 
 
 def alembic_config(url: str) -> Config:

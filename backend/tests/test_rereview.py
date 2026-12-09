@@ -699,3 +699,105 @@ def test_claim_text_scheme_removal_cannot_rebuild_a_link(text: str) -> None:
     out = _claim_text(text)
     assert not re.search(r"\]\s*\(", out)
     assert not re.search(r"(?i)(javascript|vbscript|data)\s*:", out)
+
+
+# ---- final review (Opus) ----
+
+
+def test_retry_after_accepts_seconds_and_http_dates() -> None:
+    from datetime import UTC, datetime
+
+    from now.ingest import _parse_retry_after
+
+    now = datetime(2026, 12, 9, 12, 0, 0, tzinfo=UTC)
+    assert _parse_retry_after("120", now) == 120
+    assert _parse_retry_after("Wed, 09 Dec 2026 12:05:00 GMT", now) == 300
+    assert _parse_retry_after("Wed, 09 Dec 2026 11:00:00 GMT", now) == 0
+    for bad in ("", None, "-5", "nan", "inf", "tomorrow", "Wed, 99 Foo 2026"):
+        assert _parse_retry_after(bad, now) is None
+
+
+def test_feed_fetch_refuses_an_https_to_http_redirect() -> None:
+    import httpx
+
+    from now.ingest import fetch_feed
+    from tests.helpers import make_source
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.scheme == "https":
+            return httpx.Response(302, headers={"location": "http://a.example/rss.xml"})
+        raise AssertionError("the downgraded request must never be sent")
+
+    res = fetch_feed(make_source(), httpx.Client(transport=httpx.MockTransport(handler)), None)
+    assert res.status == "error"
+
+
+def test_reader_refuses_a_host_outside_the_sources_reader_hosts() -> None:
+    import httpx
+
+    from now.reader import ReaderRefused, fetch_reader
+    from tests.helpers import make_source
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("no request may leave for a foreign host")
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    src = make_source(access_policy="reader_transient", reader_hosts=["allowed.example"])
+    for url in (
+        "https://other-publisher.example/story",
+        "https://allowed.example.evil.example/story",
+        "https://notallowed.example/story",
+    ):
+        with pytest.raises(ReaderRefused, match="reader_hosts"):
+            fetch_reader(url, src, client)
+
+
+def test_registry_reader_policies_need_reader_hosts() -> None:
+    from pydantic import ValidationError
+
+    from now.registry import SourceEntry
+    from tests.test_registry import entry
+
+    with pytest.raises(ValidationError, match="reader_hosts"):
+        SourceEntry(**entry(access_policy="reader_transient"))
+    with pytest.raises(ValidationError):
+        SourceEntry(**entry(access_policy="reader_transient", reader_hosts=["https://x.example/"]))
+    SourceEntry(**entry(access_policy="reader_transient", reader_hosts=["news.example.org"]))
+
+
+def test_read_endpoint_refuses_when_all_slots_are_busy(engine, session) -> None:  # type: ignore[no-untyped-def]
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    import httpx
+    from fastapi.testclient import TestClient
+
+    from now.api import create_app
+    from tests.helpers import make_source
+    from tests.test_reader import PAGE, URL, seed_article
+
+    seed_article(session)
+    inside, release = threading.Event(), threading.Event()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        inside.set()
+        assert release.wait(10)
+        return httpx.Response(200, text=PAGE, headers={"content-type": "text/html"})
+
+    app = create_app(
+        engine,
+        [make_source(access_policy="reader_transient")],
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+        read_concurrency=1,
+    )
+    api = TestClient(app)
+    with ThreadPoolExecutor(1) as pool:
+        first = pool.submit(api.get, "/read", params={"url": URL})
+        assert inside.wait(10)
+        busy = api.get("/read", params={"url": URL})
+        assert busy.status_code == 503 and busy.headers["retry-after"] == "5"
+        release.set()
+        assert first.result(timeout=10).status_code == 200
+    assert api.get("/read", params={"url": URL}).status_code == 200  # the slot was released

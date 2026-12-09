@@ -261,5 +261,11 @@ def test_opml_import_caps_feeds_per_request(engine: Engine, session: Session) ->
 
 
 def test_settings_reads_the_admin_token_but_never_prints_it() -> None:
-    settings = Settings.from_env({"NOW_ADMIN_TOKEN": "s3cret"})
-    assert settings.admin_token == "s3cret" and "s3cret" not in repr(settings)
+    secret = "s3cret-token-of-16+"
+    settings = Settings.from_env({"NOW_ADMIN_TOKEN": secret})
+    assert settings.admin_token == secret and secret not in repr(settings)
+
+
+def test_a_short_admin_token_is_refused_at_startup() -> None:
+    with pytest.raises(ValueError, match="at least"):
+        Settings.from_env({"NOW_ADMIN_TOKEN": "a"})
