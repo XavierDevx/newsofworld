@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
+import { BackLink } from "../components/BackLink";
 import { CoverageTimeline } from "../components/CoverageTimeline";
 import { Show } from "../components/Remote";
 import { useI18n } from "../i18n";
@@ -160,8 +161,11 @@ export function StoryPage() {
   const { state, reload } = useApi((signal) => api.story(id, summaryLang, signal), `story-${id}-${summaryLang}`);
   useTitle(state.status === "ok" ? state.data.title : "");
   return (
-    <Show state={state} retry={reload} notFound={t("storyNotFound")} heading>
-      {(story) => <StoryBody story={story} />}
-    </Show>
+    <>
+      <BackLink fallback="/digest" />
+      <Show state={state} retry={reload} notFound={t("storyNotFound")} heading>
+        {(story) => <StoryBody story={story} />}
+      </Show>
+    </>
   );
 }

@@ -349,6 +349,30 @@ a:hover {
   margin-top: 1.5rem;
 }
 
+/* "Back" (DESIGN.md 5.16): quiet, one line above the title, the same 44 px target as the header links.
+   The arrow is optically aligned with the text edge below it. */
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 44px;
+  margin-left: -0.25rem;
+  padding: 0 0.625rem 0 0.25rem;
+  color: var(--text-2);
+  text-decoration: none;
+  border-radius: var(--radius-control);
+  transition: background-color 120ms var(--ease);
+}
+
+.back:hover {
+  background: var(--sunken);
+  color: var(--text);
+}
+
+.page > .back + * {
+  margin-top: 0.5rem;
+}
+
 /* the story header and its claims are one block: same flow inside as the page has */
 .story-top > * + * {
   margin-top: 1.5rem;
@@ -750,14 +774,22 @@ legend {
     align-items: start;
   }
 
+  /* "Back" takes the first row across both columns; the claims and their sources start under it */
+  .page[data-layout="story"] > .back {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: start;
+  }
+
   .page[data-layout="story"] > .story-top {
     grid-column: 1;
-    grid-row: 1;
+    grid-row: 2;
+    margin-top: 0;
   }
 
   .page[data-layout="story"] > .panel {
     grid-column: 2;
-    grid-row: 1;
+    grid-row: 2;
     margin-top: 0;
     position: sticky;
     top: 5rem;

@@ -265,3 +265,13 @@ export function formatMoment(ms: number, lang: string): string {
     minute: "2-digit",
   }).format(new Date(ms));
 }
+
+/**
+ * Whether the page has an earlier page of this app to go back to. React Router numbers its history
+ * entries from 0 in `history.state.idx`; entry 0 is where this tab started (a pasted link, a bookmark,
+ * a new tab), and going back from it would leave the site or do nothing.
+ */
+export function canGoBack(historyState: unknown): boolean {
+  const idx = (historyState as { idx?: unknown } | null)?.idx;
+  return typeof idx === "number" && idx > 0;
+}

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { citedSources, claimSources, COVERAGE_ROWS, countriesLabel, coverageOf, formatSpan, outletsLine, paragraphs, parseSection, parseView, readStored, relativeTime, resolveLanguage, safeDecode, resolveSummaryLanguage, countryName, summarizeSources, safeHttpUrl, SECTIONS, writeStored } from "./lib";
+import { canGoBack, citedSources, claimSources, COVERAGE_ROWS, countriesLabel, coverageOf, formatSpan, outletsLine, paragraphs, parseSection, parseView, readStored, relativeTime, resolveLanguage, safeDecode, resolveSummaryLanguage, countryName, summarizeSources, safeHttpUrl, SECTIONS, writeStored } from "./lib";
 import type { Article, Summary } from "./types";
 
 const art = (id: number): Article => ({
@@ -277,5 +277,21 @@ describe("countryName", () => {
     expect(countryName("CL", "en")).toBe("Chile");
     expect(countryName("GB", "es")).toBe("Reino Unido");
     expect(countryName("not a code", "en")).toBe("not a code");
+  });
+});
+
+describe("canGoBack", () => {
+  it("is true only when the router's history index says there is an earlier page of the app", () => {
+    expect(canGoBack({ idx: 1, key: "a" })).toBe(true);
+    expect(canGoBack({ idx: 7 })).toBe(true);
+  });
+  it("is false on the entry the tab started with and on anything unexpected", () => {
+    expect(canGoBack({ idx: 0 })).toBe(false);
+    expect(canGoBack(null)).toBe(false);
+    expect(canGoBack(undefined)).toBe(false);
+    expect(canGoBack({})).toBe(false);
+    expect(canGoBack({ idx: "3" })).toBe(false);
+    expect(canGoBack({ idx: -1 })).toBe(false);
+    expect(canGoBack("idx")).toBe(false);
   });
 });

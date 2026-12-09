@@ -1168,3 +1168,82 @@ test.describe("home, loading screen", () => {
     release();
   });
 });
+
+test.describe("a story and the reader have a Back link", () => {
+  const back = (page: import("@playwright/test").Page) => page.locator("main").getByRole("link", { name: "Back", exact: true });
+
+  test("from a list it returns to the same view and section, not to a default list", async ({ page }) => {
+    await page.goto("/digest?v=latest&s=business");
+    await page.locator("a.item").first().click();
+    await expect(page).toHaveURL(/\/story\/1$/);
+    await back(page).click();
+    await expect(page).toHaveURL(/\/digest\?v=latest&s=business$/);
+    await expect(page.getByRole("link", { name: "Business" }).first()).toHaveAttribute("aria-current", "page");
+  });
+
+  test("a pasted link has nothing to go back to: it leads to the Digest", async ({ page }) => {
+    await page.goto("/story/1");
+    await expect(back(page)).toHaveAttribute("href", "/digest");
+    await back(page).click();
+    await expect(page).toHaveURL(/\/digest$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Digest" })).toBeVisible();
+  });
+
+  test("the reader goes back to the story it was opened from", async ({ page }) => {
+    await page.goto("/story/1");
+    await page.getByRole("link", { name: "Read here" }).click();
+    await expect(page).toHaveURL(/\/read\?url=/);
+    await back(page).click();
+    await expect(page).toHaveURL(/\/story\/1$/);
+    await expect(page.getByTestId("claims")).toBeVisible();
+  });
+
+  test("it is there while the story loads, when it fails and when it does not exist", async ({ page }) => {
+    await mockApi(page, { "/stories/99": () => ({ status: 404, body: { detail: "no" } }) });
+    await page.goto("/story/99");
+    await expect(page.getByText("This story does not exist.")).toBeVisible();
+    await expect(back(page)).toBeVisible();
+    await mockApi(page, { "/stories/1": () => ({ status: 500, body: { detail: "x" } }) });
+    await page.goto("/story/1");
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(back(page)).toBeVisible();
+    await mockApi(page, { "/read": () => ({ status: 403, body: { detail: { original_url: "https://news.example/1" } } }) });
+    await page.goto("/read?url=https%3A%2F%2Fnews.example%2F1");
+    await expect(back(page)).toBeVisible();
+  });
+
+  test("it is a 44 px target, comes first in the page for the keyboard and says Volver in Spanish", async ({ page }) => {
+    await page.goto("/settings");
+    await page.locator("fieldset").first().getByLabel("Español").check();
+    await page.goto("/story/1");
+    const link = page.locator("main").getByRole("link", { name: "Volver", exact: true });
+    await expect(link).toBeVisible();
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const first = await page.locator("main a, main button").first().textContent();
+    expect(first?.trim()).toBe("Volver");
+    await link.focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/digest$/);
+  });
+
+  test("on a wide screen it takes the row above the claims and the sources, and nothing overlaps", async ({ page }) => {
+    for (const width of [390, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/story/1");
+      const [b, c, p] = [await back(page).boundingBox(), await page.getByTestId("claims").boundingBox(), await page.locator(".panel").boundingBox()];
+      expect(c!.y, `${width}px claims below Back`).toBeGreaterThanOrEqual(b!.y + b!.height - 1);
+      expect(p!.y, `${width}px sources below Back`).toBeGreaterThanOrEqual(b!.y + b!.height - 1);
+      expect(b!.x, `${width}px Back aligned with the title`).toBeLessThanOrEqual(c!.x);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test("a click with a modifier key is left to the browser", async ({ page }) => {
+    await page.goto("/digest");
+    await page.locator("a.item").first().click();
+    await expect(page).toHaveURL(/\/story\/1$/);
+    const [popup] = await Promise.all([page.context().waitForEvent("page"), back(page).click({ modifiers: ["Control"] })]);
+    await popup.close();
+    await expect(page).toHaveURL(/\/story\/1$/); // this tab did not move
+  });
+});

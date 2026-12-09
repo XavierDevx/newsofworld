@@ -1,5 +1,6 @@
 import { useLocation, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
+import { BackLink } from "../components/BackLink";
 import { useI18n } from "../i18n";
 import { paragraphs, safeHttpUrl } from "../lib";
 import { useApi } from "../useApi";
@@ -25,7 +26,7 @@ function OriginalLink({ href }: { href: string | null }) {
   );
 }
 
-export function ReaderPage() {
+function ReaderBody() {
   const { t } = useI18n();
   const [params] = useSearchParams();
   const textLang = useTextLang();
@@ -82,6 +83,15 @@ export function ReaderPage() {
         ))}
       </div>
       <OriginalLink href={safeHttpUrl(page.url)} />
+    </>
+  );
+}
+
+export function ReaderPage() {
+  return (
+    <>
+      <BackLink fallback="/digest" />
+      <ReaderBody />
     </>
   );
 }
