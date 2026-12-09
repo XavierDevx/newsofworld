@@ -1,0 +1,102 @@
+# Deployment
+
+Licence: CC BY-NC-SA 4.0 (documentation). Topology and reasons: [architecture.md](architecture.md).
+
+**The accounts, keys and secrets are created by the project owner**, never by an agent. Everything below runs on your machine or in the three dashboards. Nothing secret is written in the repository.
+
+Order matters: database, API (it runs the migrations), worker, front end.
+
+## 0. What you need
+
+- Accounts: [Neon](https://neon.tech), [Fly.io](https://fly.io) (with `flyctl` installed) and [Netlify](https://www.netlify.com).
+- An LLM key: Gemini (Google AI Studio) or DeepSeek. For Gemini also **a current model name** from Google's model list: the project has no default on purpose, because Google retires models on a schedule.
+- Check each service's current free allowance and whether it asks for a payment card before you start. They were not verified when this was written.
+
+## 1. Database (Neon)
+
+1. Create a project and a database. Choose the AWS region closest to the Fly region in `fly.toml` (`iad` is US East, so US East).
+2. Copy the **direct** connection string (not the pooled one, the host without `-pooler`). The worker holds a PostgreSQL advisory lock across transactions, which needs a session; and psycopg's automatic prepared statements may not work behind a transaction-mode pooler (newer poolers may support them: not tested here, and the direct host avoids the question).
+3. `postgres://` and `postgresql://` URLs are accepted as they come (the code selects the `psycopg` driver). Keep `?sslmode=require`.
+4. The first migration runs `CREATE EXTENSION IF NOT EXISTS vector`. Neon allows `pgvector` for the project owner; if it refuses, enable the extension in the Neon console and run the deploy again.
+
+Keep the string for steps 2 and 3; call it `DATABASE_URL`.
+
+## 2. API (Fly.io)
+
+```bash
+fly auth login
+fly launch --no-deploy --copy-config --name <your-app-name>   # if the name in fly.toml is taken
+fly secrets set DATABASE_URL='<the direct Neon URL>'
+fly secrets set NOW_ADMIN_TOKEN="$(openssl rand -hex 32)"     # optional; without it POST /sources/opml is disabled
+fly deploy --ha=false
+```
+
+`--ha=false` keeps one machine: by default a first deploy may create two, and the API's rate limiter keeps its counters in memory, so two machines would double every limit. `fly deploy` builds `backend/Dockerfile`, runs `alembic upgrade head` as the release command (a failed migration stops the deploy) and starts the API. If you changed the app name, change the host in `netlify.toml` to the same one.
+
+Check:
+
+```bash
+curl -s https://<your-app-name>.fly.dev/digest
+# {"stories":[],"end":true}   (empty until the worker has run)
+```
+
+Administrator calls (`POST /sources/opml`) go straight to this host, never through the site: the site's `/api/sources/opml` answers 404 on purpose (see architecture.md, rate limiting).
+
+## 3. Worker (GitHub Actions)
+
+First merge this work into `main`: scheduled workflows run from the default branch only, and the Run workflow button appears only once the file is there.
+
+In the repository, Settings, Environments: create **`production`** and restrict it to the `main` branch (Deployment branches and tags). Put the secrets in that environment, so a branch with an edited workflow cannot read them. Then:
+
+| Kind | Name | Value |
+|---|---|---|
+| Environment secret | `DATABASE_URL` | the direct Neon URL |
+| Environment secret | `GEMINI_API_KEY` | the Gemini key (or `DEEPSEEK_API_KEY` for DeepSeek) |
+| Repository variable | `NOW_LLM_PROVIDER` | `gemini` (default) or `deepseek` |
+| Repository variable | `NOW_LLM_MODEL` | required for Gemini: a current model name |
+| Repository variable | `NOW_EMBEDDER_REVISION` | the commit hash of `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` on Hugging Face (Files and versions, latest commit). Pins the model; empty means the head revision |
+
+The worker installs from hashed locks (`backend/requirements-worker.txt`, `backend/requirements-torch.txt`); regenerate them with `backend/scripts/lock.sh` when `backend/pyproject.toml` changes, and review the diff.
+
+Then Actions, `worker`, Run workflow. The last line of the log is a JSON report (`fetched`, `new_articles`, `new_stories`, `enriched`, `errors`). A feed that fails is listed and is routine; the run fails (exit 1) only when a stage or the whole cycle fails, and with exit 2 when a variable is missing (`DATABASE_URL`, the LLM key and so on; it says which). After that it runs every three hours.
+
+The log is public in a public repository. The report holds counts and error classes; a failure prints the error class only, never a message with the database host or user.
+
+## 4. Front end (Netlify)
+
+New site from Git, this repository. `netlify.toml` sets the build (`frontend`, `npm ci && npm run build`, publish `dist`), the `/api/*` rewrite to the API and the single-page fallback. `frontend/public/_headers` carries the CSP and the caching rules.
+
+Check, replacing the host:
+
+```bash
+curl -s https://<site>/api/digest                      # the same JSON as step 2
+curl -sI https://<site>/ | grep -i -E "content-security-policy|referrer-policy"
+curl -sI https://<site>/sw.js | grep -i cache-control  # no-cache
+curl -sI https://<site>/story/1 | head -1              # 200: the app's fallback
+```
+
+## 5. Secrets in the history
+
+The repository is public. The `secrets` job of CI runs gitleaks (a pinned release, run directly, not the GitHub action, which scans only the commits of each push) over **all refs of the repository on every run**; keep it green. On 2026-12-09 it found nothing in 69 commits. If it ever reports a key, **rotate the key first**, then clean the history.
+
+## Operating
+
+| Need | Command or place |
+|---|---|
+| API logs | `fly logs` |
+| Roll back the API | `fly releases`, then `fly deploy --image <previous image>` |
+| Stop the API | `fly scale count 0` |
+| Pause ingestion | disable the `worker` workflow in Actions |
+| Rotate a key | change the secret (`fly secrets set`, or GitHub) and run the worker once |
+
+## Not verified (treat as risk)
+
+- **The deployment itself.** Fly, Neon, Netlify and Actions have not been run with these files: the image, the migrations, the API, the headers and the service worker were tested on a build machine only. Expect to fix small things in the first deploy (for instance, Netlify resolves `publish` relative to `base`; if its build says otherwise, adjust `netlify.toml`).
+- **Rate limiting behind Netlify and Fly** (see architecture.md): whether Fly appends to or replaces `X-Forwarded-For`, and whether Netlify forwards the visitor's address, are unknown. Run the check in architecture.md after the first deploy.
+- **Netlify's proxy time limit** (about 26 seconds, from memory) against the reader's 30 second deadline: a slow publisher may show Netlify's error instead of the API's own 502.
+- **The multilingual embedding model has never run on real articles**, and the clustering threshold (0.78) has not been tuned (Task 6 needs hand-labelled data). A first run will cluster with an untested setting.
+- **Supply chain.** The worker and the API image install from hashed locks, except torch: it comes from PyTorch's CPU index pinned by version only (that index is not PyPI, and it was unreachable from the build machine, so the lock could not hash it and the CPU build `torch==<version>+cpu` was not confirmed to exist for that version: the first worker run will say). The model is pinned only once `NOW_EMBEDDER_REVISION` is set.
+- **The Gemini and DeepSeek adapters** have only been tested with recorded responses.
+- **The curated feed URLs** (16, all `link_only`) have not been checked live, and there are no Chilean sources yet.
+- Actions' scheduled runs can be delayed by minutes, and GitHub pauses scheduled workflows in a public repository after 60 days without repository activity.
+- The reader sends the article URL in a query string, so it appears in Fly's request logs.

@@ -33,10 +33,31 @@ function serviceWorkerBuildId(): Plugin {
   };
 }
 
+/** The `/*` block of public/_headers: the headers the static host sends on every response. */
+function productionHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {};
+  let all = false;
+  for (const line of readFileSync("public/_headers", "utf8").split("\n")) {
+    const text = line.trim(); // also handles CRLF
+    if (!text || text.startsWith("#")) continue;
+    if (!/^\s/.test(line)) {
+      all = text === "/*";
+      continue;
+    }
+    if (all) {
+      const at = text.indexOf(":");
+      if (at < 1) throw new Error(`public/_headers: not a "Name: value" line: ${text}`);
+      headers[text.slice(0, at).trim()] = text.slice(at + 1).trim();
+    }
+  }
+  return headers;
+}
+
 // The API has no /api prefix; in development the dev server proxies /api to the backend and
 // strips it, so page routes (/story/12) never collide with API routes (/stories/12).
 export default defineConfig({
   plugins: [react(), serviceWorkerBuildId()],
+  preview: { headers: productionHeaders() },
   server: {
     proxy: {
       "/api": {

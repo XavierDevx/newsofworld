@@ -213,8 +213,17 @@ def main() -> int:
     except ValueError as exc:  # e.g. a too short NOW_ADMIN_TOKEN: say so instead of a traceback
         print(str(exc), file=sys.stderr)
         return 2
-    with httpx.Client(timeout=20, headers={"User-Agent": USER_AGENT}) as client:
-        report = run_cycle(settings, client, provider)
+    # no fallback to a local default here: an unset CI secret arrives as an empty string
+    if not os.environ.get("DATABASE_URL", "").strip():
+        print("missing environment variable DATABASE_URL", file=sys.stderr)
+        return 2
+    try:
+        with httpx.Client(timeout=20, headers={"User-Agent": USER_AGENT}) as client:
+            report = run_cycle(settings, client, provider)
+    except Exception as exc:  # noqa: BLE001
+        # the log of a public repository: the class only, never a message with host, port or user
+        print(f"cycle aborted: {type(exc).__name__}", file=sys.stderr)
+        return 1
     print(json.dumps(asdict(report)))
     # a feed that fails is routine (the report lists it); a failed stage or cycle is not
     return 1 if any(not e.startswith("feed ") for e in report.errors) else 0

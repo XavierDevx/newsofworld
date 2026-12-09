@@ -190,6 +190,22 @@ a:hover {
   margin-top: 1.5rem;
 }
 
+/* spacing helpers: styles live in this sheet, not inline, so the CSP can stay strict about style-src */
+.gap-above {
+  margin-top: 1rem;
+}
+
+.gap-small {
+  margin-top: 0.5rem;
+}
+
+.actions {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
 .page-title {
   font-family: var(--font-read);
   font-size: var(--s3);
@@ -308,6 +324,10 @@ a:hover {
   font-size: var(--s0);
   font-weight: 600;
   margin-bottom: 0.75rem;
+}
+
+.sources.plain > li {
+  grid-template-columns: 1fr;
 }
 
 .sources > li {

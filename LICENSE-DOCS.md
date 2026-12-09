@@ -8,6 +8,6 @@ Suggested attribution: "NOW: News of World, by Javier Ignacio Pastén Salinas (h
 
 The **code** is under a different license: see `LICENSE` (PolyForm Noncommercial 1.0.0).
 
-The logo (`frontend/public/`) is not covered by either license (see the README).
+The logo (`frontend/public/` and `frontend/src/assets/logoPath.ts`) is not covered by either license and is not owned by the project: it is an AI-generated image under a free plan, for non-commercial use only (see the README).
 
 Articles, headlines and third-party content that the project links to are **not** covered by these licenses and belong to their authors.

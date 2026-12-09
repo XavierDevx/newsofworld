@@ -54,7 +54,7 @@ export function ReaderPage() {
         <h1 className={refused ? "page-title" : "page-title error-title"}>
           {refused ? t("readerRefused") : t("readerFailed")}
         </h1>
-        <div style={{ marginTop: "1rem", display: "flex", gap: "1rem", alignItems: "center", flexWrap: "wrap" }}>
+        <div className="gap-above actions">
           <OriginalLink href={original} />
           {!refused && (
             <button type="button" onClick={reload}>
@@ -72,7 +72,7 @@ export function ReaderPage() {
         <h1 className="page-title" lang={textLang}>
           {page.title ?? t("readerTitle")}
         </h1>
-        <p className="meta" style={{ marginTop: "0.5rem" }}>
+        <p className="meta gap-small">
           {t("readerNote")}
         </p>
       </div>

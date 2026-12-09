@@ -1,0 +1,3 @@
+# torch for the worker, installed with --no-deps from https://download.pytorch.org/whl/cpu
+# (version taken from the same resolution as requirements-worker.txt; PyPI hashes do not apply)
+torch==2.15.0

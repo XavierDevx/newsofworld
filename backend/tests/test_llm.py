@@ -175,3 +175,18 @@ def test_changing_the_model_or_the_prompt_rebuilds_the_cached_summary(
     assert enrich_story(session, second, sid, trusted) is True and second.calls == 1
     monkeypatch.setattr(enrich_module, "PROMPT_VERSION", "other-instructions")
     assert enrich_story(session, second, sid, trusted) is True and second.calls == 2
+
+
+def test_an_empty_key_counts_as_missing() -> None:
+    """An unset GitHub secret reaches the worker as an empty string, not as an absent variable."""
+    import pytest
+
+    from now.llm import provider_from_env
+
+    with pytest.raises(KeyError, match="GEMINI_API_KEY"):
+        provider_from_env(
+            {"NOW_LLM_PROVIDER": "gemini", "NOW_LLM_MODEL": "m", "GEMINI_API_KEY": ""}
+        )
+    with pytest.raises(KeyError, match="DEEPSEEK_API_KEY"):
+        provider_from_env({"NOW_LLM_PROVIDER": "deepseek", "DEEPSEEK_API_KEY": ""})
+    assert provider_from_env({"NOW_LLM_PROVIDER": "", "NOW_LLM_MODEL": "m", "GEMINI_API_KEY": "k"})

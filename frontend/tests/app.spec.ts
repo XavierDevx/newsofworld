@@ -251,6 +251,30 @@ test("nothing leaves the page except the API", async ({ page }) => {
   expect(foreign).toEqual([]);
 });
 
+test("the production CSP is served and nothing on any screen violates it", async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { __csp: string[] }).__csp = seen;
+    document.addEventListener("securitypolicyviolation", (e) => seen.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+  const response = await page.goto("/");
+  expect(response?.headers()["content-security-policy"]).toContain("default-src 'none'");
+  expect(response?.headers()["referrer-policy"]).toBe("no-referrer");
+  const violations: string[] = [];
+  const consoleErrors: string[] = [];
+  page.on("console", (message) => message.type() === "error" && consoleErrors.push(message.text()));
+  for (const path of ["/", "/stories", "/story/1", "/story/5", "/sources", "/settings", "/read?url=https%3A%2F%2Fnews.example%2F3", "/story/99"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    violations.push(...(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)));
+  }
+  await page.getByRole("link", { name: "Settings" }).click(); // client-side navigation too
+  await page.getByLabel("Español").check();
+  violations.push(...(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)));
+  expect(violations).toEqual([]);
+  expect(consoleErrors.filter((m) => /Content Security Policy/i.test(m))).toEqual([]);
+});
+
 test.describe("service worker", () => {
   test("is stamped per build and caches the shell only, never the API or reader text", async ({ page }) => {
     await page.goto("/");

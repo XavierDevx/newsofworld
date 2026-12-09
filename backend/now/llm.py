@@ -81,16 +81,24 @@ def _safe_json(resp: httpx.Response) -> object:
         return None
 
 
+def _key(env: Mapping[str, str], name: str) -> str:
+    value = env.get(name)
+    if not value:  # absent or empty: the worker reports it by name and exits with 2
+        raise KeyError(name)
+    return value
+
+
 def provider_from_env(env: Mapping[str, str], client: httpx.Client | None = None) -> LLMProvider:
-    name = env.get("NOW_LLM_PROVIDER", "gemini").lower()
+    # an unset CI variable arrives as "", which must behave like an absent one
+    name = (env.get("NOW_LLM_PROVIDER") or "gemini").lower()
     model = env.get("NOW_LLM_MODEL")
     if name == "gemini":
         if not model:  # Google retires models on a schedule: no default that could rot
             raise ValueError("NOW_LLM_MODEL is required for the gemini provider")
-        return GeminiProvider(env["GEMINI_API_KEY"], model, client=client)
+        return GeminiProvider(_key(env, "GEMINI_API_KEY"), model, client=client)
     if name == "deepseek":
         return DeepSeekProvider(
-            env["DEEPSEEK_API_KEY"], **({"model": model} if model else {}), client=client
+            _key(env, "DEEPSEEK_API_KEY"), **({"model": model} if model else {}), client=client
         )
     raise ValueError(f"unknown NOW_LLM_PROVIDER: {name}")
 

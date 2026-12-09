@@ -14,6 +14,8 @@ test:
 
 audit:
 	cd backend && .venv/bin/pip-audit --skip-editable
+	cd backend && .venv/bin/pip-audit --no-deps --disable-pip -r requirements-api.txt
+	cd backend && .venv/bin/pip-audit --no-deps --disable-pip -r requirements-worker.txt
 
 licenses:
 	cd backend && .venv/bin/pip-licenses --partial-match --fail-on="AGPL" --format=plain > /dev/null

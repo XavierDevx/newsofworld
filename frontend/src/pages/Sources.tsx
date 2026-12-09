@@ -53,7 +53,7 @@ export function SourcesPage() {
                     <dd lang={REGISTRY_LANG}>{source.provenance}</dd>
                   </dl>
                 ) : (
-                  <p className="state" style={{ marginTop: "0.5rem" }}>
+                  <p className="state gap-small">
                     {t("noProfile")}
                   </p>
                 )}
