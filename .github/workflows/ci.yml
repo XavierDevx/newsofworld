@@ -32,6 +32,15 @@ jobs:
       - run: cd frontend && npm ci && npx playwright install --with-deps chromium
       - run: cd frontend && npm audit --audit-level=high
       - run: make frontend
+  api-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f backend/Dockerfile -t now-api .
+      - name: the image starts and runs as a non-root user
+        run: |
+          docker run --rm now-api id -u | grep -qv '^0$'
+          docker run --rm now-api python -c "import now.api"
   secrets:
     runs-on: ubuntu-latest
     steps:

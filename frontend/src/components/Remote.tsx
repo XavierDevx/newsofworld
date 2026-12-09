@@ -39,7 +39,7 @@ export function Show<T>({
         ) : (
           <p className="state error">{t("loadError")}</p>
         )}
-        <p style={{ marginTop: "1rem" }}>
+        <p className="gap-above">
           <button type="button" onClick={retry}>
             {t("retry")}
           </button>

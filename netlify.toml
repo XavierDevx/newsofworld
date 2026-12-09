@@ -1,0 +1,24 @@
+# The front end on Netlify (static files). The browser sees one origin: `/api/*` is forwarded to
+# the API with the prefix removed, because the API's paths (/stories/12) collide with the pages'.
+# Response headers (CSP, caching) live in frontend/public/_headers, which the e2e suite tests.
+#
+# The host below must be the Fly app in fly.toml.
+[build]
+  base = "frontend"
+  command = "npm ci && npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://newsofworld-api.fly.dev/:splat"
+  status = 200
+  force = true
+
+# single-page app: any other path is a screen of the app
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

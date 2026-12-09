@@ -6,7 +6,7 @@ function Failed() {
   return (
     <div role="alert">
       <h1 className="page-title">{t("loadError")}</h1>
-      <p style={{ marginTop: "1rem" }}>
+      <p className="gap-above">
         <button type="button" onClick={() => window.location.reload()}>
           {t("retry")}
         </button>

@@ -60,7 +60,7 @@ function StoryBody({ story }: { story: StoryDetail }) {
         <h1 className="page-title" lang={articleLang}>
           {story.title}
         </h1>
-        <p className="meta" style={{ marginTop: "0.5rem" }}>
+        <p className="meta gap-small">
           {independentLabel(t, story.independent_sources)},{" "}
           {t("storyUpdated", { time: relativeTime(story.last_published_at, new Date(), lang) })}
         </p>
@@ -130,7 +130,7 @@ function StoryBody({ story }: { story: StoryDetail }) {
           <h2 id="other-h">{t(cited.length > 0 ? "otherCoverage" : "coverage")}</h2>
           <ul className="sources plain">
             {other.map((article) => (
-              <li key={article.id} style={{ gridTemplateColumns: "1fr" }}>
+              <li key={article.id}>
                 <span>
                   <span className="outlet">
                     <Outlet article={article} />

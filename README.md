@@ -105,6 +105,8 @@ make frontend                                             # (from the root) type
 
 The interface follows [`DESIGN.md`](DESIGN.md): a single reading column, a cream palette in light mode and greys in dark mode (they follow the system), English or Spanish interface (Settings). It only talks to the API (`VITE_API_BASE`, default `/api`); a test fails if a page request leaves for another host (service-worker traffic is covered separately: it never touches `/api`).
 
+Deploying (Fly.io + Neon + Netlify + GitHub Actions): [`docs/deployment.md`](docs/deployment.md); how the pieces fit: [`docs/architecture.md`](docs/architecture.md).
+
 ## API
 
 | Endpoint | Description |
@@ -138,12 +140,13 @@ The pipeline was reviewed by an independent reviewer, with the findings, fixes a
 | `frontend/` | React + TypeScript + Vite PWA (`src/`), unit tests (Vitest) and end-to-end/accessibility tests (`tests/`, Playwright + axe) |
 | `backend/alembic/` | database migrations |
 | `sources/` | source registry and its schema |
+| `backend/Dockerfile`, `fly.toml`, `netlify.toml`, `.github/workflows/worker.yml` | deployment: the API image, Fly config, the front-end host config, the scheduled worker |
 | `docs/` | [design](docs/superpowers/specs/2026-12-07-now-design.md), [implementation plan](docs/superpowers/plans/2026-12-08-now-fase1-nucleo.md), reviews and task notes |
 | `.claude/skills/` | development-strategy skill used while building the project |
 
 ## Status and roadmap
 
-**Phase 1 (core)** is in progress: ingestion, normalization, stories, trend, cited summaries, digest and API are done and reviewed. The art direction (`DESIGN.md`) is approved and a minimal front end (digest, story with numbered citations, sources, reader mode, settings) is in place. Still to do: the news-language filter and summaries in Spanish, deployment, and validating clustering quality against a hand-labelled set with the real multilingual model.
+**Phase 1 (core)** is in progress: ingestion, normalization, stories, trend, cited summaries, digest and API are done and reviewed. The art direction (`DESIGN.md`) is approved and a minimal front end (digest, story with numbered citations, sources, reader mode, settings) is in place. Deployment files and a guide are written and were checked on a build machine (image, migrations, headers) but have **not** been run on the real services yet. Still to do: the news-language filter and summaries in Spanish, running the first real deployment, and validating clustering quality against a hand-labelled set with the real multilingual model.
 
 | Phase | Scope |
 |---|---|
