@@ -1,6 +1,7 @@
 """Trend layer: independent-source counting and a documented score."""
 
 import math
+import re
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -28,21 +29,58 @@ class StoryStats:
     quality: float = 1.0
 
 
+SIMILARITY = 0.5  # Jaccard of word 3-shingles: a rewritten lede of the same wire still matches
+SHINGLE = 3
+BASIS_WORDS = 60  # about the first 300 characters
+MIN_SHINGLES = 5  # below this a title or stub is too short to call two texts copies
+
+
+def _shingles(a: ArticleRow) -> frozenset[str]:
+    words = re.findall(r"\w+", a.extract.lower())[:BASIS_WORDS]
+    if len(" ".join(words)) < 40:  # no usable extract: fall back to the title
+        words = re.findall(r"\w+", a.title.lower())
+    if len(words) < SHINGLE:
+        return frozenset(words)
+    return frozenset(" ".join(words[i : i + SHINGLE]) for i in range(len(words) - SHINGLE + 1))
+
+
+def _same_text(x: frozenset[str], y: frozenset[str]) -> bool:
+    if len(x) < MIN_SHINGLES or len(y) < MIN_SHINGLES:
+        return False
+    return len(x & y) / len(x | y) >= SIMILARITY
+
+
 def independent_source_count(articles: list[ArticleRow]) -> int:
-    """Distinct origins: one per attributed agency, one per shared syndication key,
-    otherwise one per outlet."""
-    key_counts: dict[str, int] = {}
-    for a in articles:
-        if a.syndication_key:
-            key_counts[a.syndication_key] = key_counts.get(a.syndication_key, 0) + 1
+    """Distinct origins. Articles with the same syndication key or a near-identical text are
+    copies of one report; a copy group is one origin per attributed agency, else one origin
+    when it spans several outlets, else the outlet itself."""
+    parent = list(range(len(articles)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    shingles = [_shingles(a) for a in articles]
+    for i, a in enumerate(articles):
+        for j in range(i + 1, len(articles)):
+            b = articles[j]
+            same_key = a.syndication_key is not None and a.syndication_key == b.syndication_key
+            if same_key or _same_text(shingles[i], shingles[j]):
+                parent[find(j)] = find(i)
+    groups: dict[int, list[ArticleRow]] = {}
+    for i, a in enumerate(articles):
+        groups.setdefault(find(i), []).append(a)
     origins: set[str] = set()
-    for a in articles:
-        if a.agency:
-            origins.add(f"agency:{a.agency}")
-        elif a.syndication_key and key_counts[a.syndication_key] > 1:
-            origins.add(f"syn:{a.syndication_key}")
+    for group in groups.values():
+        agencies = {a.agency for a in group if a.agency}
+        if agencies:
+            origins |= {f"agency:{x}" for x in agencies}
+        elif len({a.source_id for a in group}) > 1:
+            origins.add(f"syn:{min(a.id for a in group)}")
         else:
-            origins.add(f"src:{a.source_id}")
+            origins.add(f"src:{group[0].source_id}")
     return len(origins)
 
 

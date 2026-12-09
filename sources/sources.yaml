@@ -13,7 +13,7 @@ sources:
   provenance: Borrador del agente a partir de la descripción pública del propio medio; pendiente de revisión
     por Javier
   access_policy: link_only
-  feed_url: http://feeds.bbci.co.uk/news/world/rss.xml
+  feed_url: https://feeds.bbci.co.uk/news/world/rss.xml
 - id: dw-english
   name: Deutsche Welle (English)
   country: DE
@@ -185,7 +185,7 @@ sources:
   provenance: Borrador del agente a partir de la descripción pública del propio medio; pendiente de revisión
     por Javier
   access_policy: link_only
-  feed_url: http://www.xinhuanet.com/english/rss/worldrss.xml
+  feed_url: https://www.xinhuanet.com/english/rss/worldrss.xml
 - id: mongabay
   name: Mongabay
   country: US

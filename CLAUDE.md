@@ -4,7 +4,7 @@ Lee primero `docs/superpowers/specs/2026-12-07-now-design.md`. Es el diseño apr
 
 ## Estado
 
-Diseño aprobado. **Tareas 1 a 9 del plan de la Fase 1 hechas (revisión de riesgo en docs/revisiones/fase1-riesgo.md, críticos F1-F3 corregidos, F4-F18 abiertos)** (rama `fase-1-nucleo`). Retoma desde la Tarea 10 leyendo `docs/HANDOFF.md` y `docs/revisiones/ledger-fase1.md`. Estrategia decidida en `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`.
+Diseño aprobado. **Tareas 1 a 9 del plan de la Fase 1 hechas (revisión de riesgo en docs/revisiones/fase1-riesgo.md, todos los hallazgos F1-F18 y N1-N5 corregidos, pendientes de verificación por un revisor distinto)** (rama `fase-1-nucleo`). Retoma desde la Tarea 10 leyendo `docs/HANDOFF.md` y `docs/revisiones/ledger-fase1.md`. Estrategia decidida en `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`.
 
 ## Idea central
 
@@ -28,6 +28,7 @@ Una noticia es una colección de eventos anteriores. Cada historia muestra de 3 
 - Todo cambio en ingesta, datos o política de fuentes pasa por una revisión de riesgo hecha por alguien distinto de quien lo escribió.
 - Para la interfaz: `DESIGN.md` antes de escribir componentes; skills de diseño en `docs/SETUP-SKILLS.md`.
 - No armes planes ni propongas soluciones que no se hayan pedido: pregunta si hacen falta.
+- **Antes de empezar una tarea nueva, corrige todos los hallazgos abiertos de las revisiones** (críticos, importantes y menores). No se dejan para después (instrucción de Javier, 2026-12-09). Lo que no se pueda cerrar del todo queda como límite aceptado, escrito en el informe y en el ledger.
 
 ## Modelos (economía de tokens)
 

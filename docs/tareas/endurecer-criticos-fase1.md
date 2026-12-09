@@ -14,3 +14,9 @@ Tarea grande según `CLAUDE.md` (ingesta, API pública, política de fuentes). F
 - **F3** `POST /sources/opml` requiere token de administrador (desactivado si no hay token configurado) y tiene tope de feeds por petición.
 
 Fuera de alcance (importantes y menores, F4 a F18): quedan abiertos en el informe.
+
+## Ampliación (2026-12-09)
+
+> "Siempre corrige todo primero antes de encomendarte en una nueva tarea." (Javier)
+
+Alcance ampliado a todos los hallazgos abiertos: F4 a F18 y N1 a N5. Estado y límites aceptados en la sección "Estado de corrección" de `docs/revisiones/fase1-riesgo.md`.

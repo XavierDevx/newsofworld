@@ -36,13 +36,19 @@ def content_hash(articles: list[ArticleRow]) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def enrich_story(session: Session, provider: LLMProvider, story_id: int) -> bool:
-    """True when a summary was written; False when the story is empty or the cache is current."""
+def enrich_story(
+    session: Session,
+    provider: LLMProvider,
+    story_id: int,
+    trusted_sources: set[str] | None = None,
+) -> bool:
+    """True when a summary was written; False when the story is empty or the cache is current.
+    With `trusted_sources`, only articles from those (curated) sources reach the prompt."""
+    query = select(Article).where(Article.story_id == story_id)
+    if trusted_sources is not None:
+        query = query.where(Article.source_id.in_(trusted_sources))
     rows = session.scalars(
-        select(Article)
-        .where(Article.story_id == story_id)
-        .order_by(Article.published_at, Article.id)
-        .limit(MAX_ARTICLES)
+        query.order_by(Article.published_at, Article.id).limit(MAX_ARTICLES)
     ).all()
     if not rows:
         return False

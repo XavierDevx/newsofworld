@@ -137,3 +137,31 @@ Observación menor (N5, informativa): `Authorization: s3cret` (sin `Bearer `) ta
 ### Resumen de la re-revisión
 
 F1, F2 y F3 están resueltos y no encontré bypass del guard SSRF (formas numéricas, userinfo, punto final, mayúsculas, IDN/fullwidth, redirecciones relativas o sin esquema, 3xx sin redirección, diferencial urllib/httpx). Los hallazgos nuevos son todos Menores (N1-N5) y ninguno reabre un Crítico. Siguen abiertos, ya conocidos: F6 (`enrich`/`normalize`/`embed` sin contención; `KeyError` e `IndexError` aún abortan `run_cycle`), F4, F5 y el resto de F7-F18.
+
+## Estado de corrección (2026-12-09)
+
+Corregido por el autor tras la instrucción de cerrar todos los hallazgos antes de seguir. Pendiente de verificación por un revisor distinto del autor. Cada fila nombra la prueba que lo cubre (en `backend/tests/test_hardening_*.py`).
+
+| id | estado | cómo | límite aceptado |
+|----|--------|------|-----------------|
+| F1, F2, F3 | corregido y verificado | ver "Re-revisión de F1-F3" | DNS rebinding sin cerrar; fuentes OPML cuentan como independientes (spec G10) |
+| F4 | corregido | lectura por chunks con tope de 5 MB decodificados y plazo total de 60 s; se rechazan feeds con `<!ENTITY`; `_extract` lineal; título 300 y guid 500 | un feed legítimo con DTD y entidades propias se rechaza |
+| F5 | corregido | `/sources` publica `feed_url` solo de fuentes curadas; las importadas muestran `host` | |
+| F6 | corregido | `LLMError` en ambos proveedores; el worker contiene cualquier excepción por historia | |
+| F7 | corregido | ids estrictamente enteros, texto de claims sin URLs y de máx. 400 caracteres, máx. 8 claims, prompt en una línea por artículo, y solo fuentes curadas entran al prompt | un artículo de una fuente curada comprometida sigue pudiendo inyectar texto en el prompt |
+| F8 | corregido | ver F1 | |
+| F9 | corregido en parte | copias del mismo cable se agrupan por similitud de textos (Jaccard de tres palabras, umbral 0,5, mínimo 5 shingles) además de la clave exacta; la agencia solo cuenta en datelines "(Reuters)" o en un crédito al inicio (100 caracteres), con nombres sensibles a mayúsculas | no detecta traducciones ni reescrituras con menos de 50 % de solapamiento; un crédito a mitad de texto ya no cuenta |
+| F10 | corregido | `/read` suelta la conexión antes de descargar, lee con tope, límite de 30 lecturas por minuto por cliente y caché de robots.txt (1 h) | el límite es por proceso y por IP del proxy (X-Forwarded-For no se confía) |
+| F11 | corregido | `protego` (RFC 9309, comodines `*` y `$`) | |
+| F12 | corregido | `story_id` entre 1 y 2^31-1 | |
+| F13 | corregido | id con 12 hex derivado de la URL normalizada, `ON CONFLICT DO NOTHING`, dedupe por URL normalizada | |
+| F14 | corregido en parte | se rechazan esquemas no http(s) y hosts vacíos; `amp.` solo se quita si el resto es un dominio con punto | el segmento `/amp/` sigue igualando `/amp/x` con `/x` (es el comportamiento buscado para variantes AMP) y quien llega primero reserva la URL (las curadas se ingieren antes en cada ciclo) |
+| F15 | corregido | errores de feed con tipo y host, sin URL ni query | |
+| F16 | corregido | el lock se verifica contra `pg_locks` antes de cada etapa; `run_cycle` nunca lanza y devuelve el reporte parcial | no se verifica dentro de una etapa |
+| F17 | corregido | feeds de BBC y Xinhua en `https://` | no se pudo comprobar en vivo que Xinhua sirva https; si falla, el worker lo reporta |
+| F18 | corregido en parte | título y guid truncados al ingerir | el modelo sigue con `Text` (no se añadió migración) |
+| N1 | corregido | se quitan NUL y cada ítem va en su propio savepoint | |
+| N2 | corregido | `httpx.InvalidURL` capturado en feeds y lector | |
+| N3 | corregido | NAT64, SIIT, 6to4 y Teredo se tratan como no públicos | |
+| N4 | corregido | se quita el punto final antes de comparar | |
+| N5 | corregido | se exige el esquema `Bearer`; 10 fallos en 5 minutos bloquean con 429 | límite en memoria, por proceso |

@@ -4,11 +4,12 @@ import json
 import logging
 import os
 import sys
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 
 import httpx
-from sqlalchemy import func, select, text
+from sqlalchemy import Connection, func, select, text
 from sqlalchemy.orm import Session
 
 from now.cluster import assign_pending, embed_pending
@@ -59,51 +60,103 @@ def _max_id(session: Session, column: object) -> int:
     return int(session.scalar(select(func.coalesce(func.max(column), 0))) or 0)
 
 
+class LockLost(Exception):
+    """The advisory lock vanished mid-cycle (its connection died): another worker may be running."""
+
+
+def _lock_held(conn: Connection) -> bool:
+    try:
+        held = conn.execute(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND classid = 0 "
+                "AND objid = :k AND pid = pg_backend_pid() AND granted)"
+            ),
+            {"k": CYCLE_LOCK_KEY},
+        ).scalar()
+        conn.commit()
+        return bool(held)
+    except Exception:  # noqa: BLE001 - a dead connection means the lock is gone
+        return False
+
+
 def _cycle(
     session: Session,
     settings: Settings,
     client: httpx.Client,
     provider: LLMProvider,
     report: CycleReport,
+    lock_ok: Callable[[], bool],
 ) -> None:
     registry = load_registry(settings.sources_path)
     sources = registry + _db_only_sources(session, {e.id for e in registry})
-    article_mark, story_mark = _max_id(session, Article.id), _max_id(session, Story.id)
+    trusted = {e.id for e in registry}
+    marks = {"article": _max_id(session, Article.id), "story": _max_id(session, Story.id)}
 
-    results = ingest_sources(
-        session, sources, client, limiter=DomainLimiter(settings.domain_interval_s)
-    )
-    report.fetched = sum(1 for r in results.values() if r.status == "ok")
-    report.errors += [f"feed {sid}: {r.error}" for sid, r in results.items() if r.status == "error"]
-
-    normalize_pending(session, {s.id: s for s in sources})
-    embed_pending(session)
-    assign_pending(session)
-    report.new_articles = int(
-        session.scalar(select(func.count()).select_from(Article).where(Article.id > article_mark))
-        or 0
-    )
-    report.new_stories = int(
-        session.scalar(select(func.count()).select_from(Story).where(Story.id > story_mark)) or 0
-    )
-
-    cutoff = datetime.now(UTC) - timedelta(hours=ENRICH_WINDOW_HOURS)
-    story_ids = session.scalars(
-        select(Story.id)
-        .where(Story.last_published_at >= cutoff)
-        .order_by(Story.last_published_at.desc())
-        .limit(settings.enrich_limit)
-    ).all()
-    for story_id in story_ids:
+    def stage(name: str, fn: Callable[[], None]) -> None:
+        """Each stage runs only while the lock is held; a failure is recorded (type only) and
+        the next stage still runs on whatever the previous ones managed to store."""
+        if not lock_ok():
+            raise LockLost
         try:
-            report.enriched += int(enrich_story(session, provider, story_id))
-        except (httpx.HTTPError, ValueError) as exc:
+            fn()
+        except Exception as exc:  # noqa: BLE001 - containment boundary between stages
             session.rollback()
-            # type only: never echo exception text, it may carry URLs or provider details
-            report.errors.append(f"enrich story {story_id}: {type(exc).__name__}")
+            report.errors.append(f"stage {name}: {type(exc).__name__}")
+
+    def ingest() -> None:
+        limiter = DomainLimiter(settings.domain_interval_s)
+        results = ingest_sources(session, sources, client, limiter=limiter)
+        report.fetched = sum(1 for r in results.values() if r.status == "ok")
+        report.errors += [
+            f"feed {sid}: {r.error}" for sid, r in results.items() if r.status == "error"
+        ]
+        report.new_articles = int(
+            session.scalar(
+                select(func.count()).select_from(Article).where(Article.id > marks["article"])
+            )
+            or 0
+        )
+
+    def cluster() -> None:
+        assign_pending(session)
+        report.new_stories = int(
+            session.scalar(select(func.count()).select_from(Story).where(Story.id > marks["story"]))
+            or 0
+        )
+
+    def enrich() -> None:
+        cutoff = datetime.now(UTC) - timedelta(hours=ENRICH_WINDOW_HOURS)
+        story_ids = session.scalars(
+            select(Story.id)
+            .where(Story.last_published_at >= cutoff)
+            .order_by(Story.last_published_at.desc())
+            .limit(settings.enrich_limit)
+        ).all()
+        for story_id in story_ids:
+            try:
+                report.enriched += int(enrich_story(session, provider, story_id, trusted))
+            except Exception as exc:  # noqa: BLE001 - provider errors come in many shapes
+                session.rollback()
+                # type only: never echo exception text, it may carry URLs or provider details
+                report.errors.append(f"enrich story {story_id}: {type(exc).__name__}")
+
+    stage("ingest", ingest)
+
+    def normalize() -> None:
+        normalize_pending(session, {s.id: s for s in sources})
+
+    def embed() -> None:
+        embed_pending(session)
+
+    stage("normalize", normalize)
+    stage("embed", embed)
+    stage("cluster", cluster)
+    stage("enrich", enrich)
 
 
 def run_cycle(settings: Settings, client: httpx.Client, provider: LLMProvider) -> CycleReport:
+    """One cycle. Never raises for pipeline problems: the report says what happened, partial
+    results included."""
     report = CycleReport()
     engine = get_engine(settings.database_url)
     try:
@@ -117,10 +170,19 @@ def run_cycle(settings: Settings, client: httpx.Client, provider: LLMProvider) -
                 return report
             try:
                 with Session(engine) as session:
-                    _cycle(session, settings, client, provider, report)
+                    _cycle(
+                        session, settings, client, provider, report, lambda: _lock_held(lock_conn)
+                    )
+            except LockLost:
+                report.errors.append("lock lost: cycle stopped")
+            except Exception as exc:  # noqa: BLE001 - e.g. an unreadable registry
+                report.errors.append(f"cycle aborted: {type(exc).__name__}")
             finally:
-                lock_conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": CYCLE_LOCK_KEY})
-                lock_conn.commit()
+                try:
+                    lock_conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": CYCLE_LOCK_KEY})
+                    lock_conn.commit()
+                except Exception as exc:  # noqa: BLE001 - connection gone: the lock went with it
+                    log.warning("could not release the cycle lock: %s", type(exc).__name__)
     finally:
         engine.dispose()
     return report

@@ -30,13 +30,11 @@ AGENCIES = (
     "TASS",
     "Anadolu",
 )
-_NAMES = "|".join(AGENCIES)
-_PATTERNS = (
-    re.compile(rf"\((?P<a>{_NAMES})\)"),
-    re.compile(
-        rf"(?:según|segun|via|by|source:|con información de)\s+(?P<a>{_NAMES})(?![A-Za-z])",
-        re.IGNORECASE,
-    ),
+_NAMES = "|".join(AGENCIES + tuple(a.upper() for a in AGENCIES))  # names are case-sensitive
+CREDIT_WINDOW = 100  # a "según AFP" / "by AP" credit only counts at the head of the text
+_DATELINE = re.compile(rf"\((?P<a>{_NAMES})\)")
+_CREDIT = re.compile(
+    rf"(?i:según|segun|via|by|source:|con información de)\s+(?P<a>{_NAMES})(?![A-Za-z])"
 )
 
 
@@ -52,12 +50,17 @@ class ArticleDraft:
 
 
 def detect_agency(text: str) -> str | None:
-    for pat in _PATTERNS:
-        m = pat.search(text)
-        if m:
-            found = m.group("a")
-            return next((a for a in AGENCIES if a.lower() == found.lower()), found)
+    """Agency named in a dateline "(Reuters)" anywhere, or in a credit at the head of the text.
+    A mid-text mention ("... según AFP" far into a report) is not attribution."""
+    m = _DATELINE.search(text) or _CREDIT.search(text[:CREDIT_WINDOW])
+    if m:
+        found = m.group("a")
+        return next((a for a in AGENCIES if a.lower() == found.lower()), found)
     return None
+
+
+def agency_of(title: str, extract: str) -> str | None:
+    return detect_agency(extract) or detect_agency(title)
 
 
 def _norm(text: str) -> str:
@@ -87,7 +90,7 @@ def normalize_item(item: FeedItem, source: SourceEntry) -> ArticleDraft:
         published_at=item.published_at or datetime.now(UTC),
         lang=_lang(f"{item.title}. {extract}", source.language),
         extract=extract[:EXTRACT_MAX],
-        agency=detect_agency(f"{item.title} {extract}"),
+        agency=agency_of(item.title, extract),
         syndication_key=syndication_key(item.title, extract),
     )
 
@@ -98,7 +101,7 @@ def normalize_pending(session: Session, sources: dict[str, SourceEntry]) -> int:
     for art in rows:
         src = sources.get(art.source_id)
         art.lang = _lang(f"{art.title}. {art.extract}", src.language if src else None)
-        art.agency = detect_agency(f"{art.title} {art.extract}")
+        art.agency = agency_of(art.title, art.extract)
         art.syndication_key = syndication_key(art.title, art.extract)
     session.commit()
     return len(rows)
