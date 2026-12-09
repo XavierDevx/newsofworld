@@ -146,7 +146,7 @@ The pipeline was reviewed by an independent reviewer, with the findings, fixes a
 
 ## Status and roadmap
 
-**Phase 1 (core)** is in progress: ingestion, normalization, stories, trend, cited summaries, digest and API are done and reviewed. The art direction (`DESIGN.md`) is approved and a minimal front end (digest, story with numbered citations, sources, reader mode, settings) is in place. Deployment files and a guide are written and were checked on a build machine (image, migrations, headers) but have **not** been run on the real services yet. Still to do: the news-language filter and summaries in Spanish, running the first real deployment, and validating clustering quality against a hand-labelled set with the real multilingual model.
+**Phase 1 (core)** is in progress: ingestion, normalization, stories, trend, cited summaries, digest and API are done and reviewed. The art direction (`DESIGN.md`) is approved and a minimal front end (digest, story with numbered citations, sources, reader mode, settings) is in place. The first real deployment has been run (API on Fly.io, database on Neon, worker in GitHub Actions, front end on Netlify); `docs/deployment.md` lists what it verified and what is still open. Still to do: the news-language filter and summaries in Spanish, and validating clustering quality against a hand-labelled set with the real multilingual model.
 
 | Phase | Scope |
 |---|---|

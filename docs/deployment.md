@@ -66,7 +66,7 @@ The log is public in a public repository. The report holds counts and error clas
 
 ## 4. Front end (Netlify)
 
-New site from Git, this repository. `netlify.toml` sets the build (`frontend`, `npm ci && npm run build`, publish `dist`), the `/api/*` rewrite to the API and the single-page fallback. `frontend/public/_headers` carries the CSP and the caching rules.
+New site from Git, this repository. **Set Project configuration, General, Visitor access, Project visibility to Public for this project:** an account whose team default is Private answers every request, the check below included, with a 401 and a Netlify login page. `netlify.toml` sets the build (`frontend`, `npm ci && npm run build`, publish `dist`), the `/api/*` rewrite to the API and the single-page fallback. `frontend/public/_headers` carries the CSP and the caching rules.
 
 Check, replacing the host:
 
@@ -75,7 +75,10 @@ curl -s https://<site>/api/digest                      # the same JSON as step 2
 curl -sI https://<site>/ | grep -i -E "content-security-policy|referrer-policy"
 curl -sI https://<site>/sw.js | grep -i cache-control  # no-cache
 curl -sI https://<site>/story/1 | head -1              # 200: the app's fallback
+curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Authorization: Bearer x" -H "Content-Type: text/xml" --data '<opml/>' https://<site>/api/sources/opml   # 404: the administrator endpoint is not on the site
 ```
+
+A POST with no body or form content type gets Netlify's own `400 Bad request, missing form` (its form handler answers before the redirect rules); it never reaches the API either.
 
 ## 5. Secrets in the history
 
@@ -91,14 +94,23 @@ The repository is public. The `secrets` job of CI runs gitleaks (a pinned releas
 | Pause ingestion | disable the `worker` workflow in Actions |
 | Rotate a key | change the secret (`fly secrets set`, or GitHub) and run the worker once |
 
+## Verified in the first real deployment (2026-12-09)
+
+Run by Javier on the real services; the outputs were read, not assumed.
+
+- **API on Fly and database on Neon:** `GET /digest` answers; `alembic upgrade head` ran against Neon as the release command, so the app's own connection and the direct (unpooled) URL work.
+- **Rate limiting:** forged `X-Forwarded-For` values are ignored by Fly (30 x 404 then 429, repeated after the window). `NOW_TRUSTED_PROXY_HOPS=1` stays.
+- **Worker in Actions:** one full cycle from the `production` environment: 15 feeds fetched, 545 articles, 490 stories, 27 summaries by Gemini (3 failed: one `ValueError`, two `HTTPStatusError`), torch CPU and the multilingual model installed and ran. The run was red because the exit policy counted a minority of failed summaries; fixed (exit 1 now needs a failed stage or cycle, all feeds down, or more than half of the attempted summaries failing).
+- **Netlify:** the build with `base`/`publish` as written, the `/api` rewrite returning the API's JSON, the CSP and `Referrer-Policy`, `sw.js` as `no-cache`, the single-page fallback, and `POST /api/sources/opml` answering 404 from Netlify with no request reaching Fly.
+
 ## Not verified (treat as risk)
 
-- **The deployment itself.** Fly, Neon, Netlify and Actions have not been run with these files: the image, the migrations, the API, the headers and the service worker were tested on a build machine only. Expect to fix small things in the first deploy (for instance, Netlify resolves `publish` relative to `base`; if its build says otherwise, adjust `netlify.toml`).
-- **Rate limiting behind Netlify and Fly** (see architecture.md): whether Fly appends to or replaces `X-Forwarded-For`, and whether Netlify forwards the visitor's address, are unknown. Run the check in architecture.md after the first deploy.
+- **What Netlify forwards to Fly** (see architecture.md): the rate-limit check went straight to the Fly host, so the shared bucket behind the site is assumed, not observed.
 - **Netlify's proxy time limit** (about 26 seconds, from memory) against the reader's 30 second deadline: a slow publisher may show Netlify's error instead of the API's own 502.
-- **The multilingual embedding model has never run on real articles**, and the clustering threshold (0.78) has not been tuned (Task 6 needs hand-labelled data). A first run will cluster with an untested setting.
-- **Supply chain.** The worker and the API image install from hashed locks, except torch: it comes from PyTorch's CPU index pinned by version only (that index is not PyPI, and it was unreachable from the build machine, so the lock could not hash it and the CPU build `torch==<version>+cpu` was not confirmed to exist for that version: the first worker run will say). The model is pinned only once `NOW_EMBEDDER_REVISION` is set.
-- **The Gemini and DeepSeek adapters** have only been tested with recorded responses.
-- **The curated feed URLs** (16, all `link_only`) have not been checked live, and there are no Chilean sources yet.
+- **Clustering quality.** The threshold (0.78) has not been tuned (Task 6 needs hand-labelled data). The first run made 490 stories from 545 articles, so little merged; that is expected with few sources but is not a measurement. The model runs on real articles now, but it is pinned only as far as `NOW_EMBEDDER_REVISION` is set.
+- **Supply chain.** The worker and the API image install from hashed locks, except torch: it comes from PyTorch's CPU index pinned by version only (the lock could not hash it). The pinned version installed in the first run, but its hash is not checked.
+- **The Gemini adapter** ran live (27 of 30 summaries); the failures are logged by class only, so a rate limit (429) cannot be told from other provider errors. The DeepSeek adapter has only been tested with recorded responses.
+- **The curated feed URLs:** 15 of 16 answered from the runner. `un-news` got a 404 there although it answers 200 to a laptop with the worker's own User-Agent and Accept-Encoding; the cause is open (likely the runner's address range). A failing feed is routine and does not turn the run red.
+- **The Fly trial:** the organization had no payment method when the app was created; what happens when the trial ends has not been checked.
 - Actions' scheduled runs can be delayed by minutes, and GitHub pauses scheduled workflows in a public repository after 60 days without repository activity.
 - The reader sends the article URL in a query string, so it appears in Fly's request logs.
