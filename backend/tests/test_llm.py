@@ -190,3 +190,111 @@ def test_an_empty_key_counts_as_missing() -> None:
     with pytest.raises(KeyError, match="DEEPSEEK_API_KEY"):
         provider_from_env({"NOW_LLM_PROVIDER": "deepseek", "DEEPSEEK_API_KEY": ""})
     assert provider_from_env({"NOW_LLM_PROVIDER": "", "NOW_LLM_MODEL": "m", "GEMINI_API_KEY": "k"})
+
+
+BOTH = json.dumps(
+    {
+        "claims": [
+            {
+                "text": "A quake struck the coast.",
+                "text_es": "Un sismo sacudió la costa.",
+                "article_ids": [1],
+            },
+            {
+                "text": "A tsunami warning was issued.",
+                "text_es": "Se emitió una alerta de tsunami.",
+                "article_ids": [2],
+            },
+            {"text": "Invented detail.", "text_es": "Detalle inventado.", "article_ids": [99]},
+        ]
+    }
+)
+
+
+def test_the_prompt_asks_for_both_languages_in_one_call() -> None:
+    from now.llm import build_prompt
+
+    prompt = build_prompt(ARTS)
+    assert '"text_es"' in prompt and "Spanish" in prompt and "English" in prompt
+    provider = FakeProvider(BOTH)
+    summarize_story(provider, ARTS)
+    assert provider.calls == 1
+
+
+def test_both_languages_share_the_citations_and_the_verdict() -> None:
+    """The Spanish claim is the same claim: same ids, same supported/label, same order."""
+    out = to_public_json(summarize_story(FakeProvider(BOTH), ARTS), {1, 2})
+    english, spanish = out["claims"], out["translations"]["es"]["claims"]
+    assert [c["text"] for c in spanish] == [
+        "Un sismo sacudió la costa.",
+        "Se emitió una alerta de tsunami.",
+        "Detalle inventado.",
+    ]
+    for en, es in zip(english, spanish, strict=True):
+        assert {k: v for k, v in en.items() if k != "text"} == {
+            k: v for k, v in es.items() if k != "text"
+        }
+    assert [c["supported"] for c in spanish] == [True, True, False]
+    assert spanish[2]["label"] == "no source" and spanish[2]["article_ids"] == []
+
+
+@pytest.mark.parametrize(
+    "bad_es",
+    [None, "", "   ", 7, ["x"], "<script></script>", "[](http://x.example)"],
+)
+def test_a_claim_without_a_usable_spanish_text_drops_the_whole_spanish_version(
+    bad_es: object,
+) -> None:
+    """All or nothing: the two lists must stay aligned, so one bad claim removes the Spanish
+    version, and the English summary is still stored."""
+    claims = [
+        {"text": "One.", "text_es": "Uno.", "article_ids": [1]},
+        {"text": "Two.", "text_es": bad_es, "article_ids": [2]},
+    ]
+    summary = summarize_story(FakeProvider(json.dumps({"claims": claims})), ARTS)
+    out = to_public_json(summary, {1, 2})
+    assert [c["text"] for c in out["claims"]] == ["One.", "Two."]
+    assert "translations" not in out
+
+
+def test_a_missing_text_es_key_is_not_an_error_and_the_old_shape_still_works() -> None:
+    out = to_public_json(summarize_story(FakeProvider(GOOD), ARTS), {1, 2})
+    assert len(out["claims"]) == 2 and "translations" not in out
+
+
+def test_the_spanish_text_is_cleaned_like_the_english_one() -> None:
+    reply = json.dumps(
+        {
+            "claims": [
+                {
+                    "text": "One.",
+                    "text_es": "Uno <b>negrita</b> [aquí](https://x.example) www.malo.example fin.",
+                    "article_ids": [1],
+                }
+            ]
+        }
+    )
+    out = to_public_json(summarize_story(FakeProvider(reply), ARTS), {1, 2})
+    assert out["translations"]["es"]["claims"][0]["text"] == "Uno negrita aquí fin."
+
+
+def test_enrich_stores_both_languages_and_a_prompt_change_rebuilds_them(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import now.enrich as enrich_module
+
+    sid = make_story(session)
+    trusted = {"src-a", "src-b", "src-c"}
+    # an old summary, written before Task 16: English only, under another prompt version
+    monkeypatch.setattr(enrich_module, "PROMPT_VERSION", "before-task-16")
+    assert enrich_story(session, FakeProvider(GOOD), sid, trusted_sources=trusted)
+    row = session.get(StorySummaryRow, sid)
+    assert row is not None and "translations" not in row.summary_json
+    monkeypatch.undo()
+    provider = FakeProvider(BOTH)
+    assert enrich_story(session, provider, sid, trusted_sources=trusted)  # rebuilt, one call
+    assert provider.calls == 1
+    session.refresh(row)
+    assert row.summary_json["translations"]["es"]["claims"][0]["text"].startswith("Un sismo")
+    assert not enrich_story(session, provider, sid, trusted_sources=trusted)  # cached now
+    assert provider.calls == 1

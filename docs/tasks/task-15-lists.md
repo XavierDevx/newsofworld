@@ -28,6 +28,10 @@ New fields in the public API (`outlets`, `countries`, `coverage` on every story 
 4. **Row** (DESIGN.md 5.1): title, extract, a line with the outlets ("La Tercera, BBC, ADN and 4 more"), the existing meta line extended with the section (only when the page is not already that section) and the countries ("4 countries"), and the mini coverage bar (decoration, `aria-hidden`: the text says the same). No badge: the section is words in the meta line.
 5. **Section row on a phone** (up to 36 rem): a single scrollable line, scroll-snap, bleeding to the screen edge so the next chip is cut off, the current section scrolled into view. From 36 rem it wraps as before (everything visible).
 
+## Built
+
+Backend: `ranked()`/`card()` add `outlets`, `outlet_count`, `countries`, `coverage`; `sort=recent` on `/digest` and `/stories` (tests in `backend/tests/test_api.py`, five mutations checked: sort, `INT`, outlet cap, same-instant and single-outlet rules). Frontend: `ViewSwitch`, `MiniCoverage`, the row of DESIGN.md 5.1, `StoriesRedirect`, the scrolling `SectionFilter` (DESIGN.md 5.8, 5.13). Checked with screenshots at 390 and 1280 px in both palettes (found and fixed: "3 países" broke across lines on a phone, now a non-breaking space) and with end-to-end tests including axe on `/?v=latest`, `/?v=week` and `/stories`. Two tests that raced the network (an assertion made before the request had been sent; a second `status` region while the list was loading) and one that raced focus (a Tab before the page had settled) were made deterministic; they were already racy before this task.
+
 ## Not verified (accepted limits)
 
 - The scroll affordance (a cut-off chip) is tested in a headless browser, not on a real phone.

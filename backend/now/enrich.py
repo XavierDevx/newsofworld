@@ -35,7 +35,16 @@ def to_public_json(summary: StorySummary, valid_ids: set[int]) -> dict[str, Any]
                 "label": None if ok else NO_SOURCE,
             }
         )
-    return {"claims": claims}
+    public: dict[str, Any] = {"claims": claims}
+    # The Spanish version only when every claim has one: both lists stay aligned one to one (same
+    # order, same citations, same verdict), so a reader never gets a half-translated summary.
+    if claims and all(c.text_es for c in summary.claims):
+        public["translations"] = {
+            "es": {
+                "claims": [{**claim, "text": c.text_es} for claim, c in zip(claims, summary.claims)]
+            }
+        }
+    return public
 
 
 def content_hash(articles: list[ArticleRow], tag: str = "") -> str:

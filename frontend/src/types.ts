@@ -31,6 +31,8 @@ export interface Claim {
 
 export interface Summary {
   claims: Claim[];
+  /** The language the claims are really written in (Task 16); English when an older API omits it. */
+  lang?: "en" | "es";
 }
 
 /** One mark of a row's coverage bar: 0 to 100 on the story's own time axis (Task 15). */

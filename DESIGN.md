@@ -224,14 +224,15 @@ Sentence case, plain verbs, specific. Name things as people understand them ("so
 
 ### 9.1 Language **(Javier)**
 
-Two independent settings, both on the Settings page, both stored on the device (no account):
+Three independent settings, all on the Settings page, all stored on the device (no account):
 
 - **Interface language:** English or Spanish. It changes every label, message and date format, and nothing else.
+- **Summary language (Task 16; Javier asked for it on 2026-12-09):** English or Spanish, a second radio group under the interface language with the same form. It is its own setting: it follows the interface language until the reader chooses, and after that it does not. It decides which version of the claims the story page asks for (`?lang=`); the claims carry the `lang` the API reports, so a Spanish interface with English summaries (or the reverse) is read correctly by a screen reader. A story with no summary in the chosen language yet is shown in English and a one-line note says so (a Spanish summary is written by the worker, never at read time). The group has a one-line note under it saying the same.
 - **News languages:** English, Spanish, or both. It decides which articles and stories are shown, **whatever the interface language is**: someone can read the interface in Spanish and receive English news, or the reverse. The registry also holds seven Portuguese-language outlets (Brazil and Portugal; Task 13, beyond the literal English and Spanish request): the filter has no place for `pt` yet, so when it is built Javier decides whether Portuguese is a third choice or the entries are dropped.
 
 Rules for the front end: every translated string comes from one catalogue per language (no copy inside components); each headline, summary and claim carries a `lang` attribute with the language of that text, so a screen reader pronounces it correctly and the browser picks hyphenation and a fallback face; the default interface language follows the browser, the default news languages are both. Spanish copy follows the same voice rules (sentence case, plain verbs). Source Serif 4 covers both languages; a headline in another script (for example Japanese or Arabic, which the clustering can bring into a story) falls back to the system face through its `lang`.
 
-**Consequence not decided here:** the summaries are written by the worker in English today, and what a person reads is never sent to an LLM, so Spanish summaries cannot be produced on request. Showing Spanish news with Spanish summaries means the worker writing both (more LLM calls, a schema and API change). That is a large task and needs its own document in `docs/tasks/` before it is built; until then a Spanish reader gets Spanish headlines and English summaries, and the interface says so.
+**Summaries in two languages (Task 16, `docs/tasks/task-16-summary-language.md`):** what a person reads is never sent to an LLM, so a Spanish summary cannot be produced on request: the worker writes the English and the Spanish version of every claim in the same call, with the same citations, and the API serves the one asked for. Until a story has been rebuilt with the new prompt it has English only.
 
 ## 10. Logo constraints (for the logo that follows this file)
 

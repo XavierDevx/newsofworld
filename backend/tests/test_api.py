@@ -319,6 +319,53 @@ def test_story_detail_includes_source_profile_and_primary_article(
     assert "centroid" not in flat and "embedding" not in flat and "left" not in flat
 
 
+def test_story_detail_serves_the_summary_in_the_language_asked_with_english_as_the_fallback(
+    engine: Engine, session: Session
+) -> None:
+    """Task 16: ?lang=es gives the stored Spanish claims, anything missing gives English, and the
+    answer always says which language the claims are really in."""
+    client, _ = setup(session, engine)
+    both = seed_story(session, 2, ["gb-a", "cl-a"], tag="both")
+    only_en = seed_story(session, 2, ["gb-a", "cl-a"], tag="en")
+    claim = {"article_ids": [1], "supported": True, "label": None}
+    session.add(
+        StorySummary(
+            story_id=both.id,
+            content_hash="h",
+            summary_json={
+                "claims": [{"text": "Quake.", **claim}],
+                "translations": {"es": {"claims": [{"text": "Sismo.", **claim}]}},
+            },
+        )
+    )
+    session.add(
+        StorySummary(
+            story_id=only_en.id,
+            content_hash="h",
+            summary_json={"claims": [{"text": "Quake.", **claim}]},
+        )
+    )
+    session.commit()
+
+    def summary(story: Story, **params: str) -> dict[str, object] | None:
+        return client.get(f"/stories/{story.id}", params=params).json()["summary"]
+
+    assert summary(both) == {"claims": [{"text": "Quake.", **claim}], "lang": "en"}
+    assert summary(both, lang="en") == summary(both)
+    assert summary(both, lang="es") == {"claims": [{"text": "Sismo.", **claim}], "lang": "es"}
+    # no Spanish stored: English, and it says so
+    assert summary(only_en, lang="es") == {"claims": [{"text": "Quake.", **claim}], "lang": "en"}
+    # no summary at all stays null, in either language
+    bare = seed_story(session, 1, ["gb-a"], tag="bare")
+    assert summary(bare, lang="es") is None
+    # the translations are never sent twice: a list card is English with its language
+    card = next(c for c in client.get("/digest").json()["stories"] if c["id"] == both.id)
+    assert card["summary"] == {"claims": [{"text": "Quake.", **claim}], "lang": "en"}
+    assert "translations" not in str(card)
+    for bad in ("fr", "ES", "", "es "):
+        assert client.get(f"/stories/{both.id}", params={"lang": bad}).status_code == 422
+
+
 def test_story_detail_404(engine: Engine, session: Session) -> None:
     client, _ = setup(session, engine)
     assert client.get("/stories/999").status_code == 404

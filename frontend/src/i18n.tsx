@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { readStored, resolveLanguage, writeStored, type Lang } from "./lib";
+import { readStored, resolveLanguage, resolveSummaryLanguage, writeStored, type Lang } from "./lib";
 
 const en = {
   skip: "Skip to content",
@@ -78,7 +78,9 @@ const en = {
   settingsTitle: "Settings",
   interfaceLanguage: "Interface language",
   settingsNote: "This changes the labels and messages of the app, not the news you receive.",
-  summaryNote: "",
+  summaryFallback: "This summary is not available in Spanish yet, so it is shown in English.",
+  summaryLanguage: "Summary language",
+  settingsSummaryNote: "A story with no summary in this language yet is shown in English.",
   type_agency: "Agency",
   type_state: "State",
   type_public: "Public",
@@ -171,7 +173,9 @@ const es: Record<Key, string> = {
   settingsTitle: "Ajustes",
   interfaceLanguage: "Idioma de la interfaz",
   settingsNote: "Cambia las etiquetas y los mensajes de la app, no las noticias que recibes.",
-  summaryNote: "Por ahora los resúmenes están en inglés.",
+  summaryFallback: "Este resumen aún no está disponible en español, por eso se muestra en inglés.",
+  summaryLanguage: "Idioma de los resúmenes",
+  settingsSummaryNote: "Una historia que aún no tiene resumen en este idioma se muestra en inglés.",
   type_agency: "Agencia",
   type_state: "Estatal",
   type_public: "Público",
@@ -187,10 +191,14 @@ const es: Record<Key, string> = {
 
 const catalogues: Record<Lang, Record<Key, string>> = { en, es };
 const STORAGE_KEY = "now.interfaceLanguage";
+const SUMMARY_KEY = "now.summaryLanguage";
 
 interface I18n {
   lang: Lang;
   setLang: (lang: Lang) => void;
+  /** The language of the summaries (Task 16): its own setting, which follows the interface language until chosen. */
+  summaryLang: Lang;
+  setSummaryLang: (lang: Lang) => void;
   t: (key: Key, values?: Record<string, string | number>) => string;
   /** Translate a registry value (type, quality) when there is a translation, else show it as is. */
   label: (prefix: "type" | "quality", value: string | null | undefined) => string;
@@ -202,6 +210,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(() =>
     resolveLanguage(readStored(STORAGE_KEY), navigator.language),
   );
+
+  const [summaryChoice, setSummaryChoice] = useState<string | null>(() => readStored(SUMMARY_KEY));
+  const setSummaryLang = useCallback((next: Lang) => {
+    writeStored(SUMMARY_KEY, next);
+    setSummaryChoice(next);
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -220,8 +234,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       const key = `${prefix}_${value}` as Key;
       return key in en ? catalogues[lang][key] : value;
     };
-    return { lang, setLang, t, label };
-  }, [lang, setLang]);
+    const summaryLang = resolveSummaryLanguage(summaryChoice, lang);
+    return { lang, setLang, summaryLang, setSummaryLang, t, label };
+  }, [lang, setLang, summaryChoice, setSummaryLang]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

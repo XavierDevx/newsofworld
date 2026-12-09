@@ -8,7 +8,7 @@ const CHOICES: { value: Lang; name: string }[] = [
 ];
 
 export function SettingsPage() {
-  const { t, lang, setLang } = useI18n();
+  const { t, lang, setLang, summaryLang, setSummaryLang } = useI18n();
   useTitle(t("settingsTitle"));
   return (
     <>
@@ -29,6 +29,22 @@ export function SettingsPage() {
         ))}
       </fieldset>
       <p className="meta">{t("settingsNote")}</p>
+      <fieldset>
+        <legend>{t("summaryLanguage")}</legend>
+        {CHOICES.map((choice) => (
+          <label className="choice" key={choice.value}>
+            <input
+              type="radio"
+              name="summary-language"
+              value={choice.value}
+              checked={summaryLang === choice.value}
+              onChange={() => setSummaryLang(choice.value)}
+            />
+            <span lang={choice.value}>{choice.name}</span>
+          </label>
+        ))}
+      </fieldset>
+      <p className="meta">{t("settingsSummaryNote")}</p>
     </>
   );
 }

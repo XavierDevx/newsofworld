@@ -117,7 +117,7 @@ test.describe("the view selector (Today, Latest, Week)", () => {
 
   test("it keeps keyboard focus on the link that was activated and is in Spanish", async ({ page }) => {
     await page.goto("/settings");
-    await page.getByLabel("Español").check();
+    await page.locator("fieldset").first().getByLabel("Español").check();
     await page.goto("/");
     const bar = page.getByRole("navigation", { name: "Vista" });
     await expect(bar.getByRole("link")).toHaveText(["Hoy", "Últimas", "Semana"]);
@@ -161,7 +161,7 @@ test.describe("a list row says who covers the story", () => {
 
   test("in Spanish, with the names of the countries and sections in Spanish", async ({ page }) => {
     await page.goto("/settings");
-    await page.getByLabel("Español").check();
+    await page.locator("fieldset").first().getByLabel("Español").check();
     await page.goto("/");
     const first = page.locator("a.item").first();
     await expect(first.locator(".outlets")).toHaveText("Cubierta por Wire One, Paper Two, Open Three y 2 más");
@@ -232,7 +232,7 @@ test("an empty section says so, and the row is in the interface language", async
     "/digest": (url) => ({ status: 200, body: { stories: url.searchParams.get("section") === "health" ? [] : [card(1, true)], end: true } }),
   });
   await page.goto("/settings");
-  await page.getByLabel("Español").check();
+  await page.locator("fieldset").first().getByLabel("Español").check();
   await page.goto("/?s=health");
   const row = page.getByRole("navigation", { name: "Secciones" });
   await expect(row.getByRole("link")).toHaveText(["Mundo", "Chile", "Negocios", "Tecnología", "Salud", "Cine y TV", "Deportes"]);
@@ -283,7 +283,7 @@ test.describe("screen width", () => {
 
   test("on a phone the section row is one scrollable line with the next chip cut off at the edge, and the current one is centred", async ({ page }) => {
     await page.goto("/settings");
-    await page.getByLabel("Español").check();
+    await page.locator("fieldset").first().getByLabel("Español").check();
     for (const width of [320, 360, 390, 600]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto("/");
@@ -417,13 +417,83 @@ test("a claim whose citations cannot be resolved says no source, and a repeated 
   await expect(page.getByText("Hostile link")).toBeVisible();
 });
 
-test("claims carry the language of the summaries, not of the interface", async ({ page }) => {
-  await page.goto("/settings");
-  await page.getByLabel("Español").check();
-  await page.goto("/story/1");
-  await expect(page.locator("html")).toHaveAttribute("lang", "es");
-  await expect(page.getByTestId("claims").locator("p.read").first()).toHaveAttribute("lang", "en");
-  await expect(page.getByText("sin fuente")).toHaveAttribute("lang", "es");
+test.describe("the language of the summaries", () => {
+  const groups = (page: import("@playwright/test").Page) => ({
+    ui: page.locator("fieldset").nth(0),
+    summaries: page.locator("fieldset").nth(1),
+  });
+  const claims = (page: import("@playwright/test").Page) => page.getByTestId("claims").locator("p.read");
+
+  test("Settings asks for it, separately from the interface language, and it starts as the interface language", async ({ page }) => {
+    await page.goto("/settings");
+    const { ui, summaries } = groups(page);
+    await expect(page.getByRole("group", { name: "Summary language" })).toBeVisible();
+    await expect(summaries.getByLabel("English")).toBeChecked();
+    await ui.getByLabel("Español").check();
+    // nothing chosen yet: the summaries follow the interface language
+    await expect(page.getByRole("group", { name: "Idioma de los resúmenes" }).getByLabel("Español")).toBeChecked();
+    await expect(page.getByText("Una historia que aún no tiene resumen en este idioma se muestra en inglés.")).toBeVisible();
+  });
+
+  test("a chosen summary language is stored, survives a reload and no longer follows the interface", async ({ page }) => {
+    await page.goto("/settings");
+    const { ui, summaries } = groups(page);
+    await summaries.getByLabel("Español").check();
+    await expect(ui.getByLabel("English")).toBeChecked(); // the interface did not move
+    await page.reload();
+    await expect(groups(page).summaries.getByLabel("Español")).toBeChecked();
+    await ui.getByLabel("Español").check();
+    await groups(page).summaries.getByLabel("English").check();
+    await ui.getByLabel("English").check(); // back to an English interface...
+    await expect(groups(page).summaries.getByLabel("English")).toBeChecked();
+    await ui.getByLabel("Español").check(); // ...and a Spanish one: the choice stays English
+    await expect(groups(page).summaries.getByLabel("English")).toBeChecked();
+  });
+
+  test("the story asks for the chosen language and marks the claims with the one the API says", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname === "/api/stories/1") asked.push(url.search);
+    });
+    await page.goto("/story/1");
+    await expect(claims(page).first()).toContainText("A strong quake struck the coast.");
+    await expect(claims(page).first()).toHaveAttribute("lang", "en");
+    await expect(page.getByText("is not available in Spanish yet")).toHaveCount(0);
+    await page.goto("/settings");
+    await groups(page).summaries.getByLabel("Español").check();
+    await page.goto("/story/1");
+    await expect(claims(page).first()).toContainText("Un fuerte sismo golpeó la costa.");
+    await expect(claims(page).first()).toHaveAttribute("lang", "es");
+    await expect(page.locator(".no-source")).toHaveText("no source"); // the interface is still English
+    await expect(page.getByText("is not available in Spanish yet")).toHaveCount(0);
+    expect(asked).toEqual(["", "?lang=es"]);
+  });
+
+  test("a Spanish interface with English summaries chosen: English claims, Spanish labels", async ({ page }) => {
+    await page.goto("/settings");
+    await groups(page).ui.getByLabel("Español").check();
+    await groups(page).summaries.getByLabel("English").check();
+    await page.goto("/story/1");
+    await expect(page.locator("html")).toHaveAttribute("lang", "es");
+    await expect(claims(page).first()).toHaveAttribute("lang", "en");
+    await expect(page.getByText("sin fuente")).toHaveAttribute("lang", "es");
+    await expect(page.getByText("no está disponible en español")).toHaveCount(0);
+  });
+
+  test("when the story has no Spanish summary yet the English one is shown and it says so", async ({ page }) => {
+    await mockApi(page, { "/stories/1": () => ({ status: 200, body: detail }) }); // always English
+    await page.goto("/settings");
+    await groups(page).ui.getByLabel("Español").check();
+    await page.goto("/story/1");
+    await expect(claims(page).first()).toHaveAttribute("lang", "en");
+    await expect(page.getByText("Este resumen aún no está disponible en español, por eso se muestra en inglés.")).toBeVisible();
+    // an older API that sends no `lang` at all is English too
+    await mockApi(page, { "/stories/1": () => ({ status: 200, body: { ...detail, summary: { claims: detail.summary!.claims } } }) });
+    await page.goto("/story/1");
+    await expect(claims(page).first()).toHaveAttribute("lang", "en");
+    await expect(page.getByText("no está disponible en español")).toBeVisible();
+  });
 });
 
 test("a reader-enabled source offers reading here and link_only does not", async ({ page }) => {
@@ -557,7 +627,7 @@ test("the app works when localStorage throws, and the language still switches fo
   });
   await page.goto("/settings");
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
-  await page.getByLabel("Español").check();
+  await page.locator("fieldset").first().getByLabel("Español").check();
   await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
 });
 
@@ -576,7 +646,7 @@ test("the document title uses a comma, never a middle dot", async ({ page }) => 
 
 test("the interface language is switchable and stored, and the lang attribute follows it", async ({ page }) => {
   await page.goto("/settings");
-  await page.getByLabel("Español").check();
+  await page.locator("fieldset").first().getByLabel("Español").check();
   await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   await page.getByRole("link", { name: "Resumen" }).click();
@@ -585,7 +655,9 @@ test("the interface language is switchable and stored, and the lang attribute fo
   await expect(page.locator("html")).toHaveAttribute("lang", "es"); // stored on the device
   await page.goto("/story/1");
   await expect(page.getByText("sin fuente")).toBeVisible();
-  await expect(page.getByText("Por ahora los resúmenes están en inglés.")).toBeVisible();
+  // the summaries follow the interface language until the reader chooses one (Task 16)
+  await expect(page.getByText("Un fuerte sismo golpeó la costa.")).toBeVisible();
+  await expect(page.getByText("Por ahora los resúmenes")).toHaveCount(0);
 });
 
 test("the browser language is the default interface language", async ({ browser }) => {
@@ -608,7 +680,7 @@ test("nothing leaves the page except the API", async ({ page }) => {
     await page.waitForLoadState("networkidle");
   }
   await page.goto("/settings");
-  await page.getByLabel("Español").check();
+  await page.locator("fieldset").first().getByLabel("Español").check();
   await page.goto("/story/1");
   await page.waitForLoadState("networkidle");
   expect(foreign).toEqual([]);
@@ -632,7 +704,7 @@ test("the production CSP is served and nothing on any screen violates it", async
     violations.push(...(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)));
   }
   await page.getByRole("link", { name: "Settings" }).click(); // client-side navigation too
-  await page.getByLabel("Español").check();
+  await page.locator("fieldset").first().getByLabel("Español").check();
   violations.push(...(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)));
   expect(violations).toEqual([]);
   expect(consoleErrors.filter((m) => /Content Security Policy/i.test(m))).toEqual([]);
@@ -791,7 +863,7 @@ test.describe("header, theme button and footer", () => {
     for (const [width, lang] of [[1440, "English"], [390, "English"], [360, "Español"], [360, "English"]] as const) {
       await page.setViewportSize({ width, height: 700 });
       await page.goto("/settings");
-      await page.getByLabel(lang).check();
+      await page.locator("fieldset").first().getByLabel(lang).check();
       await page.goto("/");
       await expect(page.locator(".items > li")).toHaveCount(12);
       const before = await page.locator(".header").boundingBox();
@@ -898,7 +970,7 @@ test.describe("header, theme button and footer", () => {
 
   test("the footer and the button are in the interface language", async ({ page }) => {
     await page.goto("/settings");
-    await page.getByLabel("Español").check();
+    await page.locator("fieldset").first().getByLabel("Español").check();
     await page.goto("/");
     await expect(page.getByRole("contentinfo").getByText("Código:")).toBeVisible();
     await expect(page.getByRole("contentinfo").getByText("Documentación y registro de fuentes:")).toBeVisible();
@@ -947,7 +1019,7 @@ test.describe("coverage timeline", () => {
 
   test("is in Spanish and does not overflow a phone", async ({ page }) => {
     await page.goto("/settings");
-    await page.getByLabel("Español").check();
+    await page.locator("fieldset").first().getByLabel("Español").check();
     await page.setViewportSize({ width: 320, height: 700 });
     await page.goto("/story/1");
     await expect(page.getByRole("region", { name: "Cómo se propagó la cobertura" })).toBeVisible();

@@ -1,4 +1,4 @@
-import type { Section, View } from "./lib";
+import type { Lang, Section, View } from "./lib";
 import type { ReaderPage, SourceList, StoryDetail, StoryList } from "./types";
 
 // No /api prefix on the server: the dev server and the production proxy add and strip it.
@@ -113,8 +113,9 @@ export const api = {
   /** Today = the last 24 h by coverage, Latest = the last 24 h newest first, Week = 7 days by coverage. */
   list: (view: View, section: Section, signal?: AbortSignal) =>
     getJson<StoryList>(listPath(view, section), signal, checkList),
-  story: (id: string, signal?: AbortSignal) =>
-    getJson<StoryDetail>(`/stories/${encodeURIComponent(id)}`, signal, checkStory),
+  /** `lang` is the summary language asked for; English is the API's default. */
+  story: (id: string, lang: Lang, signal?: AbortSignal) =>
+    getJson<StoryDetail>(`/stories/${encodeURIComponent(id)}${lang === "en" ? "" : `?lang=${lang}`}`, signal, checkStory),
   /** Every page of the registry: the list is complete, never silently cut. */
   sources: async (signal?: AbortSignal): Promise<SourceList> => {
     const all: SourceList["sources"] = [];

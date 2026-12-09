@@ -1,9 +1,12 @@
 import type { Article, Claim, SourceProfile, Summary } from "./types";
 
-/** Language of the generated summaries. They are English for now; the summaries task changes this. */
-export const SUMMARY_LANG = "en";
-
 export type Lang = "en" | "es";
+
+/** The language the reader wants the summaries in: the stored choice, else the interface language
+ *  (Task 16). Once chosen it no longer follows the interface language. */
+export function resolveSummaryLanguage(stored: string | null, interfaceLang: Lang): Lang {
+  return stored === "en" || stored === "es" ? stored : interfaceLang;
+}
 
 /** The stored choice if valid, otherwise the browser's language, otherwise English. */
 export function resolveLanguage(stored: string | null, browser: string | undefined): Lang {

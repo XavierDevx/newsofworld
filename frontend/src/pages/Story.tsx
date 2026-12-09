@@ -3,7 +3,7 @@ import { api } from "../api";
 import { CoverageTimeline } from "../components/CoverageTimeline";
 import { Show } from "../components/Remote";
 import { useI18n } from "../i18n";
-import { SUMMARY_LANG, citedSources, claimSources, relativeTime, safeHttpUrl } from "../lib";
+import { citedSources, claimSources, relativeTime, safeHttpUrl } from "../lib";
 import type { Article, StoryDetail } from "../types";
 import { useApi } from "../useApi";
 import { useTitle } from "../useTitle";
@@ -50,8 +50,10 @@ function ArticleLink({ article }: { article: Article }) {
 }
 
 function StoryBody({ story }: { story: StoryDetail }) {
-  const { t, lang } = useI18n();
+  const { t, lang, summaryLang } = useI18n();
   const claims = story.summary?.claims ?? [];
+  // the language the claims are really in: the API says it, an older one is English only
+  const claimsLang = story.summary?.lang ?? "en";
   const { numbers, cited, other } = citedSources(story.summary, story.articles);
   const articleLang = story.primary_article.source.language ?? undefined;
 
@@ -76,7 +78,7 @@ function StoryBody({ story }: { story: StoryDetail }) {
               // decided from what really resolves, not from `supported` alone
               const sources = claimSources(claim, story.articles);
               return (
-                <p className="read" key={index} lang={SUMMARY_LANG}>
+                <p className="read" key={index} lang={claimsLang}>
                   {claim.text}
                   {sources.length > 0 ? (
                     sources.map((article) => {
@@ -103,7 +105,7 @@ function StoryBody({ story }: { story: StoryDetail }) {
                 </p>
               );
             })}
-            {lang !== "en" && t("summaryNote") ? <p className="meta">{t("summaryNote")}</p> : null}
+            {summaryLang !== claimsLang ? <p className="meta">{t("summaryFallback")}</p> : null}
           </div>
         )}
       </div>
@@ -154,8 +156,8 @@ function StoryBody({ story }: { story: StoryDetail }) {
 
 export function StoryPage() {
   const { id = "" } = useParams();
-  const { t } = useI18n();
-  const { state, reload } = useApi((signal) => api.story(id, signal), `story-${id}`);
+  const { t, summaryLang } = useI18n();
+  const { state, reload } = useApi((signal) => api.story(id, summaryLang, signal), `story-${id}-${summaryLang}`);
   useTitle(state.status === "ok" ? state.data.title : "");
   return (
     <Show state={state} retry={reload} notFound={t("storyNotFound")} heading>

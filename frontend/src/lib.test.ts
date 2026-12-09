@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { citedSources, claimSources, COVERAGE_ROWS, countriesLabel, coverageOf, formatSpan, outletsLine, paragraphs, parseSection, parseView, readStored, relativeTime, resolveLanguage, safeDecode, safeHttpUrl, SECTIONS, writeStored } from "./lib";
+import { citedSources, claimSources, COVERAGE_ROWS, countriesLabel, coverageOf, formatSpan, outletsLine, paragraphs, parseSection, parseView, readStored, relativeTime, resolveLanguage, safeDecode, resolveSummaryLanguage, safeHttpUrl, SECTIONS, writeStored } from "./lib";
 import type { Article, Summary } from "./types";
 
 const art = (id: number): Article => ({
@@ -235,5 +235,15 @@ describe("countriesLabel", () => {
     expect(countriesLabel(undefined, many, "en")).toBe("");
     expect(countriesLabel([], many, "en")).toBe("");
     expect(countriesLabel(["not a code"], many, "en")).toBe("not a code");
+  });
+});
+
+describe("resolveSummaryLanguage", () => {
+  it("is the stored choice, else the interface language", () => {
+    expect(resolveSummaryLanguage("es", "en")).toBe("es");
+    expect(resolveSummaryLanguage("en", "es")).toBe("en");
+    expect(resolveSummaryLanguage(null, "es")).toBe("es");
+    expect(resolveSummaryLanguage(null, "en")).toBe("en");
+    for (const bad of ["", "fr", "ES", "undefined"]) expect(resolveSummaryLanguage(bad, "es")).toBe("es");
   });
 });

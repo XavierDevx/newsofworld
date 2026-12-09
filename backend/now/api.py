@@ -32,6 +32,8 @@ from now.urls import canonicalize_url
 Section = Literal["world", "chile", "business", "tech", "health", "screen", "sport"]
 # Task 15: "trend" = by independent coverage (the original order), "recent" = newest report first
 Sort = Literal["trend", "recent"]
+# Task 16: the language a summary is read in; English always exists, Spanish when the worker wrote it
+SummaryLang = Literal["en", "es"]
 CHILE_COUNTRY = "CL"
 DIGEST_HOURS = 24
 DIGEST_MAX = 20
@@ -131,6 +133,19 @@ def _client_key(request: Request, trusted_proxy_hops: int = 0) -> str:
 
 def _iso(dt: datetime | None) -> str | None:
     return dt.isoformat() if dt else None
+
+
+def public_summary(raw: dict[str, Any] | None, lang: SummaryLang = "en") -> dict[str, Any] | None:
+    """The summary in the language asked for, and the language it really is in. Spanish is stored
+    next to the English claims (Task 16); a story without it, or whose Spanish was not kept, gets
+    the English one: never an empty summary, never a translation made at read time."""
+    if raw is None:
+        return None
+    if lang != "en":
+        translated = (raw.get("translations") or {}).get(lang)
+        if isinstance(translated, dict) and translated.get("claims"):
+            return {"claims": translated["claims"], "lang": lang}
+    return {"claims": raw["claims"], "lang": "en"}
 
 
 def source_profile(source_id: str, row: Source | None, entry: SourceEntry | None) -> dict[str, Any]:
@@ -326,6 +341,7 @@ def create_app(
         score: float,
         sources: dict[str, Source],
         summary: dict[str, Any] | None,
+        lang: SummaryLang = "en",
     ) -> dict[str, Any]:
         primary = next((a for a in arts if a.id == story.primary_article_id), arts[0])
         outlets, countries = outlets_and_countries(arts, sources)
@@ -343,7 +359,7 @@ def create_app(
             "first_published_at": _iso(story.first_published_at),
             "last_published_at": _iso(story.last_published_at),
             "score": round(score, 4),
-            "summary": summary,
+            "summary": public_summary(summary, lang),
         }
 
     @app.get("/digest")
@@ -366,6 +382,7 @@ def create_app(
     def story_detail(
         story_id: Annotated[int, Path(ge=1, le=2**31 - 1)],
         session: Annotated[Session, Depends(get_session)],
+        lang: SummaryLang = "en",
     ) -> dict[str, Any]:
         story = session.get(Story, story_id, options=[defer(Story.centroid)])
         if story is None:
@@ -395,6 +412,7 @@ def create_app(
             trend_score(stats, clock()),
             sources,
             summary_row.summary_json if summary_row else None,
+            lang,
         )
         return {**base, "articles": [article_json(a, sources) for a in arts]}
 

@@ -41,6 +41,7 @@ export const articles = [
 ];
 
 const summary = {
+  lang: "en",
   claims: [
     { text: "A strong quake struck the coast.", article_ids: [2, 1], supported: true, label: null },
     { text: "Several towns reported damage.", article_ids: [3], supported: true, label: null },
@@ -76,6 +77,19 @@ export const card = (id: number, withSummary: boolean) => ({
 
 export const detail = { ...card(1, true), articles };
 
+// The same summary in Spanish (Task 16): the same ids, the same verdicts, other words.
+export const detailEs = {
+  ...detail,
+  summary: {
+    lang: "es",
+    claims: [
+      { text: "Un fuerte sismo golpeó la costa.", article_ids: [2, 1], supported: true, label: null },
+      { text: "Varias localidades informaron daños.", article_ids: [3], supported: true, label: null },
+      { text: "Las cifras de víctimas no están confirmadas.", article_ids: [], supported: false, label: "no source" },
+    ],
+  },
+};
+
 // Claims the backend should never send but a stale cached summary could: the UI must still be honest.
 const hostile = article(7, "Hostile link", profile("odd", "Odd Source"));
 hostile.url = "javascript:alert(1)";
@@ -110,7 +124,7 @@ export async function mockApi(page: Page, overrides: Record<string, (url: URL) =
       : path === "/digest" || path === "/stories"
         ? { status: 200, body: { stories: [card(1, true), card(2, false)], end: true } }
         : path === "/stories/1"
-          ? { status: 200, body: detail }
+          ? { status: 200, body: url.searchParams.get("lang") === "es" ? detailEs : detail }
           : path === "/stories/5"
             ? { status: 200, body: staleDetail }
             : path === "/stories/6"
