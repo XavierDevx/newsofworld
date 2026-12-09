@@ -31,7 +31,7 @@ flowchart LR
 | Piece | Where | Why there |
 |---|---|---|
 | Database | Neon (PostgreSQL with pgvector) | free tier, `pgvector` available, scales to zero |
-| Read API | Fly.io, one small machine that stops when idle | a plain container; the image has no ML libraries, so it stays small |
+| Read API | Fly.io, one small machine (`--ha=false`) that stops when idle | a plain container; the image has no ML libraries, so it stays small |
 | Worker | GitHub Actions on a schedule | the multilingual embedding model needs far more memory than the API machine; the runner has it, and it costs nothing in a public repository |
 | Front end | Netlify, static files | a CDN, never sleeps; the one rewrite makes the browser see a single origin |
 
@@ -49,7 +49,13 @@ flowchart LR
 
 ## Rate limiting behind two proxies
 
-The API limits `/read` per client. Between the browser and the API there are two proxies, Netlify's rewrite and Fly's edge, so `NOW_TRUSTED_PROXY_HOPS=1`: the API trusts only the last `X-Forwarded-For` entry, the one Fly itself appended. A client cannot forge it, but that entry is Netlify's address, so **all visitors share one rate-limit bucket** (per Netlify egress address). That is the safe direction (an abuser can use up the shared allowance for everyone, never bypass it) and it is an accepted limit; the reader also has a hard cap of 4 concurrent reads. If Netlify forwards the visitor's address, raising the value to 2 would give per-visitor limits: to be checked against real traffic, not assumed.
+The API limits `/read` and failed admin logins per client. Between the browser and the API there are two proxies, Netlify's rewrite and Fly's edge, so `NOW_TRUSTED_PROXY_HOPS=1`: the API trusts only the last `X-Forwarded-For` entry. **If Fly appends the address it saw to that header** (which is what the setting assumes), a client cannot forge that entry, and it is Netlify's address, so all visitors share one rate-limit bucket. That direction is safe (an abuser can use up the shared allowance, never bypass it) and is an accepted limit; the reader also has a hard cap of 4 concurrent reads, and the administrator endpoint is not exposed through the site, because a shared bucket would let any visitor lock the owner out of it.
+
+**Not verified:** that Fly appends rather than passes the header through. If it passed it through, a rotating forged entry would evade the limit completely (reproduced against the code with a simulated pass-through). Check after the first deploy: send 40 requests to `https://<app>.fly.dev/read?url=https%3A%2F%2Fnews.example%2Fx`, each with a different `X-Forwarded-For: 10.0.0.N`. If a `429` appears, the forged values are ignored (good). If never, set `NOW_TRUSTED_PROXY_HOPS = "0"` in `fly.toml` and deploy: the limit then keys on the address the machine itself sees, which cannot be forged and is shared. Raising the value to 2 for per-visitor limits is only worth doing after seeing what Netlify forwards.
+
+## Supply chain
+
+The worker is the one place that holds the database and LLM keys next to third-party code, so it installs only from hashed locks (`backend/requirements-worker.txt`), and the API image does the same (`backend/requirements-api.txt`). torch alone is pinned by version from PyTorch's CPU index. The secrets sit in a GitHub environment limited to `main`, the workflow's token is read-only, and a failure prints the error class only. Residual risks are listed in deployment.md.
 
 ## What is checked and what is not
 

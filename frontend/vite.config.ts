@@ -38,14 +38,16 @@ function productionHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
   let all = false;
   for (const line of readFileSync("public/_headers", "utf8").split("\n")) {
-    if (!line.trim() || line.startsWith("#")) continue;
+    const text = line.trim(); // also handles CRLF
+    if (!text || text.startsWith("#")) continue;
     if (!/^\s/.test(line)) {
-      all = line.trim() === "/*";
+      all = text === "/*";
       continue;
     }
     if (all) {
-      const at = line.indexOf(":");
-      headers[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+      const at = text.indexOf(":");
+      if (at < 1) throw new Error(`public/_headers: not a "Name: value" line: ${text}`);
+      headers[text.slice(0, at).trim()] = text.slice(at + 1).trim();
     }
   }
   return headers;

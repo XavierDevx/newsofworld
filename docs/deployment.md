@@ -15,7 +15,7 @@ Order matters: database, API (it runs the migrations), worker, front end.
 ## 1. Database (Neon)
 
 1. Create a project and a database. Choose the AWS region closest to the Fly region in `fly.toml` (`iad` is US East, so US East).
-2. Copy the **direct** connection string (not the pooled one, the host without `-pooler`). Two things in the project need a session: the worker holds a PostgreSQL advisory lock across transactions, and psycopg's prepared statements break behind a transaction-mode pooler.
+2. Copy the **direct** connection string (not the pooled one, the host without `-pooler`). The worker holds a PostgreSQL advisory lock across transactions, which needs a session; and psycopg's automatic prepared statements may not work behind a transaction-mode pooler (newer poolers may support them: not tested here, and the direct host avoids the question).
 3. `postgres://` and `postgresql://` URLs are accepted as they come (the code selects the `psycopg` driver). Keep `?sslmode=require`.
 4. The first migration runs `CREATE EXTENSION IF NOT EXISTS vector`. Neon allows `pgvector` for the project owner; if it refuses, enable the extension in the Neon console and run the deploy again.
 
@@ -28,10 +28,10 @@ fly auth login
 fly launch --no-deploy --copy-config --name <your-app-name>   # if the name in fly.toml is taken
 fly secrets set DATABASE_URL='<the direct Neon URL>'
 fly secrets set NOW_ADMIN_TOKEN="$(openssl rand -hex 32)"     # optional; without it POST /sources/opml is disabled
-fly deploy
+fly deploy --ha=false
 ```
 
-`fly deploy` builds `backend/Dockerfile`, runs `alembic upgrade head` as the release command (a failed migration stops the deploy) and starts the API. If you changed the app name, change the host in `netlify.toml` to the same one.
+`--ha=false` keeps one machine: by default a first deploy may create two, and the API's rate limiter keeps its counters in memory, so two machines would double every limit. `fly deploy` builds `backend/Dockerfile`, runs `alembic upgrade head` as the release command (a failed migration stops the deploy) and starts the API. If you changed the app name, change the host in `netlify.toml` to the same one.
 
 Check:
 
@@ -40,20 +40,27 @@ curl -s https://<your-app-name>.fly.dev/digest
 # {"stories":[],"end":true}   (empty until the worker has run)
 ```
 
+Administrator calls (`POST /sources/opml`) go straight to this host, never through the site: the site's `/api/sources/opml` answers 404 on purpose (see architecture.md, rate limiting).
+
 ## 3. Worker (GitHub Actions)
 
-In the repository, Settings, Secrets and variables, Actions:
+First merge this work into `main`: scheduled workflows run from the default branch only, and the Run workflow button appears only once the file is there.
+
+In the repository, Settings, Environments: create **`production`** and restrict it to the `main` branch (Deployment branches and tags). Put the secrets in that environment, so a branch with an edited workflow cannot read them. Then:
 
 | Kind | Name | Value |
 |---|---|---|
-| Secret | `DATABASE_URL` | the direct Neon URL |
-| Secret | `GEMINI_API_KEY` | the Gemini key (or `DEEPSEEK_API_KEY` for DeepSeek) |
-| Variable | `NOW_LLM_PROVIDER` | `gemini` (default) or `deepseek` |
-| Variable | `NOW_LLM_MODEL` | required for Gemini: a current model name |
+| Environment secret | `DATABASE_URL` | the direct Neon URL |
+| Environment secret | `GEMINI_API_KEY` | the Gemini key (or `DEEPSEEK_API_KEY` for DeepSeek) |
+| Repository variable | `NOW_LLM_PROVIDER` | `gemini` (default) or `deepseek` |
+| Repository variable | `NOW_LLM_MODEL` | required for Gemini: a current model name |
+| Repository variable | `NOW_EMBEDDER_REVISION` | the commit hash of `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` on Hugging Face (Files and versions, latest commit). Pins the model; empty means the head revision |
 
-Then Actions, `worker`, Run workflow. The last line of the log is a JSON report (`fetched`, `new_articles`, `new_stories`, `enriched`, `errors`). A feed that fails is listed and is routine; the run fails (exit 1) only when a stage or the whole cycle fails, and with exit 2 when a variable is missing (it says which). After that it runs every three hours.
+The worker installs from hashed locks (`backend/requirements-worker.txt`, `backend/requirements-torch.txt`); regenerate them with `backend/scripts/lock.sh` when `backend/pyproject.toml` changes, and review the diff.
 
-The log is public in a public repository. The report holds counts and error classes, no URLs with tokens and no keys.
+Then Actions, `worker`, Run workflow. The last line of the log is a JSON report (`fetched`, `new_articles`, `new_stories`, `enriched`, `errors`). A feed that fails is listed and is routine; the run fails (exit 1) only when a stage or the whole cycle fails, and with exit 2 when a variable is missing (`DATABASE_URL`, the LLM key and so on; it says which). After that it runs every three hours.
+
+The log is public in a public repository. The report holds counts and error classes; a failure prints the error class only, never a message with the database host or user.
 
 ## 4. Front end (Netlify)
 
@@ -68,9 +75,9 @@ curl -sI https://<site>/sw.js | grep -i cache-control  # no-cache
 curl -sI https://<site>/story/1 | head -1              # 200: the app's fallback
 ```
 
-## 5. Before making the repository known
+## 5. Secrets in the history
 
-The repository is public. The `secrets` job of CI runs gitleaks over the whole history on every push; keep it green. If it ever reports a key, **rotate the key first**, then clean the history.
+The repository is public. The `secrets` job of CI runs gitleaks (a pinned release, run directly, not the GitHub action, which scans only the commits of each push) over **all refs of the repository on every run**; keep it green. On 2026-12-09 it found nothing in 69 commits. If it ever reports a key, **rotate the key first**, then clean the history.
 
 ## Operating
 
@@ -85,8 +92,10 @@ The repository is public. The `secrets` job of CI runs gitleaks over the whole h
 ## Not verified (treat as risk)
 
 - **The deployment itself.** Fly, Neon, Netlify and Actions have not been run with these files: the image, the migrations, the API, the headers and the service worker were tested on a build machine only. Expect to fix small things in the first deploy (for instance, Netlify resolves `publish` relative to `base`; if its build says otherwise, adjust `netlify.toml`).
-- **Rate limiting behind Netlify** (see architecture.md): whether Netlify forwards the visitor's address is unknown, so all visitors share one allowance.
+- **Rate limiting behind Netlify and Fly** (see architecture.md): whether Fly appends to or replaces `X-Forwarded-For`, and whether Netlify forwards the visitor's address, are unknown. Run the check in architecture.md after the first deploy.
+- **Netlify's proxy time limit** (about 26 seconds, from memory) against the reader's 30 second deadline: a slow publisher may show Netlify's error instead of the API's own 502.
 - **The multilingual embedding model has never run on real articles**, and the clustering threshold (0.78) has not been tuned (Task 6 needs hand-labelled data). A first run will cluster with an untested setting.
+- **Supply chain.** The worker and the API image install from hashed locks, except torch: it comes from PyTorch's CPU index pinned by version only (that index is not PyPI, and it was unreachable from the build machine, so the lock could not hash it and the CPU build `torch==<version>+cpu` was not confirmed to exist for that version: the first worker run will say). The model is pinned only once `NOW_EMBEDDER_REVISION` is set.
 - **The Gemini and DeepSeek adapters** have only been tested with recorded responses.
 - **The curated feed URLs** (16, all `link_only`) have not been checked live, and there are no Chilean sources yet.
 - Actions' scheduled runs can be delayed by minutes, and GitHub pauses scheduled workflows in a public repository after 60 days without repository activity.

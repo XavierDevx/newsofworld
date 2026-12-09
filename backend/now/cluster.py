@@ -43,7 +43,10 @@ class SentenceTransformerEmbedder:
     def __init__(self) -> None:
         from sentence_transformers import SentenceTransformer
 
-        self._model = SentenceTransformer(MODEL_NAME)
+        # a commit hash pins the model: the head revision on the hub can change under a running worker
+        self._model = SentenceTransformer(
+            MODEL_NAME, revision=os.environ.get("NOW_EMBEDDER_REVISION") or None
+        )
 
     def encode(self, texts: list[str]) -> np.ndarray:
         return np.asarray(self._model.encode(texts, normalize_embeddings=True), dtype=np.float32)

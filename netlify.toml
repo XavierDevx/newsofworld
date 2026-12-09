@@ -11,6 +11,14 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# the administrator endpoint is not part of the public site: every visitor shares one rate-limit
+# bucket behind the rewrite, so anyone could lock the owner out of it. Call the API host directly.
+[[redirects]]
+  from = "/api/sources/opml"
+  to = "/index.html"
+  status = 404
+  force = true
+
 [[redirects]]
   from = "/api/*"
   to = "https://newsofworld-api.fly.dev/:splat"

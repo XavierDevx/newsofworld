@@ -3,9 +3,12 @@
 # Build from the repository root:  docker build -f backend/Dockerfile -t now-api .
 FROM python:3.12-slim AS build
 WORKDIR /src
+# dependencies from a hashed lock (backend/scripts/lock.sh), then the package itself
+COPY backend/requirements-api.txt ./requirements-api.txt
+RUN pip install --no-cache-dir --prefix=/install --require-hashes --no-deps -r requirements-api.txt
 COPY backend/pyproject.toml ./pyproject.toml
 COPY backend/now ./now
-RUN pip install --no-cache-dir --prefix=/install .
+RUN pip install --no-cache-dir --prefix=/install --no-deps .
 
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 NOW_SOURCES=/app/sources/sources.yaml

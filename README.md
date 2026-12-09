@@ -167,9 +167,9 @@ The bundled font and the front-end runtime libraries are listed, with their lice
 
 ## Logo
 
-The logo (`frontend/public/logo.svg`) was generated with an AI image tool (Recraft, free plan) from a prompt written for this project, then cleaned by hand (vector path simplified, transparent background, colour driven by the colour scheme). The tool's embedded AI-provenance metadata was removed in that cleanup, so this note is the disclosure.
+The logo (`frontend/public/logo.svg`) was generated with an AI image tool (Recraft, free plan) from a prompt written for this project, then cleaned by hand (vector path simplified, transparent background, colour driven by the colour scheme). The tool's embedded AI-provenance metadata was removed in that cleanup; that removal and the AI origin are disclosed here. The same artwork is in `frontend/public/logo.svg`, `favicon.svg`, `icon-192.png`, `icon-512.png` and `frontend/src/assets/logoPath.ts`.
 
-It is **not** covered by the PolyForm or CC licences above, and the project does **not** own it: under the free plan's terms the image belongs to the tool's provider, is public, and may be used for personal and non-commercial purposes only. That fits this noncommercial portfolio project and no further. Do not reuse the logo commercially, and replace it (a new generation under a paid plan, or a hand-drawn mark) before any commercial use of NOW. This is not legal advice.
+It is **not** covered by the PolyForm or CC licences above, and the project does **not** own it: under the free plan's terms the image belongs to the tool's provider, is public, and may be used for personal and non-commercial purposes only. That appears to fit a noncommercial portfolio project and no further (whether showing it in a job search counts as personal use is not something this repository can settle). Do not reuse the logo commercially, and replace it (a new generation under a paid plan, or a hand-drawn mark) before any commercial use of NOW. This is not legal advice.
 
 ## Third-party content
 

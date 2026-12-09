@@ -16,6 +16,7 @@ jobs:
       NOW_TEST_DATABASE_URL: postgresql+psycopg://now:now@localhost:5432/now_test
     steps:
       - uses: actions/checkout@v7
+        with: { persist-credentials: false }
       - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
       - run: pip install uv && cd backend && uv venv .venv && uv pip install -e ".[dev]"
@@ -24,6 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
@@ -34,17 +36,37 @@ jobs:
       - run: make frontend
   api-image:
     runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_USER: now, POSTGRES_PASSWORD: now, POSTGRES_DB: now_image }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U now" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://now:now@127.0.0.1:5432/now_image   # the form Neon and Fly hand out
     steps:
       - uses: actions/checkout@v7
+        with: { persist-credentials: false }
       - run: docker build -f backend/Dockerfile -t now-api .
-      - name: the image starts and runs as a non-root user
+      - name: runs as a non-root user
+        run: docker run --rm now-api id -u | grep -qv '^0$'
+      - name: the release command (migrations) works
+        run: docker run --rm --network host -e DATABASE_URL now-api alembic upgrade head
+      - name: the container Fly runs starts and answers, including the health-check path
         run: |
-          docker run --rm now-api id -u | grep -qv '^0$'
-          docker run --rm now-api python -c "import now.api"
+          docker run -d --name api --network host -e DATABASE_URL now-api
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:8000/openapi.json >/dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:8000/openapi.json >/dev/null
+          test "$(curl -sf http://127.0.0.1:8000/digest)" = '{"stories":[],"end":true}'
+      - if: failure()
+        run: docker logs api
   secrets:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }
-      - uses: gitleaks/gitleaks-action@v3
-        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        with: { fetch-depth: 0, persist-credentials: false }
+      # the whole history on every run: the gitleaks action scans only the commits of the push
+      - run: >-
+          docker run --rm -v "$PWD":/repo zricethezav/gitleaks:v8.30.1
+          detect --source /repo --config /repo/.gitleaks.toml --log-opts="--all" --redact

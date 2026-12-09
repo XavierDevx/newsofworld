@@ -101,3 +101,26 @@ def test_same_event_two_languages_same_story() -> None:
     except Exception as exc:  # noqa: BLE001 - any load failure means model unavailable
         pytest.skip(f"multilingual model not available: {exc}")
     assert float(vecs[0] @ vecs[1]) > float(vecs[0] @ vecs[2])
+
+
+def test_the_model_revision_can_be_pinned(monkeypatch: pytest.MonkeyPatch) -> None:
+    """NOW_EMBEDDER_REVISION pins the Hugging Face commit; unset or empty means the default."""
+    import sys
+    import types
+
+    seen: list[dict[str, object]] = []
+
+    class Fake:
+        def __init__(self, name: str, **kwargs: object) -> None:
+            seen.append({"name": name, **kwargs})
+
+    module = types.ModuleType("sentence_transformers")
+    module.SentenceTransformer = Fake  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "sentence_transformers", module)
+    from now.cluster import SentenceTransformerEmbedder
+
+    monkeypatch.setenv("NOW_EMBEDDER_REVISION", "abc123")
+    SentenceTransformerEmbedder()
+    monkeypatch.setenv("NOW_EMBEDDER_REVISION", "")
+    SentenceTransformerEmbedder()
+    assert [call["revision"] for call in seen] == ["abc123", None]
