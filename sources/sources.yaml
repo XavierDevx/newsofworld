@@ -1,7 +1,7 @@
 # NOW source registry. CC BY-NC-SA 4.0. Schema: sources/SCHEMA.md
 # access_policy stays at link_only until each site's robots.txt and terms have been reviewed.
 # The first 16 feed_url values have not been verified live (the worker reports the ones that fail);
-# the 67 added in Task 13 (2026-12-09) answered HTTP 200 with a feed when Javier checked them.
+# the 66 added in Task 13 (2026-12-09) answered HTTP 200 with a feed when Javier checked them.
 # Several outlets of one owner are separate entries on purpose (their newsrooms differ), but a second
 # language edition of an outlet already listed (BBC Mundo, France 24 en español, UN News en español,
 # Buenos Aires Times, the Perfil edition in English) is left out: a translation has different text, so
@@ -823,17 +823,6 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://rss.nytimes.com/services/xml/rss/nyt/World.xml
-- id: cnn-world
-  name: CNN International
-  country: US
-  language: en
-  type: private
-  ownership: Privately owned US network (owner to be verified)
-  editorial_line: International news from a US television network.
-  quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
-  access_policy: link_only
-  feed_url: http://rss.cnn.com/rss/edition_world.rss
 - id: scmp
   name: South China Morning Post
   country: HK
