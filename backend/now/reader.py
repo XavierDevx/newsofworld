@@ -1,11 +1,13 @@
 """Reader mode: extract article text on demand. Never stores it (see CLAUDE.md invariants)."""
 
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit
-from urllib.robotparser import RobotFileParser
 
 import httpx
 import trafilatura
+from protego import Protego
 
 from now.netguard import BlockedAddress, assert_public_url
 from now.registry import SourceEntry
@@ -13,11 +15,15 @@ from now.registry import SourceEntry
 USER_AGENT = "NowReader/0.1 (portfolio project; reader mode on demand)"
 ROBOTS_TOKEN = "NowReader"
 MAX_BYTES = 2_000_000
+MAX_ROBOTS_BYTES = 512_000  # RFC 9309: parsers must handle at least 500 KiB
 MAX_REDIRECTS = 3
+DEADLINE_S = 30.0
+ROBOTS_TTL_S = 3600.0
+ROBOTS_FAILURE_TTL_S = 60.0
 
 
 class ReaderRefused(Exception):
-    """Policy says no: link_only source, robots.txt, or an off-host redirect."""
+    """Policy says no: link_only source, robots.txt, a non-public target, or an off-host redirect."""
 
 
 class ReaderFailed(Exception):
@@ -31,59 +37,103 @@ class ReaderResult:
     text: str
 
 
+@dataclass
+class _Page:
+    status: int
+    content: bytes
+
+
 def _origin(url: str) -> str:
     parts = urlsplit(url)
     return f"{parts.scheme}://{parts.netloc}"
 
 
-def _get(client: httpx.Client, url: str) -> httpx.Response:
-    """GET following redirects only within the same host (so robots.txt keeps applying)."""
+def _get(client: httpx.Client, url: str, max_bytes: int) -> _Page:
+    """GET following redirects only within the same host (so robots.txt keeps applying),
+    refusing non-public targets at every hop, reading in bounded chunks under a deadline."""
     host = urlsplit(url).netloc
+    started = time.monotonic()
     for _ in range(MAX_REDIRECTS + 1):
         try:
             assert_public_url(url)
         except BlockedAddress as exc:
             raise ReaderRefused(str(exc)) from exc
-        resp = client.get(url, headers={"User-Agent": USER_AGENT}, follow_redirects=False)
-        if not resp.is_redirect:
-            return resp
-        url = urljoin(url, resp.headers.get("location", ""))
-        if urlsplit(url).netloc != host or urlsplit(url).scheme not in ("http", "https"):
-            raise ReaderRefused("redirect to another host")
+        try:
+            with client.stream(
+                "GET", url, headers={"User-Agent": USER_AGENT}, follow_redirects=False
+            ) as resp:
+                location = resp.headers.get("location")
+                if resp.is_redirect and location:
+                    url = urljoin(url, location)
+                    if urlsplit(url).netloc != host or urlsplit(url).scheme not in (
+                        "http",
+                        "https",
+                    ):
+                        raise ReaderRefused("redirect to another host")
+                    continue
+                chunks: list[bytes] = []
+                total = 0
+                for chunk in resp.iter_bytes(65536):
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise ReaderFailed("page too large")
+                    if time.monotonic() - started > DEADLINE_S:
+                        raise ReaderFailed("timeout")
+                    chunks.append(chunk)
+                return _Page(resp.status_code, b"".join(chunks))
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
+            raise ReaderFailed(f"fetch failed: {type(exc).__name__}") from exc
     raise ReaderFailed("too many redirects")
 
 
-def _robots_allows(url: str, client: httpx.Client) -> bool:
-    """RFC 9309: 2xx parse; 4xx no rules (allow); 5xx or network error means disallow."""
-    try:
-        resp = _get(client, f"{_origin(url)}/robots.txt")
-    except httpx.HTTPError:
-        return False
-    if resp.status_code >= 500:
-        return False
-    if resp.status_code >= 400:
-        return True
-    parser = RobotFileParser()
-    parser.parse(resp.text.splitlines())
-    return parser.can_fetch(ROBOTS_TOKEN, url)
+class RobotsCache:
+    """robots.txt verdicts per origin with a TTL. Rules only: page text is never cached."""
+
+    def __init__(
+        self, ttl: float = ROBOTS_TTL_S, clock: Callable[[], float] = time.monotonic
+    ) -> None:
+        self._ttl, self._clock = ttl, clock
+        self._entries: dict[str, tuple[float, Protego | bool]] = {}
+
+    def allows(self, url: str, client: httpx.Client) -> bool:
+        origin = _origin(url)
+        now = self._clock()
+        cached = self._entries.get(origin)
+        if cached is None or cached[0] <= now:
+            cached = self._fetch(origin, client, now)
+            self._entries[origin] = cached
+        rules = cached[1]
+        if isinstance(rules, bool):
+            return rules
+        return bool(rules.can_fetch(url, ROBOTS_TOKEN))
+
+    def _fetch(self, origin: str, client: httpx.Client, now: float) -> tuple[float, Protego | bool]:
+        """RFC 9309: 2xx parse (with * and $ wildcards); 4xx no rules; 5xx or failure disallow."""
+        try:
+            page = _get(client, f"{origin}/robots.txt", MAX_ROBOTS_BYTES)
+        except (ReaderRefused, ReaderFailed):
+            return now + ROBOTS_FAILURE_TTL_S, False
+        if page.status >= 500:
+            return now + ROBOTS_FAILURE_TTL_S, False
+        if page.status >= 400:
+            return now + self._ttl, True
+        return now + self._ttl, Protego.parse(page.content.decode("utf-8", errors="replace"))
 
 
-def fetch_reader(url: str, source: SourceEntry, client: httpx.Client) -> ReaderResult:
+def fetch_reader(
+    url: str, source: SourceEntry, client: httpx.Client, robots: RobotsCache | None = None
+) -> ReaderResult:
     if source.access_policy == "link_only":
         raise ReaderRefused(f"source {source.id} is link_only")
     if urlsplit(url).scheme not in ("http", "https"):
         raise ReaderRefused("only http(s) URLs")
-    if not _robots_allows(url, client):
+    if not (robots or RobotsCache()).allows(url, client):
         raise ReaderRefused("robots.txt disallows or is unavailable")
-    try:
-        resp = _get(client, url)
-        resp.raise_for_status()
-    except httpx.HTTPError as exc:
-        raise ReaderFailed(f"fetch failed: {exc}") from exc
-    if len(resp.content) > MAX_BYTES:
-        raise ReaderFailed("page too large")
-    text = trafilatura.extract(resp.text, url=url, include_comments=False, include_tables=False)
+    page = _get(client, url, MAX_BYTES)
+    if page.status >= 400:
+        raise ReaderFailed(f"HTTP {page.status}")
+    text = trafilatura.extract(page.content, url=url, include_comments=False, include_tables=False)
     if not text:
         raise ReaderFailed("no article text found")
-    meta = trafilatura.extract_metadata(resp.text, default_url=url)
+    meta = trafilatura.extract_metadata(page.content, default_url=url)
     return ReaderResult(url=url, title=meta.title if meta else None, text=text)

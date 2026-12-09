@@ -18,7 +18,7 @@ class OpmlFeed:
 
 def _is_public_http(url: str) -> bool:
     parts = urlsplit(url)
-    host = (parts.hostname or "").lower()
+    host = (parts.hostname or "").lower().rstrip(".")
     if parts.scheme not in ("http", "https") or not host:
         return False
     if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):

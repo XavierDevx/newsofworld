@@ -25,8 +25,11 @@ def _strip_amp_path(path: str) -> str:
 
 def canonicalize_url(url: str) -> str:
     parts = urlsplit(url.strip())
-    host = (parts.hostname or "").lower()
-    host = host.removeprefix("amp.")
+    if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
+        raise ValueError("not an http(s) URL with a host")
+    host = parts.hostname.lower()
+    if host.startswith("amp.") and "." in host[4:]:  # amp.example.com yes, amp.org no
+        host = host[4:]
     path = _strip_amp_path(parts.path)
     if len(path) > 1:
         path = path.rstrip("/")

@@ -23,6 +23,11 @@ from now.registry import SourceEntry
 from now.urls import canonicalize_url
 
 EXTRACT_MAX = 300
+EXTRACT_SCAN_MAX = 20_000
+TITLE_MAX = 300
+GUID_MAX = 500
+MAX_FEED_BYTES = 5_000_000
+FEED_DEADLINE_S = 60.0
 MAX_URL_BYTES = 2000
 MAX_ITEM_AGE_DAYS = 30
 MAX_REDIRECTS = 5
@@ -89,16 +94,46 @@ def _parse_retry_after(value: str | None) -> float | None:
     return seconds if seconds is not None and math.isfinite(seconds) and seconds >= 0 else None
 
 
-def _get_guarded(client: httpx.Client, url: str, headers: dict[str, str]) -> httpx.Response:
-    """GET that re-checks every hop: redirects are followed by hand so none can reach a
-    non-public address."""
+class FeedTooLarge(Exception):
+    """Decoded body above MAX_FEED_BYTES (also stops gzip bombs)."""
+
+
+class FeedTimeout(Exception):
+    """Total time for one source above FEED_DEADLINE_S (httpx timeouts are per read)."""
+
+
+@dataclass
+class Fetched:
+    status_code: int
+    headers: httpx.Headers
+    content: bytes
+
+
+def _get_guarded(client: httpx.Client, url: str, headers: dict[str, str]) -> Fetched:
+    """GET that re-checks every hop (redirects are followed by hand so none can reach a
+    non-public address) and reads the body in bounded chunks under a total deadline."""
+    started = time.monotonic()
     for _ in range(MAX_REDIRECTS + 1):
         assert_public_url(url)
-        resp = client.get(url, headers=headers, timeout=20.0, follow_redirects=False)
-        location = resp.headers.get("location")
-        if not resp.is_redirect or not location:
-            return resp
-        url = urljoin(url, location)
+        with client.stream(
+            "GET", url, headers=headers, timeout=20.0, follow_redirects=False
+        ) as resp:
+            location = resp.headers.get("location")
+            if resp.is_redirect and location:
+                url = urljoin(url, location)
+                continue
+            chunks: list[bytes] = []
+            total = 0
+            for chunk in resp.iter_bytes(65536):
+                total += len(chunk)
+                if total > MAX_FEED_BYTES:
+                    raise FeedTooLarge
+                if time.monotonic() - started > FEED_DEADLINE_S:
+                    raise FeedTimeout
+                chunks.append(chunk)
+            if time.monotonic() - started > FEED_DEADLINE_S:
+                raise FeedTimeout
+            return Fetched(resp.status_code, resp.headers, b"".join(chunks))
     raise BlockedAddress("too many redirects")
 
 
@@ -112,8 +147,14 @@ def fetch_feed(source: SourceEntry, client: httpx.Client, state: FetchState | No
         resp = _get_guarded(client, source.feed_url, headers)
     except BlockedAddress as exc:
         return FetchResult("error", error=f"blocked: {exc}")
-    except httpx.HTTPError as exc:
-        return FetchResult("error", error=f"{type(exc).__name__}: {exc}")
+    except FeedTooLarge:
+        return FetchResult("error", error=f"response too large (> {MAX_FEED_BYTES} bytes)")
+    except FeedTimeout:
+        return FetchResult("error", error=f"timeout after {FEED_DEADLINE_S:.0f}s")
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        # type and host only: the message and the query string can carry tokens
+        host = urlsplit(source.feed_url).hostname
+        return FetchResult("error", error=f"{type(exc).__name__} fetching {host}")
     if resp.status_code == 304:
         return FetchResult("not_modified", etag=state.etag if state else None)
     if resp.status_code >= 400:
@@ -122,24 +163,30 @@ def fetch_feed(source: SourceEntry, client: httpx.Client, state: FetchState | No
             error=f"HTTP {resp.status_code}",
             retry_after=_parse_retry_after(resp.headers.get("Retry-After")),
         )
+    if re.search(rb"<!ENTITY", resp.content, re.IGNORECASE):
+        return FetchResult("error", error="feed declares XML entities (rejected)")
     parsed = feedparser.parse(resp.content)
     if parsed.bozo and not parsed.entries:
-        return FetchResult("error", error=f"malformed feed: {parsed.bozo_exception!r}")
+        return FetchResult("error", error=f"malformed feed: {type(parsed.bozo_exception).__name__}")
     items = []
     for e in parsed.entries:
         url = e.get("link")
         if not url:
             continue
         pp = e.get("published_parsed") or e.get("updated_parsed")
+        try:
+            published = (
+                datetime(pp[0], pp[1], pp[2], pp[3], pp[4], pp[5], tzinfo=UTC) if pp else None
+            )
+        except (ValueError, OverflowError):
+            published = None
         items.append(
             FeedItem(
-                guid=e.get("id") or url,
+                guid=_clean(str(e.get("id") or url))[:GUID_MAX],
                 url=url,
-                title=(e.get("title") or "").strip(),
-                published_at=datetime(pp[0], pp[1], pp[2], pp[3], pp[4], pp[5], tzinfo=UTC)
-                if pp
-                else None,
-                summary=e.get("summary", ""),
+                title=_clean((e.get("title") or "").strip())[:TITLE_MAX],
+                published_at=published,
+                summary=_clean(e.get("summary", ""))[:EXTRACT_SCAN_MAX],
             )
         )
     return FetchResult(
@@ -151,8 +198,14 @@ def fetch_feed(source: SourceEntry, client: httpx.Client, state: FetchState | No
 
 
 def _extract(summary: str) -> str:
-    text = html.unescape(re.sub(r"<[^>]+>", " ", summary))
+    """Plain-text extract. Linear time: bounded input and a tag pattern that cannot rescan
+    an unclosed '<' (the old [^>]+ was quadratic)."""
+    text = html.unescape(re.sub(r"<[^<>]*>", " ", summary[:EXTRACT_SCAN_MAX]))
     return re.sub(r"\s+", " ", text).strip()[:EXTRACT_MAX]
+
+
+def _clean(text: str) -> str:
+    return text.replace("\x00", "")
 
 
 def ensure_source(session: Session, source: SourceEntry) -> None:
@@ -211,33 +264,42 @@ def store_items(
         published = _effective_date(it.published_at, now)
         if canonical is None or published is None:
             continue
-        stmt = (
-            insert(Article)
-            .values(
-                source_id=source.id,
-                canonical_url=canonical,
-                title=it.title,
-                published_at=published,
-                extract=_extract(it.summary),
-            )
-            .on_conflict_do_nothing(index_elements=["canonical_url"])
-            .returning(Article.id)
-        )
-        if session.execute(stmt).scalar_one_or_none() is None:
+        title = _clean(it.title)[:TITLE_MAX]
+        guid = _clean(it.guid)[:GUID_MAX]
+        try:
+            with session.begin_nested():  # one bad item must not roll back the others
+                stmt = (
+                    insert(Article)
+                    .values(
+                        source_id=source.id,
+                        canonical_url=canonical,
+                        title=title,
+                        published_at=published,
+                        extract=_extract(_clean(it.summary)),
+                    )
+                    .on_conflict_do_nothing(index_elements=["canonical_url"])
+                    .returning(Article.id)
+                )
+                if session.execute(stmt).scalar_one_or_none() is None:
+                    continue
+                session.add(
+                    RawItem(
+                        source_id=source.id,
+                        guid=guid,
+                        payload={
+                            "guid": guid,
+                            "url": it.url[:MAX_URL_BYTES],
+                            "title": title,
+                            "published_at": it.published_at.isoformat()
+                            if it.published_at
+                            else None,
+                        },
+                    )
+                )
+        except Exception as exc:  # noqa: BLE001 - containment boundary: skip the item, keep going
+            log.warning("item skipped for %s: %s", source.id, type(exc).__name__)
             continue
         created += 1
-        session.add(
-            RawItem(
-                source_id=source.id,
-                guid=it.guid,
-                payload={
-                    "guid": it.guid,
-                    "url": it.url,
-                    "title": it.title,
-                    "published_at": it.published_at.isoformat() if it.published_at else None,
-                },
-            )
-        )
     session.commit()
     return created
 

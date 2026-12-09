@@ -8,6 +8,13 @@ import ipaddress
 import socket
 from urllib.parse import urlsplit
 
+# Prefixes that embed or tunnel an IPv4 address: judged as non-public outright (NAT64, SIIT,
+# 6to4, Teredo), because the embedded address could be private.
+_TUNNELS = tuple(
+    ipaddress.ip_network(n)
+    for n in ("64:ff9b::/96", "64:ff9b:1::/48", "::ffff:0:0:0/96", "2002::/16", "2001::/32")
+)
+
 
 class BlockedAddress(Exception):
     """The target is not a public http(s) address. Messages never echo the URL."""
@@ -35,7 +42,7 @@ def is_public_host(host: str) -> bool:
             return False
         if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
             ip = ip.ipv4_mapped
-        if not ip.is_global:
+        if not ip.is_global or any(ip in net for net in _TUNNELS if net.version == ip.version):
             return False
     return True
 
