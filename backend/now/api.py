@@ -1,25 +1,26 @@
 """Public read API (FastAPI). Reads the DB; never calls an LLM and never stores article text."""
 
-import hashlib
 import hmac
 import os
-import re
+from collections import defaultdict, deque
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from now.config import Settings
 from now.db import get_engine
 from now.models import Article, Source, Story
 from now.models import StorySummary as StorySummaryRow
-from now.opml import parse_opml
-from now.reader import ReaderFailed, ReaderRefused, fetch_reader
+from now.opml import normalize_feed_url, parse_opml, source_id_for
+from now.reader import ReaderFailed, ReaderRefused, RobotsCache, fetch_reader
 from now.registry import SourceEntry, load_registry
 from now.trend import ArticleRow, build_stats, trend_score
 from now.urls import canonicalize_url
@@ -30,7 +31,36 @@ STORIES_HOURS = 24 * 7
 STORIES_MAX = 50
 OPML_MAX_BYTES = 1_000_000
 OPML_MAX_FEEDS = 200
+AUTH_MAX_FAILURES = 10
+AUTH_WINDOW_S = 300.0
+READ_MAX_PER_MIN = 30
+SOURCES_PAGE_MAX = 500
 QUALITY_WEIGHT = {"high": 1.0, "medium": 0.7, "low": 0.4}
+
+
+class _Window:
+    """In-memory sliding window per key (per process; the proxy IP is the key behind a proxy:
+    X-Forwarded-For is deliberately not trusted)."""
+
+    def __init__(self, limit: int, seconds: float) -> None:
+        self.limit, self.seconds = limit, seconds
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+
+    def _trim(self, key: str, now: float) -> deque[float]:
+        hits = self._hits[key]
+        while hits and hits[0] <= now - self.seconds:
+            hits.popleft()
+        return hits
+
+    def blocked(self, key: str, now: float) -> bool:
+        return len(self._trim(key, now)) >= self.limit
+
+    def add(self, key: str, now: float) -> None:
+        self._trim(key, now).append(now)
+
+
+def _client_key(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
 
 
 def _iso(dt: datetime | None) -> str | None:
@@ -65,6 +95,9 @@ def create_app(
     http = client or httpx.Client(timeout=10)
     clock = now or (lambda: datetime.now(UTC))
     weights = {e.id: QUALITY_WEIGHT[e.quality] for e in registry}
+    robots = RobotsCache()
+    auth_failures = _Window(AUTH_MAX_FAILURES, AUTH_WINDOW_S)
+    read_hits = _Window(READ_MAX_PER_MIN, 60.0)
 
     def get_session() -> Iterator[Session]:
         with Session(engine) as session:
@@ -113,7 +146,8 @@ def create_app(
                 select(StorySummaryRow).where(StorySummaryRow.story_id.in_(ids))
             )
         }
-        sources = {s.id: s for s in session.scalars(select(Source))}
+        needed = {a.source_id for arts in by_story.values() for a in arts}
+        sources = {s.id: s for s in session.scalars(select(Source).where(Source.id.in_(needed)))}
         scored: list[tuple[float, dict[str, Any]]] = []
         for story in stories:
             arts = by_story[story.id]
@@ -183,7 +217,8 @@ def create_app(
 
     @app.get("/stories/{story_id}")
     def story_detail(
-        story_id: int, session: Annotated[Session, Depends(get_session)]
+        story_id: Annotated[int, Path(ge=1, le=2**31 - 1)],
+        session: Annotated[Session, Depends(get_session)],
     ) -> dict[str, Any]:
         story = session.get(Story, story_id)
         if story is None:
@@ -195,7 +230,8 @@ def create_app(
         ).all()
         if not arts:
             raise HTTPException(404, "story has no articles")
-        sources = {s.id: s for s in session.scalars(select(Source))}
+        needed = {a.source_id for a in arts}
+        sources = {s.id: s for s in session.scalars(select(Source).where(Source.id.in_(needed)))}
         rows = [
             ArticleRow(
                 a.id, a.source_id, a.title, a.extract, a.published_at, a.agency, a.syndication_key
@@ -215,22 +251,49 @@ def create_app(
         return {**base, "articles": [article_json(a, sources) for a in arts]}
 
     @app.get("/sources")
-    def list_sources(session: Annotated[Session, Depends(get_session)]) -> dict[str, Any]:
-        rows = {s.id: s for s in session.scalars(select(Source).order_by(Source.id))}
-        out = [source_profile(e.id, rows.get(e.id), e) | {"feed_url": e.feed_url} for e in registry]
-        out += [
-            source_profile(r.id, r, None) | {"feed_url": r.feed_url}
-            for r in rows.values()
-            if r.id not in entries
+    def list_sources(
+        session: Annotated[Session, Depends(get_session)],
+        limit: Annotated[int, Query(ge=1, le=SOURCES_PAGE_MAX)] = 100,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ) -> dict[str, Any]:
+        """Curated sources first (with their feed_url), then imported ones. Imported feeds show
+        only their host: their URL can carry a private token."""
+        extra = select(Source).where(Source.id.not_in(list(entries))).order_by(Source.id)
+        total = len(registry) + int(
+            session.scalar(
+                select(func.count()).select_from(Source).where(Source.id.not_in(list(entries)))
+            )
+            or 0
+        )
+        page: list[dict[str, Any]] = []
+        curated = registry[offset : offset + limit]
+        rows = {
+            s.id: s for s in session.scalars(select(Source).where(Source.id.in_(list(entries))))
+        }
+        page += [
+            source_profile(e.id, rows.get(e.id), e) | {"feed_url": e.feed_url} for e in curated
         ]
-        return {"sources": out}
+        room = limit - len(page)
+        if room > 0:
+            skip = max(offset - len(registry), 0)
+            for r in session.scalars(extra.offset(skip).limit(room)):
+                page.append(source_profile(r.id, r, None) | {"host": urlsplit(r.feed_url).hostname})
+        return {"sources": page, "total": total, "limit": limit, "offset": offset}
 
     @app.post("/sources/opml")
     async def import_opml(request: Request) -> dict[str, int]:
         if not admin_token:
             raise HTTPException(403, "OPML import is disabled: no admin token configured")
-        supplied = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
-        if not hmac.compare_digest(supplied.encode(), admin_token.encode()):
+        key, at = _client_key(request), clock().timestamp()
+        if auth_failures.blocked(key, at):
+            raise HTTPException(
+                429, "too many failed attempts", headers={"Retry-After": str(int(AUTH_WINDOW_S))}
+            )
+        scheme, _, supplied = request.headers.get("authorization", "").partition(" ")
+        if scheme.lower() != "bearer" or not hmac.compare_digest(
+            supplied.strip().encode(), admin_token.encode()
+        ):
+            auth_failures.add(key, at)
             raise HTTPException(401, "admin token required", headers={"WWW-Authenticate": "Bearer"})
         body = b""
         async for chunk in request.stream():
@@ -246,50 +309,64 @@ def create_app(
         return await run_in_threadpool(_store_feeds, feeds)
 
     def _store_feeds(feeds: list[Any]) -> dict[str, int]:
+        """Idempotent: ids derive from the normalized URL and a clash never raises."""
         created = skipped = 0
         with Session(engine) as session:
-            known = {e.feed_url for e in registry} | set(session.scalars(select(Source.feed_url)))
+            known = {normalize_feed_url(e.feed_url) for e in registry}
+            known |= {normalize_feed_url(u) for u in session.scalars(select(Source.feed_url))}
             for feed in feeds:
-                if feed.feed_url in known:
+                normalized = normalize_feed_url(feed.feed_url)
+                if normalized in known:
                     skipped += 1
                     continue
-                known.add(feed.feed_url)
-                slug = re.sub(r"[^a-z0-9]+", "-", feed.title.lower()).strip("-")[:40] or "feed"
-                digest_ = hashlib.sha1(feed.feed_url.encode(), usedforsecurity=False).hexdigest()[
-                    :6
-                ]
-                session.add(
-                    Source(
-                        id=f"opml-{slug}-{digest_}",
-                        name=feed.title,
+                known.add(normalized)
+                stmt = (
+                    insert(Source)
+                    .values(
+                        id=source_id_for(feed),
+                        name=feed.title[:200],
                         feed_url=feed.feed_url,
                         access_policy="link_only",
                     )
+                    .on_conflict_do_nothing(index_elements=["id"])
+                    .returning(Source.id)
                 )
-                created += 1
+                if session.execute(stmt).scalar_one_or_none() is None:
+                    skipped += 1
+                else:
+                    created += 1
             session.commit()
         return {"created": created, "skipped": skipped}
 
     @app.get("/read")
     def read(
-        response: Response,
-        url: Annotated[str, Query(max_length=2048)],
-        session: Annotated[Session, Depends(get_session)],
+        request: Request, response: Response, url: Annotated[str, Query(max_length=2048)]
     ) -> dict[str, Any]:
-        """Reader mode: only for URLs of stored articles (no open proxy); text is never stored."""
+        """Reader mode: only for URLs of stored articles (no open proxy); text is never stored.
+        The DB connection is released before the (slow) download starts."""
+        key, at = _client_key(request), clock().timestamp()
+        if read_hits.blocked(key, at):
+            raise HTTPException(429, "too many reads", headers={"Retry-After": "60"})
+        read_hits.add(key, at)
         try:
             canonical = canonicalize_url(url)
         except ValueError as exc:
             raise HTTPException(400, "invalid url") from exc
-        article = session.scalar(select(Article).where(Article.canonical_url == canonical))
-        if article is None:
-            raise HTTPException(404, "unknown article")
-        entry = entries.get(article.source_id)
-        refusal = {"original_url": article.canonical_url}
+        with Session(engine) as session:
+            article = session.scalar(select(Article).where(Article.canonical_url == canonical))
+            if article is None:
+                raise HTTPException(404, "unknown article")
+            article_id, source_id, article_url = (
+                article.id,
+                article.source_id,
+                article.canonical_url,
+            )
+        entry = entries.get(source_id)
+        refusal = {"original_url": article_url}
         if entry is None:
             raise HTTPException(403, {"reason": "source has no access policy", **refusal})
         try:
-            result = fetch_reader(article.canonical_url, entry, http)
+            result = fetch_reader(article_url, entry, http, robots)
         except ReaderRefused as exc:
             raise HTTPException(403, {"reason": str(exc), **refusal}) from exc
         except ReaderFailed as exc:
@@ -299,7 +376,7 @@ def create_app(
             "url": result.url,
             "title": result.title,
             "text": result.text,
-            "article_id": article.id,
+            "article_id": article_id,
         }
 
     return app
