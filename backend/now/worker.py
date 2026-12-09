@@ -1,4 +1,4 @@
-"""Worker: one ingestion cycle (fetch, normalize, embed, cluster, enrich). The only LLM caller."""
+"""Worker: one ingestion cycle (fetch, normalize, embed, cluster, topic, enrich). The only LLM caller."""
 
 import json
 import logging
@@ -21,6 +21,7 @@ from now.llm import LLMProvider, provider_from_env
 from now.models import Article, Source, Story
 from now.normalize import normalize_pending
 from now.registry import SourceEntry, load_registry
+from now.topics import classify_recent
 
 log = logging.getLogger("now.worker")
 
@@ -141,12 +142,7 @@ def _cycle(
 
     def enrich() -> None:
         cutoff = datetime.now(UTC) - timedelta(hours=ENRICH_WINDOW_HOURS)
-        story_ids = session.scalars(
-            select(Story.id)
-            .where(Story.last_published_at >= cutoff)
-            .order_by(Story.last_published_at.desc())
-            .limit(settings.enrich_limit)
-        ).all()
+        story_ids = enrich_candidates(session, cutoff, settings.enrich_limit)
         report.enrich_attempted = len(story_ids)
         for story_id in story_ids:
             try:
@@ -166,7 +162,12 @@ def _cycle(
 
     stage("normalize", normalize)
     stage("embed", embed)
+
+    def topics() -> None:
+        classify_recent(session)
+
     stage("cluster", cluster)
+    stage("topics", topics)
     stage("enrich", enrich)
 
 
@@ -202,6 +203,20 @@ def run_cycle(settings: Settings, client: httpx.Client, provider: LLMProvider) -
     finally:
         engine.dispose()
     return report
+
+
+def enrich_candidates(session: Session, cutoff: datetime, limit: int) -> list[int]:
+    """The stories that get a summary this cycle: the ones with most articles first (a story many
+    outlets cover is the one the digest ranks high and the reader opens), the newest breaking ties.
+    Newest-first alone gave the slots to whichever single-article stories arrived last."""
+    return list(
+        session.scalars(
+            select(Story.id)
+            .where(Story.last_published_at >= cutoff)
+            .order_by(Story.article_count.desc(), Story.last_published_at.desc(), Story.id.desc())
+            .limit(limit)
+        )
+    )
 
 
 def exit_code(report: CycleReport) -> int:

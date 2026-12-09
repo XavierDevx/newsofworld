@@ -16,10 +16,18 @@ function Failed() {
 }
 
 /** A render error shows the normal error state instead of a blank page. Reset it by changing `key`. */
-export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+/** `resetKey` clears a failure without remounting the children: the section row keeps keyboard focus
+ *  when only the query string changes (a remount would drop it to <body>). */
+export class ErrorBoundary extends Component<
+  { children: ReactNode; resetKey?: string },
+  { failed: boolean }
+> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+  componentDidUpdate(prev: { resetKey?: string }) {
+    if (this.state.failed && prev.resetKey !== this.props.resetKey) this.setState({ failed: false });
   }
   render() {
     return this.state.failed ? <Failed /> : this.props.children;

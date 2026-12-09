@@ -112,3 +112,12 @@ export function paragraphs(text: string): string[] {
     .map((p) => p.replace(/\s+/g, " ").trim())
     .filter(Boolean);
 }
+
+/** The sections of the Digest and Stories pages (Task 13). `world` is everything and the default. */
+export const SECTIONS = ["world", "chile", "business", "tech", "health", "screen", "sport"] as const;
+export type Section = (typeof SECTIONS)[number];
+
+/** The section named by `?s=`; anything unknown (an old link, a typo) is the default. */
+export function parseSection(value: string | null): Section {
+  return (SECTIONS as readonly string[]).includes(value ?? "") ? (value as Section) : "world";
+}

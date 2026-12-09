@@ -1,5 +1,5 @@
 name: worker
-# One ingestion cycle: fetch, normalize, embed, cluster, summarize. It runs here and not on the
+# One ingestion cycle: fetch, normalize, embed, cluster, classify topics, summarize. It runs here and not on the
 # API machine because the multilingual embedding model needs more memory than the API's small VM.
 # Scheduled workflows run from the default branch only and never receive secrets from fork pull
 # requests. Secrets and variables to create: docs/deployment.md.

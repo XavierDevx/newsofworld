@@ -36,7 +36,7 @@ What the backend does today (Phase 1):
 flowchart LR
     R[(Source registry<br/>YAML)] --> W
     F[RSS / Atom feeds] -->|guarded fetch| W[Worker cycle]
-    W --> N[Normalize] --> E[Embed] --> C[Cluster] --> S[Summarize<br/>cited, cached]
+    W --> N[Normalize] --> E[Embed] --> C[Cluster] --> T[Topic] --> S[Summarize<br/>cited, cached]
     W <--> DB[(PostgreSQL<br/>+ pgvector)]
     S -->|only the worker<br/>calls the LLM| L{{Gemini / DeepSeek}}
     DB --> A[FastAPI<br/>read API]
@@ -103,7 +103,7 @@ npm run dev                                               # http://localhost:517
 make frontend                                             # (from the root) typecheck, unit tests, build, Playwright + axe
 ```
 
-The interface follows [`DESIGN.md`](DESIGN.md): a single reading column, a cream palette in light mode and greys in dark mode (they follow the system), English or Spanish interface (Settings). It only talks to the API (`VITE_API_BASE`, default `/api`); a test fails if a page request leaves for another host (service-worker traffic is covered separately: it never touches `/api`).
+The interface follows [`DESIGN.md`](DESIGN.md): a single reading column for reading and settings (lists and the story use the width of a wide screen: columns, and the sources beside the claims), a cream palette in light mode and greys in dark mode (they follow the system), English or Spanish interface (Settings). It only talks to the API (`VITE_API_BASE`, default `/api`); a test fails if a page request leaves for another host (service-worker traffic is covered separately: it never touches `/api`).
 
 Deploying (Fly.io + Neon + Netlify + GitHub Actions): [`docs/deployment.md`](docs/deployment.md); how the pieces fit: [`docs/architecture.md`](docs/architecture.md).
 
@@ -112,7 +112,7 @@ Deploying (Fly.io + Neon + Netlify + GitHub Actions): [`docs/deployment.md`](doc
 | Endpoint | Description |
 |---|---|
 | `GET /digest` | Today's stories (last 24 h, at most 20) ranked by trend, ending with `"end": true` |
-| `GET /stories?section=CL` | Stories of the last 7 days (at most 50) ranked by trend; `section` filters by source country, `world` or none for all |
+| `GET /stories?section=chile` | Stories of the last 7 days (at most 50) ranked by trend. `section` is one of `world` (default; every story except sport), `chile`, `business`, `tech`, `health`, `screen`, `sport`; anything else is a 422. `/digest` takes the same parameter |
 | `GET /stories/{id}` | One story: primary article, all articles with editorial profiles, cited summary |
 | `GET /sources` | Source registry (paginated); imported feeds expose only their host |
 | `POST /sources/opml` | Import an OPML file (admin bearer token; 1 MB and 200 feeds max) |
@@ -135,7 +135,7 @@ The pipeline was reviewed by an independent reviewer, with the findings, fixes a
 
 | Path | Contents |
 |---|---|
-| `backend/now/` | the application: `ingest`, `normalize`, `cluster`, `trend`, `llm`, `enrich`, `worker`, `api`, `reader`, `opml`, `netguard` |
+| `backend/now/` | the application: `ingest`, `normalize`, `cluster`, `topics`, `trend`, `llm`, `enrich`, `worker`, `api`, `reader`, `opml`, `netguard` |
 | `backend/tests/` | test suite with feed fixtures |
 | `frontend/` | React + TypeScript + Vite PWA (`src/`), unit tests (Vitest) and end-to-end/accessibility tests (`tests/`, Playwright + axe) |
 | `backend/alembic/` | database migrations |
@@ -155,7 +155,7 @@ The pipeline was reviewed by an independent reviewer, with the findings, fixes a
 | 3. Media | related YouTube videos and Bluesky/Mastodon posts |
 | 4. Personalization | explainable ranking from local reading signals, metrics dashboard |
 
-Known limits are documented rather than hidden: the Gemini and DeepSeek adapters have only been tested against recorded responses, the 16 curated feed URLs have not all been verified live, and cross-lingual clustering quality is unmeasured until the labelled evaluation set exists (see [`eval/README.md`](eval/README.md)). A citation proves that the cited article exists and was shown to the model, not that it supports the claim: the check is on existence, not on entailment. The worker exits with a non-zero code only when a stage or the whole cycle fails; a feed that fails is listed in its report and is routine.
+Known limits are documented rather than hidden: the DeepSeek adapter has only been tested against recorded responses (Gemini has run live), of the 82 curated feeds, 16 were fetched by the first worker run and 66 only from Javier's computer (none of those from the Actions runner yet, and some hosts may refuse GitHub's addresses), the topic of a story (Business, Technology, Health, Film & TV) is a nearest-description guess whose accuracy is unmeasured (so is the Chile contest that decides the Chile section), and cross-lingual clustering quality is unmeasured until the labelled evaluation set exists (see [`eval/README.md`](eval/README.md)). A citation proves that the cited article exists and was shown to the model, not that it supports the claim: the check is on existence, not on entailment. The worker exits with a non-zero code when a stage or the whole cycle fails, when every feed fails, or when more than half of the stories it tried to summarise failed; a feed that fails, or a few failed summaries, are listed in its report and are routine.
 
 ## License
 

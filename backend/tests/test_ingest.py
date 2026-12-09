@@ -211,3 +211,30 @@ def test_domain_rate_limit_spaces_requests() -> None:
     limiter.wait("https://a.example/y")
     limiter.wait("https://b.example/z")
     assert slept == [2.0]
+
+
+def test_a_spent_time_budget_skips_the_rest_without_marking_them_failed(session: Session) -> None:
+    """Many hanging hosts must not push the cycle past the job limit: the sources not reached are
+    left alone (no failure, no backoff) and are fetched in the next cycle."""
+    a = make_source("a", "https://a.example/rss.xml")
+    b = make_source("b", "https://b.example/rss.xml")
+    c = make_source("c", "https://c.example/rss.xml")
+    client = client_for(
+        **{"a.example": ok("valid.xml"), "b.example": ok("valid.xml"), "c.example": ok("valid.xml")}
+    )
+    ticks = iter([0.0, 0.0, 5.0, 100.0, 100.0, 100.0])  # started, before a, before b, before c ...
+    results = ingest_sources(
+        session,
+        [a, b, c],
+        client,
+        now=datetime(2026, 12, 8, 12, 0, tzinfo=UTC),
+        limiter=DomainLimiter(0, lambda: 0.0, lambda s: None),
+        budget_s=10.0,
+        clock=lambda: next(ticks),
+    )
+    assert set(results) == {"a", "b"}  # c was not reached
+    assert session.get(Source, "c") is None  # not even registered: nothing recorded, no backoff
+    later = ingest_sources(
+        session, [c], client, limiter=DomainLimiter(0, lambda: 0.0, lambda s: None)
+    )
+    assert later["c"].status == "ok"

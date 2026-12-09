@@ -56,54 +56,56 @@ function StoryBody({ story }: { story: StoryDetail }) {
 
   return (
     <>
-      <div>
-        <h1 className="page-title" lang={articleLang}>
-          {story.title}
-        </h1>
-        <p className="meta gap-small">
-          {independentLabel(t, story.independent_sources)},{" "}
-          {t("storyUpdated", { time: relativeTime(story.last_published_at, new Date(), lang) })}
-        </p>
-      </div>
-
-      {claims.length === 0 ? (
-        <p className="state">{t("noSummary")}</p>
-      ) : (
-        <div className="claims" data-testid="claims">
-          {claims.map((claim, index) => {
-            // decided from what really resolves, not from `supported` alone
-            const sources = claimSources(claim, story.articles);
-            return (
-              <p className="read" key={index} lang={SUMMARY_LANG}>
-                {claim.text}
-                {sources.length > 0 ? (
-                  sources.map((article) => {
-                    const n = numbers.get(article.id);
-                    return (
-                      <a
-                        key={article.id}
-                        className="marker"
-                        href={safeHttpUrl(article.url) ?? undefined}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        lang={lang}
-                        aria-label={t("markerLabel", { n: n ?? 0, outlet: article.source.name, title: article.title })}
-                      >
-                        [{n}]
-                      </a>
-                    );
-                  })
-                ) : (
-                  <span className="no-source" lang={lang}>
-                    {t("noSource")}
-                  </span>
-                )}
-              </p>
-            );
-          })}
-          {lang !== "en" && t("summaryNote") ? <p className="meta">{t("summaryNote")}</p> : null}
+      <div className="story-top">
+        <div>
+          <h1 className="page-title" lang={articleLang}>
+            {story.title}
+          </h1>
+          <p className="meta gap-small">
+            {independentLabel(t, story.independent_sources)},{" "}
+            {t("storyUpdated", { time: relativeTime(story.last_published_at, new Date(), lang) })}
+          </p>
         </div>
-      )}
+
+        {claims.length === 0 ? (
+          <p className="state">{t("noSummary")}</p>
+        ) : (
+          <div className="claims" data-testid="claims">
+            {claims.map((claim, index) => {
+              // decided from what really resolves, not from `supported` alone
+              const sources = claimSources(claim, story.articles);
+              return (
+                <p className="read" key={index} lang={SUMMARY_LANG}>
+                  {claim.text}
+                  {sources.length > 0 ? (
+                    sources.map((article) => {
+                      const n = numbers.get(article.id);
+                      return (
+                        <a
+                          key={article.id}
+                          className="marker"
+                          href={safeHttpUrl(article.url) ?? undefined}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          lang={lang}
+                          aria-label={t("markerLabel", { n: n ?? 0, outlet: article.source.name, title: article.title })}
+                        >
+                          [{n}]
+                        </a>
+                      );
+                    })
+                  ) : (
+                    <span className="no-source" lang={lang}>
+                      {t("noSource")}
+                    </span>
+                  )}
+                </p>
+              );
+            })}
+            {lang !== "en" && t("summaryNote") ? <p className="meta">{t("summaryNote")}</p> : null}
+          </div>
+        )}
+      </div>
 
       {cited.length > 0 && (
         <section className="panel" aria-labelledby="sources-h">

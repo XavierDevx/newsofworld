@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any, ClassVar
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -53,6 +53,11 @@ class Story(Base):
     last_published_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, index=True
     )
+    # section filter (Task 13): nearest topic to the centroid, None = no topic. Set by the worker.
+    topic: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    topic_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # True when the story reads as Chilean news (not as news from abroad): the Chile section needs it
+    chile: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
 
 class Article(Base):

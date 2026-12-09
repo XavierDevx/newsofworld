@@ -84,3 +84,28 @@ def test_run_fails_only_when_most_summaries_fail(
 def test_any_stage_or_cycle_failure_still_fails_the_run(error: str) -> None:
     """Even with every summary fine, a failed stage or cycle is never routine."""
     assert worker.exit_code(_report(30, [error])) == 1
+
+
+def test_the_enrich_slots_go_to_the_stories_with_most_articles(session: object) -> None:
+    """With more stories than slots, a story many outlets cover is not left without a summary
+    because single-article stories arrived later."""
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy.orm import Session
+
+    from now.models import Story
+
+    assert isinstance(session, Session)
+    now = datetime.now(UTC)
+    big_old = Story(article_count=5, last_published_at=now - timedelta(hours=60))
+    mid = Story(article_count=2, last_published_at=now - timedelta(hours=10))
+    singles = [
+        Story(article_count=1, last_published_at=now - timedelta(hours=h)) for h in (1, 2, 3)
+    ]
+    outside = Story(article_count=9, last_published_at=now - timedelta(hours=200))
+    session.add_all([big_old, mid, outside, *singles])
+    session.commit()
+    cutoff = now - timedelta(hours=72)
+    assert worker.enrich_candidates(session, cutoff, 3) == [big_old.id, mid.id, singles[0].id]
+    assert worker.enrich_candidates(session, cutoff, 10)[-1] == singles[2].id
+    assert outside.id not in worker.enrich_candidates(session, cutoff, 10)

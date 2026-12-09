@@ -7,15 +7,15 @@ import threading
 from collections import OrderedDict, deque
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import Engine, func, select
+from sqlalchemy import Engine, case, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from now.config import Settings, quiet_http_loggers
 from now.db import get_engine
@@ -27,6 +27,10 @@ from now.registry import SourceEntry, load_registry
 from now.trend import ArticleRow, build_stats, trend_score
 from now.urls import canonicalize_url
 
+# Task 13: "world" is everything, "chile" the stories mostly reported by Chilean outlets, the rest
+# are the topics of now.topics (screen = film and television)
+Section = Literal["world", "chile", "business", "tech", "health", "screen", "sport"]
+CHILE_COUNTRY = "CL"
 DIGEST_HOURS = 24
 DIGEST_MAX = 20
 STORIES_HOURS = 24 * 7
@@ -174,20 +178,35 @@ def create_app(
             "source": source_profile(a.source_id, rows.get(a.source_id), entries.get(a.source_id)),
         }
 
-    def ranked(
-        session: Session, hours: int, limit: int, section: str | None
-    ) -> list[dict[str, Any]]:
+    def ranked(session: Session, hours: int, limit: int, section: Section) -> list[dict[str, Any]]:
         at = clock()
-        query = select(Story).where(
-            Story.last_published_at >= at - timedelta(hours=hours), Story.article_count > 0
+        in_window = (
+            Story.last_published_at >= at - timedelta(hours=hours),
+            Story.article_count > 0,
         )
-        if section and section.lower() != "world":
-            in_section = (
+        # the centroid (a 384-float vector) is only for the worker: never hydrate it here
+        query = select(Story).options(defer(Story.centroid)).where(*in_window)
+        if section == "chile":
+            # Chilean news = the story reads as Chilean (the worker's contest, Story.chile) AND at
+            # least half of its articles come from Chilean outlets. Neither alone is enough: a
+            # Chilean outlet covering a foreign story reads as foreign, and a foreign wire story
+            # that one Chilean outlet republished is under half. Only the window is scanned.
+            chilean = (
                 select(Article.story_id)
                 .join(Source, Source.id == Article.source_id)
-                .where(Source.country == section.upper())
+                .where(Article.story_id.in_(select(Story.id).where(*in_window)))
+                .group_by(Article.story_id)
+                .having(
+                    func.sum(case((Source.country == CHILE_COUNTRY, 1), else_=0)) * 2
+                    >= func.count()
+                )
             )
-            query = query.where(Story.id.in_(in_section))
+            query = query.where(Story.chile.is_(True), Story.id.in_(chilean))
+        elif section == "world":
+            # everything except sport, which lives in its own section (a story without a topic stays)
+            query = query.where(or_(Story.topic.is_(None), Story.topic != "sport"))
+        else:
+            query = query.where(Story.topic == section)
         stories = session.scalars(query).all()
         if not stories:
             return []
@@ -195,6 +214,7 @@ def create_app(
         by_story: dict[int, list[Article]] = {i: [] for i in ids}
         for a in session.scalars(
             select(Article)
+            .options(defer(Article.embedding))
             .where(Article.story_id.in_(ids))
             .order_by(Article.published_at, Article.id)
         ):
@@ -254,6 +274,7 @@ def create_app(
         primary = next((a for a in arts if a.id == story.primary_article_id), arts[0])
         return {
             "id": story.id,
+            "topic": story.topic,
             "title": primary.title,
             "primary_article": article_json(primary, sources),
             "independent_sources": independent,
@@ -265,13 +286,15 @@ def create_app(
         }
 
     @app.get("/digest")
-    def digest(session: Annotated[Session, Depends(get_session)]) -> dict[str, Any]:
-        return {"stories": ranked(session, DIGEST_HOURS, DIGEST_MAX, None), "end": True}
+    def digest(
+        session: Annotated[Session, Depends(get_session)], section: Section = "world"
+    ) -> dict[str, Any]:
+        return {"stories": ranked(session, DIGEST_HOURS, DIGEST_MAX, section), "end": True}
 
     @app.get("/stories")
     def stories(
         session: Annotated[Session, Depends(get_session)],
-        section: Annotated[str | None, Query(max_length=8)] = None,
+        section: Section = "world",
     ) -> dict[str, Any]:
         return {"stories": ranked(session, STORIES_HOURS, STORIES_MAX, section), "end": True}
 
@@ -280,11 +303,12 @@ def create_app(
         story_id: Annotated[int, Path(ge=1, le=2**31 - 1)],
         session: Annotated[Session, Depends(get_session)],
     ) -> dict[str, Any]:
-        story = session.get(Story, story_id)
+        story = session.get(Story, story_id, options=[defer(Story.centroid)])
         if story is None:
             raise HTTPException(404, "story not found")
         arts = session.scalars(
             select(Article)
+            .options(defer(Article.embedding))
             .where(Article.story_id == story_id)
             .order_by(Article.published_at, Article.id)
         ).all()

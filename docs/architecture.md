@@ -7,7 +7,7 @@ Licence: CC BY-NC-SA 4.0 (documentation). Steps to deploy: [deployment.md](deplo
 ```mermaid
 flowchart LR
     subgraph GH[GitHub Actions, every 3 h]
-        W[Worker cycle<br/>fetch · normalize · embed · cluster · summarize]
+        W[Worker cycle<br/>fetch · normalize · embed · cluster · topic and Chile · summarize]
     end
     subgraph Neon[Neon]
         DB[(PostgreSQL + pgvector)]

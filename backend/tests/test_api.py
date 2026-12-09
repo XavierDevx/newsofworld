@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
+from sqlalchemy import Engine, event
 from sqlalchemy.orm import Session
 
 from now.api import create_app
@@ -92,15 +92,98 @@ def test_digest_only_covers_last_24h_and_ranks_by_independent_sources(
     assert ids == [broad.id, wire.id]
 
 
-def test_stories_section_filters_by_source_country(engine: Engine, session: Session) -> None:
+def test_world_section_is_everything_but_sport_and_the_default(
+    engine: Engine, session: Session
+) -> None:
+    """Sport lives only in its own section; a story with no topic (or any other) stays in World."""
     client, _ = setup(session, engine)
-    gb = seed_story(session, 1, ["gb-a"])
-    cl = seed_story(session, 1, ["cl-a"])
-    only_cl = [s["id"] for s in client.get("/stories", params={"section": "cl"}).json()["stories"]]
-    assert only_cl == [cl.id]
-    world = [s["id"] for s in client.get("/stories").json()["stories"]]
-    assert sorted(world) == sorted([gb.id, cl.id])
-    assert client.get("/stories", params={"section": "world"}).json()["stories"]
+    gb = seed_story(session, 1, ["gb-a"], tag="gb")
+    cl = seed_story(session, 1, ["cl-a"], tag="cl")
+    biz = seed_story(session, 1, ["gb-a"], tag="biz")
+    match = seed_story(session, 3, ["gb-a", "cl-a", "gb-a"], tag="match")
+    biz.topic, match.topic = "business", "sport"
+    session.commit()
+    world = sorted([gb.id, cl.id, biz.id])
+    assert sorted(s["id"] for s in client.get("/stories").json()["stories"]) == world
+    for path in ("/stories", "/digest"):
+        got = client.get(path, params={"section": "world"}).json()["stories"]
+        assert sorted(s["id"] for s in got) == world, path
+        sport = client.get(path, params={"section": "sport"}).json()["stories"]
+        assert [s["id"] for s in sport] == [match.id] and sport[0]["topic"] == "sport"
+
+
+def test_chile_section_needs_a_chilean_story_and_half_of_it_from_chilean_outlets(
+    engine: Engine, session: Session
+) -> None:
+    """Neither signal alone: a Chilean outlet covering a foreign story reads as foreign, and a
+    foreign wire story that one Chilean outlet republished is under half."""
+    client, _ = setup(session, engine)
+    seed_story(session, 1, ["gb-a"], tag="foreign").chile = False
+    only_cl = seed_story(session, 2, ["cl-a"], tag="cl")
+    half = seed_story(session, 2, ["cl-a", "gb-a"], tag="half")  # exactly half: in
+    one_in_three = seed_story(session, 3, ["cl-a", "gb-a", "gb-a"], tag="third")  # a third: out
+    chilean_outlet_abroad = seed_story(session, 1, ["cl-a"], tag="abroad")  # reads as foreign
+    not_yet = seed_story(session, 1, ["cl-a"], tag="unclassified")  # the worker has not seen it
+    only_cl.chile = half.chile = one_in_three.chile = True
+    chilean_outlet_abroad.chile = False
+    session.commit()
+    for path in ("/stories", "/digest"):
+        got = [s["id"] for s in client.get(path, params={"section": "chile"}).json()["stories"]]
+        assert sorted(got) == sorted([only_cl.id, half.id]), path
+        for out in (one_in_three, chilean_outlet_abroad, not_yet):
+            assert out.id not in got
+
+
+def test_listing_never_loads_a_vector(engine: Engine, session: Session) -> None:
+    """A centroid or an article embedding is 1.5 KB: 10 000 stories would not fit the API machine."""
+    client, _ = setup(session, engine)
+    seed_story(session, 2, ["gb-a", "cl-a"])
+    seen: list[str] = []
+
+    def record(_c: object, _cur: object, statement: str, *_a: object) -> None:
+        seen.append(statement)
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        for path in ("/stories", "/digest", "/stories?section=chile", "/stories/1"):
+            assert client.get(path).status_code in (200, 404)
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+    selects = [q for q in seen if q.lstrip().upper().startswith("SELECT")]
+    assert selects
+    for query in selects:
+        assert "centroid" not in query and "embedding" not in query, query[:120]
+
+
+def test_topic_sections_return_only_stories_with_that_topic(
+    engine: Engine, session: Session
+) -> None:
+    client, _ = setup(session, engine)
+    stories = {t: seed_story(session, 1, ["gb-a"], tag=t) for t in ("business", "tech", "none")}
+    stories["business"].topic, stories["tech"].topic = "business", "tech"
+    session.commit()
+    for topic in ("business", "tech"):
+        got = client.get("/stories", params={"section": topic}).json()["stories"]
+        assert [s["id"] for s in got] == [stories[topic].id]
+        assert got[0]["topic"] == topic
+    for empty in ("health", "screen"):
+        assert client.get("/digest", params={"section": empty}).json() == {
+            "stories": [],
+            "end": True,
+        }
+    # a story with no topic is only in the world section, and its card says so
+    card = next(
+        s for s in client.get("/stories").json()["stories"] if s["id"] == stories["none"].id
+    )
+    assert card["topic"] is None
+
+
+def test_an_unknown_section_is_rejected(engine: Engine, session: Session) -> None:
+    """The old country-code form (`cl`) is gone: a fixed set, anything else is a 422."""
+    client, _ = setup(session, engine)
+    for path in ("/stories", "/digest"):
+        for bad in ("cl", "CL", "sports", "deportes", "", "world "):
+            assert client.get(path, params={"section": bad}).status_code == 422, (path, bad)
 
 
 def test_story_detail_includes_source_profile_and_primary_article(

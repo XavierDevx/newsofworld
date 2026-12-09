@@ -1,8 +1,10 @@
-import { Link } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { Show } from "../components/Remote";
+import { SectionFilter } from "../components/SectionFilter";
 import { useI18n } from "../i18n";
-import { relativeTime } from "../lib";
+import { parseSection, relativeTime } from "../lib";
 import type { StoryCard } from "../types";
 import { useApi } from "../useApi";
 import { useTitle } from "../useTitle";
@@ -38,17 +40,34 @@ export function StoryList({ kind }: { kind: "digest" | "stories" }) {
   const { t } = useI18n();
   const title = t(kind === "digest" ? "digestTitle" : "storiesTitle");
   useTitle(title);
-  const { state, reload } = useApi((signal) => (kind === "digest" ? api.digest(signal) : api.stories(signal)), kind);
+  const [params, setParams] = useSearchParams();
+  const raw = params.get("s");
+  const section = parseSection(raw);
+  // an unknown or default value ("?s=sports", "?s=world") is replaced by the canonical address
+  useEffect(() => {
+    if (raw !== null && (section === "world" || raw !== section)) {
+      const next = new URLSearchParams(params);
+      next.delete("s");
+      setParams(next, { replace: true });
+    }
+  }, [raw, section, params, setParams]);
+  const { state, reload } = useApi(
+    (signal) => (kind === "digest" ? api.digest(section, signal) : api.stories(section, signal)),
+    `${kind}:${section}`,
+  );
   return (
     <>
       <div>
         <h1 className="page-title">{title}</h1>
         <p className="page-intro">{t(kind === "digest" ? "digestIntro" : "storiesIntro")}</p>
       </div>
+      <SectionFilter current={section} />
       <Show state={state} retry={reload}>
         {(data) =>
           data.stories.length === 0 ? (
-            <p className="state">{t("empty")}</p>
+            <p className="state">
+              {section === "world" ? t("empty") : t("emptySection", { section: t(`section_${section}`) })}
+            </p>
           ) : (
             <>
               <ul className="items">

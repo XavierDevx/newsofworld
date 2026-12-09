@@ -11,7 +11,7 @@ The product's job is to let someone understand a story and check where each stat
 Principles:
 
 1. **Text is the interface.** Headlines and summaries are set like a book page; controls are small and recede.
-2. **One column.** One thing to read at a time, on every screen size. No sidebars, no dashboards, no card grids.
+2. **One thing to read at a time.** Reading is one column on every screen size, and nothing competes with it: no dashboards, no card grids, no sidebar of widgets. On a wide screen (section 4) a list uses columns so the page is not mostly empty, and the story keeps its reading column with the sources panel beside it. *(Amended with the wide-screen layout; confirmed by Javier 2026-12-09.)*
 3. **Provenance is visible but quiet.** Every claim ends with its source markers; a claim without a source says so in plain words. This is the one distinctive element of the interface (section 5.3).
 4. **Fewer elements, not more styling.** Before adding a border, a badge or an icon, remove something else.
 5. **Calm.** No entrance animations, no autoplay, no infinite scroll (the product rule: lists end, stories show 3 to 5 antecedents and an end of the road).
@@ -106,7 +106,12 @@ Scale (ratio about 1.2, in `rem`, so the reader's font-size setting is respected
 
 ## 4. Layout
 
-Mobile first (it ships as a PWA). The same single column from a phone to a desktop; on a wide screen the column stays centred at its measure and the rest is empty `base`. The emptiness is deliberate.
+Mobile first (it ships as a PWA). A phone has one column. **On a wide screen (amended 2026-12-09 at Javier's request: the single centred column left the desktop mostly empty; confirmed by Javier 2026-12-09):** the lists use the width and the reading pages keep their measure.
+
+- From 64 rem (1024 px): the page is up to 72 rem wide; the Digest and Stories lists and the Sources profiles are in two columns, with a hairline under every item; a story is its claims in a 38 rem reading column with the Sources panel beside it (sticky below the header). From 90 rem (1440 px): the lists and profiles are in three columns, up to 86 rem.
+- The reading measure is not given up: claims stay at 38 rem at most, and the reader and Settings stay at 36 rem, centred, at every width.
+- The order in the document never changes (claims, then their sources, then other coverage): only the placement does, so a screen reader and the keyboard order are the same as on a phone.
+- Lists read left to right, then down: the ranking is by row. There is no master-detail pane and no cards.
 
 ```
 ┌────────────────────────────────────────┐
@@ -142,7 +147,7 @@ Story page:
 ```
 
 - Spacing on a 4 px base; the vertical rhythm between list items is 24 px, inside an item 8 px.
-- Tap targets 44 px at least for controls (navigation, buttons, choices, the list item as one block). Links inside a list of sources are at least 24 px tall, and the citation marker `[n]` inside a paragraph is about 28 px wide and a line tall: WCAG 2.2 AA (2.5.8), because a 44 px marker would overlap the next line of the prose. *(Amended after the front-end review; Javier to confirm.)*
+- Tap targets 44 px at least for controls (navigation, buttons, choices, the list item as one block). Links inside a list of sources are at least 24 px tall, and the citation marker `[n]` inside a paragraph is about 28 px wide and a line tall: WCAG 2.2 AA (2.5.8), because a 44 px marker would overlap the next line of the prose. *(Amended after the front-end review; confirmed by Javier 2026-12-09.)*
 - No images in lists. A story has no thumbnail; the product reads text.
 - Header: Digest, Stories, Sources, Settings. Nothing else. Settings is a page, not a menu (section 9.1).
 
@@ -171,6 +176,9 @@ Article text from reader mode, in `s1` serif at the same measure. A single line 
 ### 5.7 Empty and error states
 Say what happened and what to do, in one or two sentences, no apology, no illustration. "No stories in the last 24 hours. Check again later." / "Could not load stories. Try again." with a retry action.
 
+### 5.8 Section filter (Task 13 and 14; Javier asked for the sections, the form was confirmed by him on 2026-12-09)
+A row of plain links under the page title of the Digest and Stories pages: World, Chile, Business, Technology, Health, Film & TV, Sports (Mundo, Chile, Negocios, Tecnología, Salud, Cine y TV, Deportes). World is every story except sport, which lives only in Sports (Javier, Task 14); Chile keeps its own sport. Each has a hairline `border` and the `text-2` colour; the current one is `accent`, semibold and with an `accent` border, and carries `aria-current="page"`. Not a second navigation bar and not a drop-down: it is a filter of the list below it, so it sits with the list, not in the header (the header stays Digest, Stories, Sources, Settings). Links, not buttons, because the choice lives in the address (`?s=business`) and survives a reload and the back button. Same 44 px tap height as the header links. An empty section uses the empty-state sentence of 5.7 with the section named ("No stories in Health for this period."). Choosing a section keeps the other query parameters and the keyboard focus on the link that was activated; an unknown `?s=` is replaced by the canonical address.
+
 ## 6. What is taken from Fluent, and what is not
 
 Taken: layered surfaces (`base`, `surface`, `sunken`); a translucent sticky header (a light `backdrop-filter` blur over `surface`, the only "acrylic" in the product); rounded corners (4 px on controls, 8 px on panels, nothing larger); a clear 2 px focus ring in `accent`; short decelerating motion; the system typeface.
@@ -198,7 +206,7 @@ Sentence case, plain verbs, specific. Name things as people understand them ("so
 Two independent settings, both on the Settings page, both stored on the device (no account):
 
 - **Interface language:** English or Spanish. It changes every label, message and date format, and nothing else.
-- **News languages:** English, Spanish, or both. It decides which articles and stories are shown, **whatever the interface language is**: someone can read the interface in Spanish and receive English news, or the reverse.
+- **News languages:** English, Spanish, or both. It decides which articles and stories are shown, **whatever the interface language is**: someone can read the interface in Spanish and receive English news, or the reverse. The registry also holds seven Portuguese-language outlets (Brazil and Portugal; Task 13, beyond the literal English and Spanish request): the filter has no place for `pt` yet, so when it is built Javier decides whether Portuguese is a third choice or the entries are dropped.
 
 Rules for the front end: every translated string comes from one catalogue per language (no copy inside components); each headline, summary and claim carries a `lang` attribute with the language of that text, so a screen reader pronounces it correctly and the browser picks hyphenation and a fallback face; the default interface language follows the browser, the default news languages are both. Spanish copy follows the same voice rules (sentence case, plain verbs). Source Serif 4 covers both languages; a headline in another script (for example Japanese or Arabic, which the clustering can bring into a story) falls back to the system face through its `lang`.
 
@@ -223,5 +231,7 @@ A wordmark first: **NOW** set in the reading serif or drawn to match it, single 
 3. **Reading serif:** Source Serif 4, self-hosted.
 4. **Language:** interface language selectable (English or Spanish), independent of the news languages (English, Spanish, or both), section 9.1.
 5. **Theme:** follows the system; no manual control.
+6. **Section filter** (Task 13 and 14, 2026-12-09): the row of 5.8; confirmed by Javier.
+7. **Wide screens** (2026-12-09, Javier's request): columns for lists and profiles, the story's sources beside its claims, reading pages keep the measure (section 4). This reverses the original "the emptiness is deliberate"; confirmed by Javier the form.
 
 Open, outside this file: the language of the summaries (end of section 9.1) needs a task document before any work on it.

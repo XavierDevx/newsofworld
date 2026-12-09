@@ -45,7 +45,7 @@ const summary = {
   ],
 };
 
-const card = (id: number, withSummary: boolean) => ({
+export const card = (id: number, withSummary: boolean) => ({
   id,
   title: articles[0].title,
   primary_article: articles[0],

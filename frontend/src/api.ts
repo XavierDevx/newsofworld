@@ -1,3 +1,4 @@
+import type { Section } from "./lib";
 import type { ReaderPage, SourceList, StoryDetail, StoryList } from "./types";
 
 // No /api prefix on the server: the dev server and the production proxy add and strip it.
@@ -89,9 +90,14 @@ async function getJson<T>(path: string, signal?: AbortSignal, validate?: (value:
 
 const SOURCES_PAGE = 500;
 
+/** `world` is the API's default: the address stays the same as before the sections existed. */
+const withSection = (path: string, section: Section): string =>
+  section === "world" ? path : `${path}?section=${section}`;
+
 export const api = {
-  digest: (signal?: AbortSignal) => getJson<StoryList>("/digest", signal, checkList),
-  stories: (signal?: AbortSignal) => getJson<StoryList>("/stories", signal, checkList),
+  digest: (section: Section, signal?: AbortSignal) => getJson<StoryList>(withSection("/digest", section), signal, checkList),
+  stories: (section: Section, signal?: AbortSignal) =>
+    getJson<StoryList>(withSection("/stories", section), signal, checkList),
   story: (id: string, signal?: AbortSignal) =>
     getJson<StoryDetail>(`/stories/${encodeURIComponent(id)}`, signal, checkStory),
   /** Every page of the registry: the list is complete, never silently cut. */
