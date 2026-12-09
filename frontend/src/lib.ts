@@ -1,4 +1,4 @@
-import type { Article, Claim, Summary } from "./types";
+import type { Article, Claim, SourceProfile, Summary } from "./types";
 
 /** Language of the generated summaries. They are English for now; the summaries task changes this. */
 export const SUMMARY_LANG = "en";
@@ -120,4 +120,81 @@ export type Section = (typeof SECTIONS)[number];
 /** The section named by `?s=`; anything unknown (an old link, a typo) is the default. */
 export function parseSection(value: string | null): Section {
   return (SECTIONS as readonly string[]).includes(value ?? "") ? (value as Section) : "world";
+}
+
+export interface CoverageDot {
+  id: number;
+  /** 0 to 100 along the shared time axis */
+  at: number;
+  /** the article is credited to a wire agency: a republished wire, not the outlet's own text */
+  wire: boolean;
+}
+
+export interface CoverageRow {
+  source: SourceProfile;
+  /** ms after the story's first report */
+  offsetMs: number;
+  dots: CoverageDot[];
+}
+
+export interface Coverage {
+  rows: CoverageRow[];
+  startMs: number;
+  endMs: number;
+  /** outlets beyond the cap, not drawn */
+  hidden: number;
+  hasWire: boolean;
+}
+
+export const COVERAGE_ROWS = 10;
+
+/**
+ * How a story's coverage spread: the dated articles grouped by outlet on one time axis (DESIGN.md
+ * 5.12). Undated articles are left out. Null when there is nothing to show: fewer than two outlets
+ * with a dated article, or every article at the same instant.
+ */
+export function coverageOf(articles: Article[]): Coverage | null {
+  const dated = articles
+    .map((a) => ({ a, ms: a.published_at ? Date.parse(a.published_at) : Number.NaN }))
+    .filter((x) => Number.isFinite(x.ms))
+    .sort((x, y) => x.ms - y.ms || x.a.id - y.a.id);
+  const outlets = new Set(dated.map((x) => x.a.source.id));
+  if (outlets.size < 2) return null;
+  const startMs = dated[0].ms;
+  const endMs = dated[dated.length - 1].ms;
+  if (endMs === startMs) return null;
+  const rows = new Map<string, CoverageRow>();
+  for (const { a, ms } of dated) {
+    const row = rows.get(a.source.id) ?? { source: a.source, offsetMs: ms - startMs, dots: [] };
+    row.dots.push({ id: a.id, at: ((ms - startMs) / (endMs - startMs)) * 100, wire: Boolean(a.agency) });
+    rows.set(a.source.id, row);
+  }
+  const all = [...rows.values()]; // insertion order = order of first article
+  const shown = all.slice(0, COVERAGE_ROWS);
+  return {
+    rows: shown,
+    startMs,
+    endMs,
+    hidden: all.length - shown.length,
+    hasWire: shown.some((r) => r.dots.some((d) => d.wire)),
+  };
+}
+
+/** "35 min", "2 h", "2 h 10 min", "3 d": a span of time, the same in English and Spanish. */
+export function formatSpan(ms: number): string {
+  const minutes = Math.max(0, Math.round(ms / 60000));
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`;
+  return `${Math.round(hours / 24)} d`;
+}
+
+/** A moment as "9 Dec, 13:34" in the interface language. */
+export function formatMoment(ms: number, lang: string): string {
+  return new Intl.DateTimeFormat(lang, {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(ms));
 }

@@ -586,3 +586,196 @@ test("the palettes follow the system setting", async ({ browser }) => {
     await context.close();
   }
 });
+
+test.describe("header, theme button and footer", () => {
+  const ROUTES = ["/", "/stories", "/sources", "/story/1", "/settings", "/read?url=https%3A%2F%2Fnews.example%2F3"];
+  const many = { "/digest": () => ({ status: 200, body: { stories: Array.from({ length: 12 }, (_, i) => card(i + 1, false)), end: true } }) };
+
+  test("the header is in the same place on every route and width", async ({ page }) => {
+    for (const width of [1920, 1440, 1280, 800, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const seen = new Set<string>();
+      for (const path of ROUTES) {
+        await page.goto(path);
+        await expect(page.locator(".header")).toBeVisible();
+        seen.add(
+          await page.evaluate(() => {
+            const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+            const logo = Array.from(document.querySelectorAll(".logo svg")).find((el) => getComputedStyle(el).display !== "none")!.getBoundingClientRect(); // the one on screen
+            return [Math.round(logo.x), Math.round(r(".nav").right), Math.round(r(".theme-button").right), Math.round(r(".header").height)].join(",");
+          }),
+        );
+      }
+      expect(seen.size, `${width}px: ${[...seen].join(" | ")}`).toBe(1);
+    }
+  });
+
+  test("the header is sticky at every width, a phone included, and stays one row", async ({ page }) => {
+    await mockApi(page, many);
+    for (const [width, lang] of [[1440, "English"], [390, "English"], [360, "Español"], [360, "English"]] as const) {
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto("/settings");
+      await page.getByLabel(lang).check();
+      await page.goto("/");
+      await expect(page.locator(".items > li")).toHaveCount(12);
+      const before = await page.locator(".header").boundingBox();
+      await page.evaluate(() => window.scrollTo(0, 600));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+      const after = await page.locator(".header").boundingBox();
+      expect(after!.y, `${width} ${lang}: still at the top after scrolling`).toBe(0);
+      expect(after!.height).toBe(before!.height);
+      expect(after!.height, `${width} ${lang}: one row`).toBeLessThan(70);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test("a phone shows the mark alone and a desktop the wordmark, never both", async ({ page }) => {
+    const visible = () => page.evaluate(() => Array.from(document.querySelectorAll(".logo svg")).filter((el) => getComputedStyle(el).display !== "none").map((el) => el.getAttribute("class")));
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto("/");
+    expect(await visible()).toEqual(["logo-mark"]);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    expect(await visible()).toEqual(["logo-word"]);
+  });
+
+  test("the theme button cycles system, light and dark, announces it, and the choice survives a reload", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/");
+    const button = page.getByRole("button", { name: /^Theme:/ });
+    const html = page.locator("html");
+    const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await expect(button).toHaveAccessibleName("Theme: system. Switch to light");
+    await expect(page.getByRole("status")).toHaveText(""); // nothing announced on load
+    expect(await background()).toBe("rgb(242, 237, 224)");
+
+    await button.click();
+    await expect(button).toHaveAccessibleName("Theme: light. Switch to dark");
+    await expect(page.getByRole("status")).toHaveText("Theme: light");
+    await button.click();
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    expect(await background()).toBe("rgb(30, 30, 30)"); // dark on a light system
+    await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute("content", "#1E1E1E");
+
+    await page.reload();
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    expect(await background()).toBe("rgb(30, 30, 30)");
+    await expect(page.getByRole("button", { name: "Theme: dark. Switch to system" })).toBeVisible();
+
+    await page.getByRole("button", { name: /^Theme:/ }).click(); // back to the system
+    await expect(html).not.toHaveAttribute("data-theme", /.*/);
+    expect(await background()).toBe("rgb(242, 237, 224)");
+    await page.emulateMedia({ colorScheme: "dark" });
+    expect(await background()).toBe("rgb(30, 30, 30)"); // and the system setting is followed again
+  });
+
+  test("light forced on a dark system, and the two ways to dark give the same palette", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto("/");
+    const tokens = () =>
+      page.evaluate(() => {
+        const style = getComputedStyle(document.documentElement);
+        return ["--base", "--surface", "--sunken", "--border", "--border-strong", "--text", "--text-2", "--text-3", "--accent", "--accent-hover", "--no-source", "--error"].map((n) => style.getPropertyValue(n).trim());
+      });
+    const bySystem = await tokens();
+    await page.getByRole("button", { name: /^Theme:/ }).click(); // light
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(242, 237, 224)");
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.getByRole("button", { name: /^Theme:/ }).click(); // dark, chosen
+    expect(await tokens()).toEqual(bySystem);
+  });
+
+  test("keyboard order is logo, links, theme button", async ({ page }) => {
+    await page.goto("/");
+    await page.keyboard.press("Tab"); // skip link
+    const names: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press("Tab");
+      names.push(await page.evaluate(() => (document.activeElement as HTMLElement).getAttribute("aria-label") ?? document.activeElement!.textContent ?? ""));
+    }
+    expect(names.slice(0, 4)).toEqual(["NOW", "Digest", "Stories", "Sources"]);
+    expect(names[4]).toBe("Settings");
+    expect(names[5]).toMatch(/^Theme:/);
+  });
+
+  test("every page ends with the licences and a link to the repository, at the bottom of the window", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    for (const path of ROUTES) {
+      await page.goto(path);
+      const footer = page.getByRole("contentinfo");
+      await expect(footer).toBeVisible();
+      await expect(footer.getByRole("link", { name: "PolyForm Noncommercial 1.0.0" })).toHaveAttribute("href", "https://polyformproject.org/licenses/noncommercial/1.0.0/");
+      await expect(footer.getByRole("link", { name: "CC BY-NC-SA 4.0" })).toHaveAttribute("href", "https://creativecommons.org/licenses/by-nc-sa/4.0/");
+      const github = footer.getByRole("link", { name: /^GitHub/ });
+      await expect(github).toHaveAttribute("href", "https://github.com/XavierDevx/newsofworld");
+      await expect(github).toHaveAttribute("target", "_blank");
+      await expect(github).toHaveAttribute("rel", "noopener noreferrer");
+      await expect(github).toHaveAccessibleName("GitHub (opens in a new tab)");
+    }
+    // a short page does not leave the footer in the middle of the screen
+    await page.goto("/settings");
+    const box = await page.getByRole("contentinfo").boundingBox();
+    expect(Math.round(box!.y + box!.height)).toBe(900);
+    // the footer has the width of the header
+    const widths = await page.evaluate(() => [".header-inner", ".footer-inner"].map((s) => Math.round(document.querySelector(s)!.getBoundingClientRect().width)));
+    expect(widths[0]).toBe(widths[1]);
+  });
+
+  test("the footer and the button are in the interface language", async ({ page }) => {
+    await page.goto("/settings");
+    await page.getByLabel("Español").check();
+    await page.goto("/");
+    await expect(page.getByRole("contentinfo").getByText("Código:")).toBeVisible();
+    await expect(page.getByRole("contentinfo").getByText("Documentación y registro de fuentes:")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Tema: sistema. Cambiar a claro" })).toBeVisible();
+  });
+});
+
+test.describe("coverage timeline", () => {
+  test("shows one row per outlet on a shared time axis, with the wire credit as a hollow dot", async ({ page }) => {
+    await page.goto("/story/1");
+    const section = page.getByRole("region", { name: "How the coverage spread" });
+    await expect(section).toBeVisible();
+    await expect(section.getByText("3 outlets reported it over 2 h 10 min.")).toBeVisible();
+    const rows = section.locator(".rows > li");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toContainText("Wire One");
+    await expect(rows.nth(0)).toContainText("first report, 2 articles");
+    await expect(rows.nth(1)).toContainText("Paper Two");
+    await expect(rows.nth(1)).toContainText("+35 min");
+    await expect(rows.nth(2)).toContainText("Open Three");
+    await expect(rows.nth(2)).toContainText("+2 h 10 min");
+    await expect(section.locator(".dot")).toHaveCount(4);
+    await expect(section.locator(".dot.wire")).toHaveCount(1); // the article credited to Reuters
+    await expect(section.getByText("A hollow dot is an article credited to a wire agency.")).toBeVisible();
+    // the dots sit along the axis in proportion to time (their centres)
+    const lefts = await section.locator(".track").evaluateAll((tracks) =>
+      tracks.map((track) => {
+        const width = track.getBoundingClientRect().width;
+        return Array.from(track.querySelectorAll(".dot")).map((d) => Math.round(((d.getBoundingClientRect().x + 5 - track.getBoundingClientRect().x) / width) * 100));
+      }),
+    );
+    expect(lefts.map((row) => row.length)).toEqual([2, 1, 1]);
+    expect(lefts[0][0]).toBeLessThanOrEqual(1);
+    expect(Math.abs(lefts[0][1] - 46)).toBeLessThanOrEqual(2); // 07:00 in 06:00-08:10 is 60 of 130 minutes
+    expect(Math.abs(lefts[1][0] - 27)).toBeLessThanOrEqual(2); // 06:35 is 35 of 130
+    expect(lefts[2][0]).toBeGreaterThanOrEqual(99);
+    // each outlet name links to its profile
+    await expect(rows.nth(1).getByRole("link", { name: "Paper Two" })).toHaveAttribute("href", "/sources#paper");
+  });
+
+  test("is not drawn when a story has a single outlet", async ({ page }) => {
+    await page.goto("/story/6"); // one article
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("region", { name: "How the coverage spread" })).toHaveCount(0);
+  });
+
+  test("is in Spanish and does not overflow a phone", async ({ page }) => {
+    await page.goto("/settings");
+    await page.getByLabel("Español").check();
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto("/story/1");
+    await expect(page.getByRole("region", { name: "Cómo se propagó la cobertura" })).toBeVisible();
+    await expect(page.getByText("3 medios la informaron en 2 h 10 min.")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+});

@@ -28,8 +28,27 @@
   --ease: cubic-bezier(0.1, 0.9, 0.2, 1);
 }
 
+/* The dark palette is written twice on purpose (a custom property cannot hold a block): once for a
+   person who chose dark with the theme button, once for a system set to dark when nothing is chosen.
+   A test keeps the two in step. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --base: #1e1e1e;
+  --surface: #272727;
+  --sunken: #313131;
+  --border: #434343;
+  --border-strong: #7a7a7a;
+  --text: #e6e6e6;
+  --text-2: #b0b0b0;
+  --text-3: #919191;
+  --accent: #8fb3d4;
+  --accent-hover: #b0cbe3;
+  --no-source: #d9b061;
+  --error: #e8938a;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     color-scheme: dark;
     --base: #1e1e1e;
     --surface: #272727;
@@ -123,15 +142,19 @@ a:hover {
   border-bottom: 1px solid var(--border);
 }
 
-.header-inner {
+/* One width for the header and the footer on every page (DESIGN.md 5.9): the page under them may be
+   narrower, they never move. */
+.header-inner,
+.footer-inner {
   max-width: 36rem;
   margin: 0 auto;
   padding: 0.5rem 1rem;
+}
+
+.header-inner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .logo {
@@ -148,10 +171,14 @@ a:hover {
   display: block;
 }
 
+.logo .logo-mark {
+  display: none; /* the phone header shows the mark alone */
+}
+
 .nav {
   display: flex;
   gap: 0.25rem;
-  flex-wrap: wrap;
+  margin-left: auto;
 }
 
 .nav a {
@@ -206,7 +233,16 @@ a:hover {
   border-color: var(--accent);
 }
 
+.app {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
 .page {
+  flex: 1 0 auto;
+  width: 100%;
   overflow-wrap: anywhere; /* a title or URL without spaces must not widen the page */
   hyphens: auto;
   max-width: 36rem;
@@ -494,23 +530,46 @@ legend {
   }
 }
 
-/* A phone: the header scrolls away instead of keeping two rows on screen. */
-@media (max-width: 30rem) {
-  .header {
-    position: static;
+/* A phone (DESIGN.md 5.9): the header stays sticky and on ONE row. The wordmark does not fit next to
+   four links and the theme button, so the logo is its mark and the links tighten. */
+@media (max-width: 36rem) {
+  .header-inner {
+    padding: 0.5rem 0.75rem;
+    gap: 0.25rem;
+  }
+  .logo .logo-word {
+    display: none;
+  }
+  .logo .logo-mark {
+    display: block;
+  }
+  .logo svg {
+    height: 1.5rem;
   }
   .nav {
     gap: 0;
   }
   .nav a {
-    padding: 0 0.5rem;
+    padding: 0 0.25rem;
+    font-size: var(--s-1);
+  }
+}
+
+/* Under about 370 px one row cannot hold the links and the button: two rows, still sticky. */
+@media (max-width: 23rem) {
+  .header-inner {
+    flex-wrap: wrap;
+  }
+  .theme-button {
+    margin-left: auto; /* alone on the second row, at the right where it is on the first */
   }
 }
 
 /* A wide screen (DESIGN.md 4): lists in columns, the story's sources beside the claims. Reading
    pages (the reader, settings) keep the measure. The order in the document does not change. */
 @media (min-width: 64rem) {
-  .header-inner[data-layout],
+  .header-inner,
+  .footer-inner,
   .page[data-layout] {
     max-width: 72rem;
   }
@@ -569,14 +628,15 @@ legend {
     overflow-y: auto;
   }
 
+  /* the sections after the claims (coverage timeline, other coverage) stack in the claims column */
   .page[data-layout="story"] > .section {
     grid-column: 1;
-    grid-row: 2;
   }
 }
 
 @media (min-width: 90rem) {
-  .header-inner[data-layout="list"],
+  .header-inner,
+  .footer-inner,
   .page[data-layout="list"] {
     max-width: 86rem;
   }
@@ -585,4 +645,135 @@ legend {
   .page[data-layout="list"] .profiles {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Theme button: an icon at the end of the header, quiet until hovered. */
+.theme-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  padding: 0;
+  color: var(--text-2);
+  background: transparent;
+  border-color: transparent;
+}
+
+.theme-button:hover {
+  color: var(--text);
+  border-color: transparent;
+}
+
+/* Footer: licences and the repository, same width as the header. */
+.footer {
+  border-top: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: var(--s-1);
+}
+
+.footer-inner {
+  padding-top: 1rem;
+  padding-bottom: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.licenses > * + * {
+  margin-top: 0.25rem;
+}
+
+.button.github {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-decoration: none;
+}
+
+.button.github:hover {
+  background: var(--sunken);
+  color: var(--text);
+  border-color: var(--text-2);
+}
+
+/* Coverage timeline (DESIGN.md 5.12): a row per outlet on one time axis; dots are decoration. */
+.timeline > * + * {
+  margin-top: 0.5rem;
+}
+
+.timeline .rows {
+  margin-top: 0.75rem;
+}
+
+.timeline .rows > li,
+.timeline .axis {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 11rem) minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.timeline .rows > li {
+  padding: 0.375rem 0;
+}
+
+.timeline .who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--s-1);
+}
+
+.timeline .when {
+  color: var(--text-3);
+}
+
+.timeline .track {
+  position: relative;
+  height: 1.25rem;
+  margin: 0 0.4rem;
+}
+
+.timeline .track::before {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  border-top: 1px solid var(--border-strong);
+}
+
+.timeline .dot {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--at) * 1%);
+  width: 0.625rem;
+  height: 0.625rem;
+  margin: -0.3125rem 0 0 -0.3125rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.timeline .dot.wire {
+  background: var(--base);
+  border: 2px solid var(--accent);
+}
+
+.timeline .ends {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0.4rem; /* the labels start and end where the track does */
 }

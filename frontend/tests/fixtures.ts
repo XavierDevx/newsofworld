@@ -30,11 +30,14 @@ export const wire = profile("wire", "Wire One");
 export const paper = profile("paper", "Paper Two", { language: "es", type: "private" });
 export const open = profile("open", "Open Three", { access_policy: "reader_transient" });
 
+// Different times so the coverage timeline has something to draw; article 3 is credited to an agency.
+const at = (a: ReturnType<typeof article>, published_at: string, agency: string | null = null) => ({ ...a, published_at, agency });
+
 export const articles = [
-  article(1, "Quake hits the coast", wire),
-  article(2, "Un sismo sacude la costa", paper),
-  article(3, "Coastal towns assess damage", open),
-  article(4, "Unrelated coverage", wire),
+  at(article(1, "Quake hits the coast", wire), "2026-12-09T06:00:00Z"),
+  at(article(2, "Un sismo sacude la costa", paper), "2026-12-09T06:35:00Z"),
+  at(article(3, "Coastal towns assess damage", open), "2026-12-09T08:10:00Z", "Reuters"),
+  at(article(4, "Unrelated coverage", wire), "2026-12-09T07:00:00Z"),
 ];
 
 const summary = {

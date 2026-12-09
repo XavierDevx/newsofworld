@@ -2,7 +2,9 @@ import { useEffect, useRef } from "react";
 import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
 import { useI18n } from "../i18n";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { Footer } from "./Footer";
 import { Logo } from "./Logo";
+import { ThemeButton } from "./ThemeButton";
 
 /** On a route change: back to the top and focus on the page, so keyboard and screen-reader users start there. */
 function RouteChange() {
@@ -32,14 +34,15 @@ export function Layout() {
   const { pathname, search } = useLocation();
   const layout = layoutOf(pathname);
   return (
-    <>
+    <div className="app">
       <a className="skip" href="#content">
         {t("skip")}
       </a>
       <header className="header">
-        <div className="header-inner" data-layout={layout}>
+        <div className="header-inner">
           <Link className="logo" to="/" aria-label="NOW">
             <Logo />
+            <Logo mark />
           </Link>
           <nav className="nav" aria-label={t("navLabel")}>
             <NavLink to="/" end>
@@ -49,6 +52,7 @@ export function Layout() {
             <NavLink to="/sources">{t("navSources")}</NavLink>
             <NavLink to="/settings">{t("navSettings")}</NavLink>
           </nav>
+          <ThemeButton />
         </div>
       </header>
       <RouteChange />
@@ -57,6 +61,7 @@ export function Layout() {
           <Outlet />
         </ErrorBoundary>
       </main>
-    </>
+      <Footer />
+    </div>
   );
 }

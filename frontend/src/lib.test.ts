@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { citedSources, claimSources, paragraphs, parseSection, readStored, relativeTime, resolveLanguage, safeDecode, safeHttpUrl, SECTIONS, writeStored } from "./lib";
+import { citedSources, claimSources, COVERAGE_ROWS, coverageOf, formatSpan, paragraphs, parseSection, readStored, relativeTime, resolveLanguage, safeDecode, safeHttpUrl, SECTIONS, writeStored } from "./lib";
 import type { Article, Summary } from "./types";
 
 const art = (id: number): Article => ({
@@ -135,5 +135,60 @@ describe("parseSection", () => {
   it("accepts every section and nothing else", () => {
     for (const section of SECTIONS) expect(parseSection(section)).toBe(section);
     for (const bad of [null, "", "sports", "CHILE", "world ", "__proto__", "constructor"]) expect(parseSection(bad)).toBe("world");
+  });
+});
+
+describe("coverageOf", () => {
+  const at = (id: number, source: string, iso: string | null, agency: string | null = null): Article => ({
+    ...art(id),
+    published_at: iso,
+    agency,
+    source: { id: source, name: source, country: null, language: null, type: null, access_policy: "link_only", profile_available: true },
+  });
+
+  it("groups by outlet in order of first article, on a 0 to 100 axis", () => {
+    const c = coverageOf([
+      at(1, "b", "2026-12-09T08:00:00Z"),
+      at(2, "a", "2026-12-09T06:00:00Z"),
+      at(3, "a", "2026-12-09T07:00:00Z", "Reuters"),
+    ])!;
+    expect(c.rows.map((r) => r.source.id)).toEqual(["a", "b"]);
+    expect(c.rows[0].offsetMs).toBe(0);
+    expect(c.rows[1].offsetMs).toBe(2 * 3600 * 1000);
+    expect(c.rows[0].dots.map((d) => [d.id, Math.round(d.at), d.wire])).toEqual([[2, 0, false], [3, 50, true]]);
+    expect(c.rows[1].dots[0].at).toBe(100);
+    expect(c.hasWire).toBe(true);
+    expect(c.endMs - c.startMs).toBe(2 * 3600 * 1000);
+  });
+
+  it("is null when there is nothing to show", () => {
+    expect(coverageOf([])).toBeNull();
+    expect(coverageOf([at(1, "a", "2026-12-09T06:00:00Z"), at(2, "a", "2026-12-09T07:00:00Z")])).toBeNull(); // one outlet
+    expect(coverageOf([at(1, "a", "2026-12-09T06:00:00Z"), at(2, "b", "2026-12-09T06:00:00Z")])).toBeNull(); // no span
+    expect(coverageOf([at(1, "a", "2026-12-09T06:00:00Z"), at(2, "b", null)])).toBeNull(); // undated articles do not count
+    expect(coverageOf([at(1, "a", "2026-12-09T06:00:00Z"), at(2, "b", "not a date")])).toBeNull();
+  });
+
+  it("draws at most COVERAGE_ROWS outlets and counts the rest", () => {
+    const articles = Array.from({ length: COVERAGE_ROWS + 3 }, (_, i) => at(i + 1, `s${i}`, `2026-12-09T0${i % 10}:00:00Z`));
+    const c = coverageOf(articles)!;
+    expect(c.rows).toHaveLength(COVERAGE_ROWS);
+    expect(c.hidden).toBe(3);
+  });
+
+  it("does not report a wire key when no shown article is credited", () => {
+    const c = coverageOf([at(1, "a", "2026-12-09T06:00:00Z"), at(2, "b", "2026-12-09T07:00:00Z")])!;
+    expect(c.hasWire).toBe(false);
+  });
+});
+
+describe("formatSpan", () => {
+  it("reads minutes, hours and days", () => {
+    expect(formatSpan(0)).toBe("0 min");
+    expect(formatSpan(35 * 60000)).toBe("35 min");
+    expect(formatSpan(60 * 60000)).toBe("1 h");
+    expect(formatSpan(130 * 60000)).toBe("2 h 10 min");
+    expect(formatSpan(47 * 3600000)).toBe("47 h");
+    expect(formatSpan(72 * 3600000)).toBe("3 d");
   });
 });

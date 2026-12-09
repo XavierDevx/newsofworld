@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
+import { CoverageTimeline } from "../components/CoverageTimeline";
 import { Show } from "../components/Remote";
 import { useI18n } from "../i18n";
 import { SUMMARY_LANG, citedSources, claimSources, relativeTime, safeHttpUrl } from "../lib";
@@ -126,6 +127,8 @@ function StoryBody({ story }: { story: StoryDetail }) {
           </ol>
         </section>
       )}
+
+      <CoverageTimeline articles={story.articles} />
 
       {other.length > 0 && (
         <section className="section" aria-labelledby="other-h">

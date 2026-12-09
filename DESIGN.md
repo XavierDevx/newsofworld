@@ -18,7 +18,7 @@ Principles:
 
 ## 2. Colour **(Javier: two palettes, cream and grey)**
 
-Two palettes, chosen **only by the system setting** (`prefers-color-scheme`); there is no theme control in the interface **(Javier)**. Tokens are named by role, never by colour, so a component never says "cream".
+Two palettes, chosen by the system setting (`prefers-color-scheme`) unless the person picks one with the theme button of the header (5.10) **(Javier: first no control at all; on 2026-12-09 he asked for the button)**. Tokens are named by role, never by colour, so a component never says "cream".
 
 ### 2.1 Light: Crema
 
@@ -179,6 +179,18 @@ Say what happened and what to do, in one or two sentences, no apology, no illust
 ### 5.8 Section filter (Task 13 and 14; Javier asked for the sections, the form was confirmed by him on 2026-12-09)
 A row of plain links under the page title of the Digest and Stories pages: World, Chile, Business, Technology, Health, Film & TV, Sports (Mundo, Chile, Negocios, Tecnología, Salud, Cine y TV, Deportes). World is every story except sport, which lives only in Sports (Javier, Task 14); Chile keeps its own sport. Each has a hairline `border` and the `text-2` colour; the current one is `accent`, semibold and with an `accent` border, and carries `aria-current="page"`. Not a second navigation bar and not a drop-down: it is a filter of the list below it, so it sits with the list, not in the header (the header stays Digest, Stories, Sources, Settings). Links, not buttons, because the choice lives in the address (`?s=business`) and survives a reload and the back button. Same 44 px tap height as the header links. An empty section uses the empty-state sentence of 5.7 with the section named ("No stories in Health for this period."). Choosing a section keeps the other query parameters and the keyboard focus on the link that was activated; an unknown `?s=` is replaced by the canonical address.
 
+### 5.9 Header (amended 2026-12-09, Javier: the header changed behaviour between pages)
+The header is the same on every route and every width: logo at the left, the four links, then the theme button (5.10), in **one width** that does not depend on the page (the list width: 72 rem from 64 rem, 86 rem from 90 rem; narrower screens fill their width). The reader and Settings keep their 36 rem reading column *below* it; their text starts further in than the logo, which is the price of a header that never moves. It is sticky at every width, phones included. On a phone (up to 36 rem) it stays **one row** of about 60 px (the same height as on a desktop): the logo shows only its mark (the line and dot; the wordmark does not fit next to four links and a button), the links tighten (13 px type, 4 px padding, still 44 px tall) and nothing wraps. Measured with the test browser's fallback face, one row holds down to about 335 px in English and 355 px in Spanish (a 360 px phone is fine in both); on a narrower screen the header wraps to two rows (about 110 px) and stays sticky: an accepted limit. Order in the document: logo, nav, theme button.
+
+### 5.10 Theme button
+One icon button at the end of the header that cycles **system, light, dark**. The icon shows the current choice (a half-filled circle for system, a sun for light, a moon for dark); its accessible name says the current choice and what a press does ("Theme: dark. Switch to system"), and a visually hidden live region announces the new choice after a press. 44 px square, the same focus ring as the links. The choice is stored on the device (`now.theme`); no choice means the system setting, as before. It sets `data-theme` on `<html>`; both palettes are the ones of section 2 and nothing else changes. A person who forces light on a dark system may see one dark frame before the script runs (the script is the bundle, because the policy forbids inline scripts).
+
+### 5.11 Footer
+Same width as the header. Two lines of licence, each with a link to the licence text (code: PolyForm Noncommercial 1.0.0; documentation and source registry: CC BY-NC-SA 4.0) and a **GitHub** link styled as a control (border, 44 px tall, the GitHub mark and the word) that opens the repository in a new tab, with a visually hidden "(opens in a new tab)". It sits at the bottom of the page (a short page does not leave it in the middle of the screen) and is in the document after the main content. No other links.
+
+### 5.12 Coverage timeline (story page)
+A section between the sources panel and "Other coverage", titled "How the coverage spread". One row per outlet, ordered by its first article: the outlet's name, the time of its first article after the story's first report ("first report", "+35 min", "+2 h 10 min"), and a track on a shared time axis with a dot per article. A **hollow dot** is an article credited to a wire agency (the republished wire); a filled dot is the outlet's own text; a one-line key says so only when a hollow dot is present. The axis ends are labelled with the time of the first and the last article. It uses only what the story already carries (outlet, time, agency), so it shows how the news spread and not its antecedents (that is Phase 2). Shown only when at least two outlets have a dated article and the span is not zero; at most 10 outlets, with "and N more". The dots are decoration: each row's text carries the same facts for a screen reader. 
+
 ## 6. What is taken from Fluent, and what is not
 
 Taken: layered surfaces (`base`, `surface`, `sunken`); a translucent sticky header (a light `backdrop-filter` blur over `surface`, the only "acrylic" in the product); rounded corners (4 px on controls, 8 px on panels, nothing larger); a clear 2 px focus ring in `accent`; short decelerating motion; the system typeface.
@@ -230,8 +242,9 @@ A wordmark first: **NOW** set in the reading serif or drawn to match it, single 
 2. **Accent:** desaturated slate blue, the only colour.
 3. **Reading serif:** Source Serif 4, self-hosted.
 4. **Language:** interface language selectable (English or Spanish), independent of the news languages (English, Spanish, or both), section 9.1.
-5. **Theme:** follows the system; no manual control.
+5. **Theme:** follows the system unless the person picks system, light or dark with the header button (5.10; Javier asked for the button on 2026-12-09, replacing "no manual control").
 6. **Section filter** (Task 13 and 14, 2026-12-09): the row of 5.8; confirmed by Javier.
 7. **Wide screens** (2026-12-09, Javier's request): columns for lists and profiles, the story's sources beside its claims, reading pages keep the measure (section 4). This reverses the original "the emptiness is deliberate"; confirmed by Javier the form.
+8. **Header, footer and coverage timeline** (2026-12-09, Javier's request after using the site): one header width and sticky at every width, one row on a phone (5.9); a footer with the licences and a GitHub link (5.11); a timeline of how the coverage spread on the story page (5.12), Javier's "grafo de la noticia" in the part the data supports today; the antecedent graph stays Phase 2.
 
 Open, outside this file: the language of the summaries (end of section 9.1) needs a task document before any work on it.
