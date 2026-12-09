@@ -227,3 +227,22 @@ Commits revisados: `77a46aa`, `362740f`, `ed101cd` (HEAD `ed101cd`). Método: re
 ### Resumen de la re-revisión
 
 F5, F6, F7, F11, F12, F13, F16, F17, F18 y N1-N5 están corregidos y los intenté romper sin éxito. F4, F9, F10, F14 y F15 quedan **parcialmente corregidos**. El defecto que más importa es R1: el plazo total de los lectores por streaming no se cumple con servidores que gotean, porque `iter_bytes(65536)` solo cede control cada 64 KiB (270 s medidos con un plazo de 3 s), y el limitador de tasa (R2) pierde memoria sin cota y se evade con IPv6. No encontré ninguna regresión con entrada legítima ni un bypass del guard SSRF o del token de admin.
+
+## Estado de corrección de la re-revisión (2026-12-09)
+
+Instrucción vigente: corregir todo antes de abrir una tarea nueva. Pruebas de regresión en `backend/tests/test_rereview.py`; `make check`: 206 passed, 1 skipped, 1 deselected. **Pendiente de verificación por un revisor distinto del autor.**
+
+| id | estado | qué se hizo | límite aceptado |
+|----|--------|-------------|-----------------|
+| R1 (F4, F10) | corregido | `netguard.read_body` consume `iter_raw()` (cede en cada lectura de red, no cada 64 KiB), comprueba el plazo en cada lectura y decodifica gzip/deflate él mismo con salida acotada (la bomba se corta antes de expandirse). Ambas peticiones envían `Accept-Encoding: gzip, deflate`; otro `Content-Encoding` se rechaza. Prueba con un servidor que gotea: antes 16 s colgado, ahora < 2 s. | El plazo se evalúa entre lecturas: un servidor que no envía nada se acota por el timeout por lectura (20 s en el feed), así que el exceso máximo es una lectura. |
+| R2 | corregido | `_Window` borra las claves vacías, `blocked()` ya no crea entradas, tope de 10 000 claves (se expulsa la menos reciente), y la clave agrupa IPv6 por /64. | Es por proceso y en memoria; con varios workers cada uno tiene su cuota. Quien rota entre muchos /64 distintos no queda limitado (la memoria sí). |
+| R3 (N5) | corregido en parte | Nuevo `NOW_TRUSTED_PROXY_HOPS` (por defecto 0): con n > 0 la clave es la dirección que añadió el n-ésimo proxy de confianza en `X-Forwarded-For`; sin él el encabezado se ignora. Detrás de un proxy configurado, un anónimo ya no bloquea al administrador. | Con 0 saltos detrás de un proxy, todos comparten cubo y un atacante puede bloquear 5 minutos al admin (el bloqueo aplica también al token correcto: es lo que frena la fuerza bruta). Hay que configurar los saltos al desplegar. |
+| R4 (F15) | corregido | `config.quiet_http_loggers()` deja `httpx` y `httpcore` en WARNING; lo llaman `worker.main` y `create_app_from_env`. | Un handler propio que configure esos loggers a INFO lo vuelve a abrir. |
+| R5 | corregido | `independent_source_count` colapsa textos idénticos en tiempo lineal, salta pares ya unidos y compara como máximo las `MAX_ARTICLES = 300` más tempranas. 2000 artículos distintos + 2000 idénticos: < 2 s. | En una historia con más de 300 artículos solo cuentan los 300 más tempranos (el conteo es una cota inferior). |
+| R6 | corregido | `trusted_sources` es obligatorio en `enrich_story`. | — |
+| R7 | corregido | El lector rechaza una redirección `https` → `http` del mismo host. | — |
+| R8 | corregido | `netguard` deniega además `::/96`, `fec0::/10`, `ff00::/8` y `192.88.99.0/24`. | DNS rebinding sigue abierto (aceptado). |
+| R9 (F9, F14) | corregido | La dateline exige `(Agencia)` seguida de guion, dos puntos o fin de texto (`Apple (AP) says` ya no cuenta). `amp.co.uk`, `amp.com.au` conservan su dominio (heurística de sufijo de segundo nivel bajo un código de país de dos letras). | Sin lista de sufijos públicos: un sufijo atípico (`amp.xyz.ab`) se sigue recortando; una agencia citada sin guion tras el paréntesis no se detecta. |
+| R10 | corregido | `new_stories` se calcula en un `finally` (con `rollback` previo si la etapa falló). | — |
+| R11 | corregido | `RobotsCache` guarda como máximo 1000 orígenes (se expulsa el menos reciente). | — |
+| R12 | corregido | `_claim_text` quita etiquetas y `<`/`>`. | El front sigue obligado a escapar el texto; esto es una segunda capa. |

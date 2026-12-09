@@ -16,6 +16,17 @@ TRACKING_PARAMS = {
 TRACKING_PREFIXES = ("utm_",)
 
 
+_SLD = {"co", "com", "org", "net", "gov", "edu", "ac", "or", "ne", "go", "gob", "nom"}
+
+
+def _looks_like_public_suffix(host: str) -> bool:
+    """`co.uk`, `com.au`, `gob.cl`...: a second-level label under a two-letter country code.
+    A heuristic instead of the public suffix list (which would add a dependency): it stops
+    `amp.co.uk` from becoming `co.uk`; an unknown suffix is simply left with its `amp.`."""
+    labels = host.split(".")
+    return len(labels) == 2 and labels[0] in _SLD and len(labels[1]) == 2
+
+
 def _strip_amp_path(path: str) -> str:
     segments = [s for s in path.split("/")]
     cleaned = [s for i, s in enumerate(segments) if not (s == "amp" and i > 0)]
@@ -28,8 +39,9 @@ def canonicalize_url(url: str) -> str:
     if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
         raise ValueError("not an http(s) URL with a host")
     host = parts.hostname.lower()
-    if host.startswith("amp.") and "." in host[4:]:  # amp.example.com yes, amp.org no
-        host = host[4:]
+    rest = host[4:]
+    if host.startswith("amp.") and "." in rest and not _looks_like_public_suffix(rest):
+        host = rest  # amp.example.com yes; amp.org and amp.co.uk no
     path = _strip_amp_path(parts.path)
     if len(path) > 1:
         path = path.rstrip("/")

@@ -18,7 +18,15 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from now.models import Article, RawItem, Source
-from now.netguard import BlockedAddress, assert_public_url
+from now.netguard import (
+    ACCEPT_ENCODING,
+    BlockedAddress,
+    BodyTimeout,
+    BodyTooLarge,
+    BodyUndecodable,
+    assert_public_url,
+    read_body,
+)
 from now.registry import SourceEntry
 from now.urls import canonicalize_url
 
@@ -102,6 +110,10 @@ class FeedTimeout(Exception):
     """Total time for one source above FEED_DEADLINE_S (httpx timeouts are per read)."""
 
 
+class FeedUndecodable(Exception):
+    """Unsupported or corrupt Content-Encoding."""
+
+
 @dataclass
 class Fetched:
     status_code: int
@@ -122,23 +134,25 @@ def _get_guarded(client: httpx.Client, url: str, headers: dict[str, str]) -> Fet
             if resp.is_redirect and location:
                 url = urljoin(url, location)
                 continue
-            chunks: list[bytes] = []
-            total = 0
-            for chunk in resp.iter_bytes(65536):
-                total += len(chunk)
-                if total > MAX_FEED_BYTES:
-                    raise FeedTooLarge
-                if time.monotonic() - started > FEED_DEADLINE_S:
-                    raise FeedTimeout
-                chunks.append(chunk)
-            if time.monotonic() - started > FEED_DEADLINE_S:
-                raise FeedTimeout
-            return Fetched(resp.status_code, resp.headers, b"".join(chunks))
+            try:
+                body = read_body(
+                    resp.iter_raw(),
+                    resp.headers.get("content-encoding", ""),
+                    MAX_FEED_BYTES,
+                    started + FEED_DEADLINE_S,
+                )
+            except BodyTooLarge as exc:
+                raise FeedTooLarge from exc
+            except BodyTimeout as exc:
+                raise FeedTimeout from exc
+            except BodyUndecodable as exc:
+                raise FeedUndecodable from exc
+            return Fetched(resp.status_code, resp.headers, body)
     raise BlockedAddress("too many redirects")
 
 
 def fetch_feed(source: SourceEntry, client: httpx.Client, state: FetchState | None) -> FetchResult:
-    headers = {"User-Agent": USER_AGENT}
+    headers = {"User-Agent": USER_AGENT, "Accept-Encoding": ACCEPT_ENCODING}
     if state and state.etag:
         headers["If-None-Match"] = state.etag
     if state and state.last_modified:
@@ -151,6 +165,8 @@ def fetch_feed(source: SourceEntry, client: httpx.Client, state: FetchState | No
         return FetchResult("error", error=f"response too large (> {MAX_FEED_BYTES} bytes)")
     except FeedTimeout:
         return FetchResult("error", error=f"timeout after {FEED_DEADLINE_S:.0f}s")
+    except FeedUndecodable:
+        return FetchResult("error", error="response body could not be decoded")
     except (httpx.HTTPError, httpx.InvalidURL) as exc:
         # type and host only: the message and the query string can carry tokens
         host = urlsplit(source.feed_url).hostname

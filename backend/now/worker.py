@@ -13,7 +13,7 @@ from sqlalchemy import Connection, func, select, text
 from sqlalchemy.orm import Session
 
 from now.cluster import assign_pending, embed_pending
-from now.config import Settings
+from now.config import Settings, quiet_http_loggers
 from now.db import get_engine
 from now.enrich import enrich_story
 from now.ingest import USER_AGENT, DomainLimiter, ingest_sources
@@ -118,11 +118,18 @@ def _cycle(
         )
 
     def cluster() -> None:
-        assign_pending(session)
-        report.new_stories = int(
-            session.scalar(select(func.count()).select_from(Story).where(Story.id > marks["story"]))
-            or 0
-        )
+        try:
+            assign_pending(session)
+        except Exception:
+            session.rollback()  # a failed transaction could not even run the count below
+            raise
+        finally:  # a late failure must not hide the stories already created
+            report.new_stories = int(
+                session.scalar(
+                    select(func.count()).select_from(Story).where(Story.id > marks["story"])
+                )
+                or 0
+            )
 
     def enrich() -> None:
         cutoff = datetime.now(UTC) - timedelta(hours=ENRICH_WINDOW_HOURS)
@@ -190,6 +197,7 @@ def run_cycle(settings: Settings, client: httpx.Client, provider: LLMProvider) -
 
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    quiet_http_loggers()
     try:
         provider = provider_from_env(os.environ)
     except KeyError as exc:

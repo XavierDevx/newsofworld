@@ -33,6 +33,7 @@ SIMILARITY = 0.5  # Jaccard of word 3-shingles: a rewritten lede of the same wir
 SHINGLE = 3
 BASIS_WORDS = 60  # about the first 300 characters
 MIN_SHINGLES = 5  # below this a title or stub is too short to call two texts copies
+MAX_ARTICLES = 300  # comparison is quadratic: only the earliest N articles of a story are counted
 
 
 def _shingles(a: ArticleRow) -> frozenset[str]:
@@ -54,6 +55,7 @@ def independent_source_count(articles: list[ArticleRow]) -> int:
     """Distinct origins. Articles with the same syndication key or a near-identical text are
     copies of one report; a copy group is one origin per attributed agency, else one origin
     when it spans several outlets, else the outlet itself."""
+    articles = sorted(articles, key=lambda a: (a.published_at, a.id))[:MAX_ARTICLES]
     parent = list(range(len(articles)))
 
     def find(i: int) -> int:
@@ -63,12 +65,30 @@ def independent_source_count(articles: list[ArticleRow]) -> int:
         return i
 
     shingles = [_shingles(a) for a in articles]
-    for i, a in enumerate(articles):
-        for j in range(i + 1, len(articles)):
+    # identical texts (a wire copied by dozens of outlets) merge in linear time and only one
+    # of them takes part in the pairwise comparison
+    first_with: dict[frozenset[str], int] = {}
+    reps: list[int] = []
+    for i, sh in enumerate(shingles):
+        if len(sh) >= MIN_SHINGLES and sh in first_with:
+            parent[find(i)] = find(first_with[sh])
+        else:
+            first_with.setdefault(sh, i)
+            reps.append(i)
+    for n, i in enumerate(reps):
+        a = articles[i]
+        for j in reps[n + 1 :]:
+            if find(i) == find(j):
+                continue
             b = articles[j]
             same_key = a.syndication_key is not None and a.syndication_key == b.syndication_key
             if same_key or _same_text(shingles[i], shingles[j]):
                 parent[find(j)] = find(i)
+    # copies sharing a syndication key but not a text (merged above only if they were reps)
+    by_key: dict[str, int] = {}
+    for i, a in enumerate(articles):
+        if a.syndication_key is not None:
+            parent[find(i)] = find(by_key.setdefault(a.syndication_key, i))
     groups: dict[int, list[ArticleRow]] = {}
     for i, a in enumerate(articles):
         groups.setdefault(find(i), []).append(a)

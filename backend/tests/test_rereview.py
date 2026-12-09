@@ -1,0 +1,295 @@
+"""Findings R1-R12 (and the open parts of F4, F9, F10, F14, F15) of the re-review in
+docs/revisiones/fase1-riesgo.md."""
+
+import time
+from collections.abc import Iterator
+
+import httpx
+import pytest
+from sqlalchemy import Engine
+
+from now import ingest, reader
+from now.ingest import fetch_feed
+from now.reader import ReaderFailed, fetch_reader
+from tests.helpers import make_source
+from tests.test_worker_e2e import FakeProvider as E2EProvider
+from tests.test_worker_e2e import (  # noqa: F401 - autouse embedder fixture must apply here too
+    Web,
+    concept_embedder,
+    settings_for,
+    three_sources,
+)
+
+
+class Drip(httpx.SyncByteStream):
+    """A server that sends one byte every `gap` seconds (at most `limit` bytes)."""
+
+    def __init__(self, gap: float = 0.02, limit: int = 400) -> None:
+        self.gap, self.limit = gap, limit
+
+    def __iter__(self) -> Iterator[bytes]:
+        for _ in range(self.limit):
+            time.sleep(self.gap)
+            yield b"x"
+
+
+def drip_client(**headers: str) -> httpx.Client:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(200, headers=headers, stream=Drip())
+
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+# ------------------------------------------------------------------ R1: total deadline
+
+
+def test_feed_deadline_fires_against_a_dripping_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ingest, "FEED_DEADLINE_S", 0.3)
+    start = time.monotonic()
+    res = fetch_feed(make_source(), drip_client(), None)
+    assert res.status == "error" and "timeout" in (res.error or "")
+    assert time.monotonic() - start < 2.0  # the drip alone would last 8 s
+
+
+def test_reader_deadline_fires_against_a_dripping_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(reader, "DEADLINE_S", 0.3)
+    src = make_source(access_policy="reader_transient")
+    start = time.monotonic()
+    with pytest.raises(ReaderFailed, match="timeout"):
+        fetch_reader("https://a.example/page", src, drip_client())
+    assert time.monotonic() - start < 2.0
+
+
+# ------------------------------------------------------------------ R2, R3: limiter
+
+
+def test_window_memory_is_bounded_and_lookups_create_nothing() -> None:
+    from now.api import _Window
+
+    w = _Window(5, 60.0)
+    assert not w.blocked("never-seen", 0.0) and len(w._hits) == 0
+    for i in range(_Window.MAX_KEYS + 5_000):
+        w.add(f"k{i}", 0.0)
+    assert len(w._hits) == _Window.MAX_KEYS
+    # expired keys disappear on lookup
+    assert not w.blocked("k20000", 1_000.0) and "k20000" not in w._hits
+
+
+def test_rate_key_groups_ipv6_by_64_and_normalizes() -> None:
+    from now.api import _rate_key
+
+    assert _rate_key("2001:db8:1:2::1") == _rate_key("2001:db8:1:2:ffff::9")
+    assert _rate_key("2001:db8:1:2::1") != _rate_key("2001:db8:1:3::1")
+    assert _rate_key("::ffff:203.0.113.5") == "203.0.113.5"
+    assert _rate_key("not an ip" * 50) == "invalid"
+
+
+def test_attackers_behind_a_trusted_proxy_cannot_lock_out_the_admin(engine: Engine) -> None:
+    from fastapi.testclient import TestClient
+
+    from now.api import create_app
+
+    app = create_app(engine, [], admin_token="s3cret", trusted_proxy_hops=1)
+    client = TestClient(app)
+    body = b"<opml><body></body></opml>"
+    bad = {"authorization": "Bearer nope", "x-forwarded-for": "9.9.9.9, 1.1.1.1"}
+    for _ in range(12):
+        client.post("/sources/opml", content=body, headers=bad)
+    assert client.post("/sources/opml", content=body, headers=bad).status_code == 429
+    # the same forged prefix with a different real client address is another bucket
+    good = {"authorization": "Bearer s3cret", "x-forwarded-for": "9.9.9.9, 2.2.2.2"}
+    assert client.post("/sources/opml", content=body, headers=good).status_code == 200
+
+
+def test_forwarded_for_is_ignored_without_a_trusted_proxy(engine: Engine) -> None:
+    from fastapi.testclient import TestClient
+
+    from now.api import create_app
+
+    client = TestClient(create_app(engine, [], admin_token="s3cret"))
+    body = b"<opml><body></body></opml>"
+    for i in range(10):
+        client.post(
+            "/sources/opml",
+            content=body,
+            headers={"authorization": "Bearer nope", "x-forwarded-for": f"7.7.7.{i}"},
+        )
+    rotated = {"authorization": "Bearer nope", "x-forwarded-for": "7.7.7.200"}
+    assert client.post("/sources/opml", content=body, headers=rotated).status_code == 429
+
+
+# ------------------------------------------------------------------ R4: no URLs with tokens in logs
+
+
+def test_http_loggers_do_not_print_request_urls(caplog: pytest.LogCaptureFixture) -> None:
+    import logging
+
+    from now.config import quiet_http_loggers
+
+    logging.getLogger("httpx").setLevel(logging.NOTSET)  # as basicConfig(INFO) would leave it
+    quiet_http_loggers()
+    src = make_source(feed_url="https://priv.example/feed?token=SECRET123")
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(404)))
+    with caplog.at_level(logging.INFO):
+        fetch_feed(src, client, None)
+    assert "SECRET123" not in caplog.text
+
+
+# ------------------------------------------------------------------ R5: bounded counting cost
+
+
+def _rows(n: int, text_of: "object") -> "list":
+    from datetime import UTC, datetime, timedelta
+
+    from now.trend import ArticleRow
+
+    t0 = datetime(2026, 12, 8, tzinfo=UTC)
+    return [
+        ArticleRow(i, f"s{i}", f"Title {i}", text_of(i), t0 + timedelta(seconds=i), None, None)  # type: ignore[operator]
+        for i in range(n)
+    ]
+
+
+def test_counting_stays_fast_for_huge_stories() -> None:
+    from now.trend import MAX_ARTICLES, independent_source_count
+
+    start = time.perf_counter()
+    distinct = independent_source_count(
+        _rows(2000, lambda i: f"alpha{i} beta{i} gamma{i} delta{i} epsilon{i} zeta{i} eta{i} x")
+    )
+    same = independent_source_count(
+        _rows(2000, lambda i: "the very same wire text copied by every single outlet today ok")
+    )
+    assert time.perf_counter() - start < 2.0
+    assert distinct == MAX_ARTICLES  # only the earliest N are compared
+    assert same == 1  # copies of one text collapse into one origin
+
+
+# ------------------------------------------------------------------ R6, R7
+
+
+def test_enrich_story_requires_the_trusted_sources_argument() -> None:
+    from now.enrich import enrich_story
+
+    with pytest.raises(TypeError):
+        enrich_story(None, None, 1)  # type: ignore[call-arg, arg-type]
+
+
+def test_reader_refuses_an_https_to_http_downgrade_on_the_same_host() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if request.url.scheme == "https":
+            return httpx.Response(301, headers={"location": "http://a.example/page"})
+        return httpx.Response(200, text="<html><body><p>plain</p></body></html>")
+
+    src = make_source(access_policy="reader_transient")
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    with pytest.raises(reader.ReaderRefused, match="downgrade"):
+        fetch_reader("https://a.example/page", src, client)
+
+
+# ------------------------------------------------------------------ R8, R9
+
+
+@pytest.mark.parametrize(
+    "address", ["ff02::1", "fec0::1", "::127.0.0.1", "::10.0.0.1", "::7f00:1", "192.88.99.1"]
+)
+def test_netguard_rejects_unroutable_ranges(address: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    from now import netguard
+
+    family = 10 if ":" in address else 2
+    monkeypatch.setattr(netguard, "getaddrinfo", lambda host: [(family, 1, 6, "", (address, 0))])
+    assert netguard.is_public_host("h.example") is False
+
+
+def test_netguard_still_accepts_a_global_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    from now import netguard
+
+    monkeypatch.setattr(netguard, "getaddrinfo", lambda host: [(2, 1, 6, "", ("93.184.216.34", 0))])
+    assert netguard.is_public_host("h.example") is True
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Apple (AP) says the phone is fast",
+        "Advanced Placement (AP) exam results rise",
+        "The (EFE) model was discontinued",
+    ],
+)
+def test_agency_acronyms_inside_a_sentence_are_not_credits(text: str) -> None:
+    from now.normalize import detect_agency
+
+    assert detect_agency(text) is None
+
+
+@pytest.mark.parametrize(
+    "text,agency",
+    [
+        ("LONDON (Reuters) - Floods hit the south", "Reuters"),
+        ("MADRID (EFE) – Lluvias en el sur", "EFE"),
+        ("(AP) — Storm lashes coast", "AP"),
+        ("Quake hits coast (Reuters)", "Reuters"),
+    ],
+)
+def test_real_datelines_are_still_detected(text: str, agency: str) -> None:
+    from now.normalize import detect_agency
+
+    assert detect_agency(text) == agency
+
+
+@pytest.mark.parametrize(
+    "url,expected",
+    [
+        ("https://amp.co.uk/a", "https://amp.co.uk/a"),
+        ("https://amp.com.au/a", "https://amp.com.au/a"),
+        ("https://amp.example.co.uk/a", "https://example.co.uk/a"),
+        ("https://amp.example.com/a", "https://example.com/a"),
+        ("https://amp.org/a", "https://amp.org/a"),
+    ],
+)
+def test_amp_subdomain_stripping_keeps_public_suffixes(url: str, expected: str) -> None:
+    from now.urls import canonicalize_url
+
+    assert canonicalize_url(url) == expected
+
+
+# ------------------------------------------------------------------ R10, R11, R12
+
+
+def test_new_stories_is_reported_even_if_clustering_fails_late(
+    tmp_path: "object", engine: "object", session: "object", monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from now import worker
+    from now.worker import run_cycle
+
+    real = worker.assign_pending
+
+    def create_then_fail(*a: object, **k: object) -> int:
+        real(*a, **k)  # type: ignore[arg-type]
+        raise RuntimeError("late failure")
+
+    monkeypatch.setattr(worker, "assign_pending", create_then_fail)
+    report = run_cycle(settings_for(tmp_path, three_sources()), Web().client(), E2EProvider())  # type: ignore[arg-type]
+    assert "stage cluster: RuntimeError" in report.errors
+    assert report.new_stories == 1
+
+
+def test_robots_cache_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(reader, "ROBOTS_MAX_ORIGINS", 50)
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(404)))
+    cache = reader.RobotsCache()
+    for i in range(500):
+        assert cache.allows(f"https://h{i}.example/page", client) is True
+    assert len(cache._entries) == 50
+
+
+def test_claim_text_has_no_html() -> None:
+    from now.llm import _claim_text
+
+    out = _claim_text("Quake <img src=x onerror=alert(1)> hits <b>coast</b> a < b > c")
+    assert "<" not in out and ">" not in out
+    assert "onerror" not in out and "Quake" in out and "coast" in out

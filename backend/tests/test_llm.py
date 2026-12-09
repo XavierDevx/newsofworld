@@ -110,8 +110,8 @@ def make_story(session: Session) -> int:
 def test_enrich_story_uses_cache_when_hash_unchanged(session: Session) -> None:
     sid = make_story(session)
     provider = FakeProvider(GOOD)
-    enrich_story(session, provider, sid)
-    enrich_story(session, provider, sid)
+    enrich_story(session, provider, sid, trusted_sources={"src-a", "src-b", "src-c"})
+    enrich_story(session, provider, sid, trusted_sources={"src-a", "src-b", "src-c"})
     assert provider.calls == 1
     row = session.get(StorySummaryRow, sid)
     assert row is not None and row.summary_json["claims"][0]["supported"] is True

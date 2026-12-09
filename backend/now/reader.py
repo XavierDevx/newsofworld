@@ -1,6 +1,7 @@
 """Reader mode: extract article text on demand. Never stores it (see CLAUDE.md invariants)."""
 
 import time
+from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit
@@ -9,7 +10,15 @@ import httpx
 import trafilatura
 from protego import Protego
 
-from now.netguard import BlockedAddress, assert_public_url
+from now.netguard import (
+    ACCEPT_ENCODING,
+    BlockedAddress,
+    BodyTimeout,
+    BodyTooLarge,
+    BodyUndecodable,
+    assert_public_url,
+    read_body,
+)
 from now.registry import SourceEntry
 
 USER_AGENT = "NowReader/0.1 (portfolio project; reader mode on demand)"
@@ -20,6 +29,7 @@ MAX_REDIRECTS = 3
 DEADLINE_S = 30.0
 ROBOTS_TTL_S = 3600.0
 ROBOTS_FAILURE_TTL_S = 60.0
+ROBOTS_MAX_ORIGINS = 1000
 
 
 class ReaderRefused(Exception):
@@ -60,27 +70,35 @@ def _get(client: httpx.Client, url: str, max_bytes: int) -> _Page:
             raise ReaderRefused(str(exc)) from exc
         try:
             with client.stream(
-                "GET", url, headers={"User-Agent": USER_AGENT}, follow_redirects=False
+                "GET",
+                url,
+                headers={"User-Agent": USER_AGENT, "Accept-Encoding": ACCEPT_ENCODING},
+                follow_redirects=False,
             ) as resp:
                 location = resp.headers.get("location")
                 if resp.is_redirect and location:
+                    previous = urlsplit(url).scheme
                     url = urljoin(url, location)
-                    if urlsplit(url).netloc != host or urlsplit(url).scheme not in (
-                        "http",
-                        "https",
-                    ):
+                    target = urlsplit(url)
+                    if target.netloc != host or target.scheme not in ("http", "https"):
                         raise ReaderRefused("redirect to another host")
+                    if previous == "https" and target.scheme == "http":
+                        raise ReaderRefused("redirect downgrades https to http")
                     continue
-                chunks: list[bytes] = []
-                total = 0
-                for chunk in resp.iter_bytes(65536):
-                    total += len(chunk)
-                    if total > max_bytes:
-                        raise ReaderFailed("page too large")
-                    if time.monotonic() - started > DEADLINE_S:
-                        raise ReaderFailed("timeout")
-                    chunks.append(chunk)
-                return _Page(resp.status_code, b"".join(chunks))
+                try:
+                    body = read_body(
+                        resp.iter_raw(),
+                        resp.headers.get("content-encoding", ""),
+                        max_bytes,
+                        started + DEADLINE_S,
+                    )
+                except BodyTooLarge as exc:
+                    raise ReaderFailed("page too large") from exc
+                except BodyTimeout as exc:
+                    raise ReaderFailed("timeout") from exc
+                except BodyUndecodable as exc:
+                    raise ReaderFailed("undecodable response") from exc
+                return _Page(resp.status_code, body)
         except (httpx.HTTPError, httpx.InvalidURL) as exc:
             raise ReaderFailed(f"fetch failed: {type(exc).__name__}") from exc
     raise ReaderFailed("too many redirects")
@@ -93,7 +111,7 @@ class RobotsCache:
         self, ttl: float = ROBOTS_TTL_S, clock: Callable[[], float] = time.monotonic
     ) -> None:
         self._ttl, self._clock = ttl, clock
-        self._entries: dict[str, tuple[float, Protego | bool]] = {}
+        self._entries: OrderedDict[str, tuple[float, Protego | bool]] = OrderedDict()
 
     def allows(self, url: str, client: httpx.Client) -> bool:
         origin = _origin(url)
@@ -102,6 +120,9 @@ class RobotsCache:
         if cached is None or cached[0] <= now:
             cached = self._fetch(origin, client, now)
             self._entries[origin] = cached
+            self._entries.move_to_end(origin)
+            while len(self._entries) > ROBOTS_MAX_ORIGINS:  # bounded: least recently fetched out
+                self._entries.popitem(last=False)
         rules = cached[1]
         if isinstance(rules, bool):
             return rules

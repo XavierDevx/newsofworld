@@ -32,7 +32,9 @@ AGENCIES = (
 )
 _NAMES = "|".join(AGENCIES + tuple(a.upper() for a in AGENCIES))  # names are case-sensitive
 CREDIT_WINDOW = 100  # a "según AFP" / "by AP" credit only counts at the head of the text
-_DATELINE = re.compile(rf"\((?P<a>{_NAMES})\)")
+# "LONDON (Reuters) - ...": the agency in parentheses followed by a dash or colon (or ending the
+# text). Without that, an acronym such as "Apple (AP) says" or "(AP) exam" is not a credit.
+_DATELINE = re.compile(rf"\((?P<a>{_NAMES})\)\s*(?:[-–—:]|$)")
 _CREDIT = re.compile(
     rf"(?i:según|segun|via|by|source:|con información de)\s+(?P<a>{_NAMES})(?![A-Za-z])"
 )

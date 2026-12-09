@@ -1,8 +1,9 @@
 """Public read API (FastAPI). Reads the DB; never calls an LLM and never stores article text."""
 
 import hmac
+import ipaddress
 import os
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
@@ -15,7 +16,7 @@ from sqlalchemy import Engine, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from now.config import Settings
+from now.config import Settings, quiet_http_loggers
 from now.db import get_engine
 from now.models import Article, Source, Story
 from now.models import StorySummary as StorySummaryRow
@@ -39,28 +40,67 @@ QUALITY_WEIGHT = {"high": 1.0, "medium": 0.7, "low": 0.4}
 
 
 class _Window:
-    """In-memory sliding window per key (per process; the proxy IP is the key behind a proxy:
-    X-Forwarded-For is deliberately not trusted)."""
+    """In-memory sliding window per key (per process). Memory is bounded: a key whose hits
+    have all expired is dropped, and at most MAX_KEYS keys are kept (the least recently used
+    is evicted), so an attacker rotating source addresses cannot grow the process."""
+
+    MAX_KEYS = 10_000
 
     def __init__(self, limit: int, seconds: float) -> None:
         self.limit, self.seconds = limit, seconds
-        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._hits: OrderedDict[str, deque[float]] = OrderedDict()
 
-    def _trim(self, key: str, now: float) -> deque[float]:
-        hits = self._hits[key]
+    def _live(self, key: str, now: float) -> deque[float] | None:
+        hits = self._hits.get(key)
+        if hits is None:
+            return None
         while hits and hits[0] <= now - self.seconds:
             hits.popleft()
+        if not hits:
+            del self._hits[key]
+            return None
         return hits
 
     def blocked(self, key: str, now: float) -> bool:
-        return len(self._trim(key, now)) >= self.limit
+        hits = self._live(key, now)
+        return hits is not None and len(hits) >= self.limit
 
     def add(self, key: str, now: float) -> None:
-        self._trim(key, now).append(now)
+        hits = self._live(key, now)
+        if hits is None:
+            hits = self._hits[key] = deque()
+            while len(self._hits) > self.MAX_KEYS:
+                self._hits.popitem(last=False)
+        else:
+            self._hits.move_to_end(key)
+        hits.append(now)
 
 
-def _client_key(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
+def _rate_key(address: str) -> str:
+    """One bucket per IPv4 address and per IPv6 /64 (a host controls its whole /64, so
+    rotating inside it must not give a fresh quota). Unparseable values share one bucket."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return "invalid"
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+    return str(ip)
+
+
+def _client_key(request: Request, trusted_proxy_hops: int = 0) -> str:
+    """The peer address; behind `trusted_proxy_hops` reverse proxies, the address that the
+    outermost trusted proxy appended to X-Forwarded-For (the header is otherwise ignored,
+    since any client can forge it)."""
+    host = request.client.host if request.client else "unknown"
+    if trusted_proxy_hops > 0:
+        parts = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",")]
+        parts = [p for p in parts if p]
+        if len(parts) >= trusted_proxy_hops:
+            host = parts[-trusted_proxy_hops]
+    return _rate_key(host)
 
 
 def _iso(dt: datetime | None) -> str | None:
@@ -89,6 +129,7 @@ def create_app(
     client: httpx.Client | None = None,
     now: Callable[[], datetime] | None = None,
     admin_token: str | None = None,
+    trusted_proxy_hops: int = 0,
 ) -> FastAPI:
     app = FastAPI(title="NOW: News of World")
     entries = {e.id: e for e in registry}
@@ -284,7 +325,7 @@ def create_app(
     async def import_opml(request: Request) -> dict[str, int]:
         if not admin_token:
             raise HTTPException(403, "OPML import is disabled: no admin token configured")
-        key, at = _client_key(request), clock().timestamp()
+        key, at = _client_key(request, trusted_proxy_hops), clock().timestamp()
         if auth_failures.blocked(key, at):
             raise HTTPException(
                 429, "too many failed attempts", headers={"Retry-After": str(int(AUTH_WINDOW_S))}
@@ -344,7 +385,7 @@ def create_app(
     ) -> dict[str, Any]:
         """Reader mode: only for URLs of stored articles (no open proxy); text is never stored.
         The DB connection is released before the (slow) download starts."""
-        key, at = _client_key(request), clock().timestamp()
+        key, at = _client_key(request, trusted_proxy_hops), clock().timestamp()
         if read_hits.blocked(key, at):
             raise HTTPException(429, "too many reads", headers={"Retry-After": "60"})
         read_hits.add(key, at)
@@ -383,9 +424,11 @@ def create_app(
 
 
 def create_app_from_env() -> FastAPI:
+    quiet_http_loggers()
     settings = Settings.from_env(os.environ)
     return create_app(
         get_engine(settings.database_url),
         load_registry(settings.sources_path),
         admin_token=settings.admin_token,
+        trusted_proxy_hops=settings.trusted_proxy_hops,
     )

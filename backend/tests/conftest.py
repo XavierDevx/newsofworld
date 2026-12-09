@@ -3,6 +3,7 @@ import socket
 from collections.abc import Iterator
 from pathlib import Path
 
+import httpx
 import pytest
 from alembic.config import Config
 from sqlalchemy import create_engine, text
@@ -58,3 +59,25 @@ def offline_dns(monkeypatch: pytest.MonkeyPatch) -> None:
         return real(host)
 
     monkeypatch.setattr(netguard, "getaddrinfo", fake)
+
+
+@pytest.fixture(autouse=True)
+def fresh_streamed_mock_responses(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make MockTransport behave like a network: every request gets a fresh, still-unread
+    response whose body is the RAW bytes (a Response built with content= is read at
+    construction, which would decode gzip up front and cannot be streamed twice)."""
+    original = httpx.MockTransport.handle_request
+
+    def handle_request(self: httpx.MockTransport, request: httpx.Request) -> httpx.Response:
+        resp = original(self, request)
+        if isinstance(resp.stream, httpx.ByteStream):
+            raw = b"".join(resp.stream)
+            return httpx.Response(
+                resp.status_code,
+                headers=resp.headers,
+                stream=httpx.ByteStream(raw),
+                extensions=resp.extensions,
+            )
+        return resp
+
+    monkeypatch.setattr(httpx.MockTransport, "handle_request", handle_request)

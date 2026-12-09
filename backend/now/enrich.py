@@ -40,13 +40,14 @@ def enrich_story(
     session: Session,
     provider: LLMProvider,
     story_id: int,
-    trusted_sources: set[str] | None = None,
+    trusted_sources: set[str],
 ) -> bool:
     """True when a summary was written; False when the story is empty or the cache is current.
-    With `trusted_sources`, only articles from those (curated) sources reach the prompt."""
-    query = select(Article).where(Article.story_id == story_id)
-    if trusted_sources is not None:
-        query = query.where(Article.source_id.in_(trusted_sources))
+    Only articles from `trusted_sources` (the curated registry) reach the prompt: the argument
+    is required so that no caller can forget it and let imported sources inject text."""
+    query = select(Article).where(
+        Article.story_id == story_id, Article.source_id.in_(trusted_sources)
+    )
     rows = session.scalars(
         query.order_by(Article.published_at, Article.id).limit(MAX_ARTICLES)
     ).all()

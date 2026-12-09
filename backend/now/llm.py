@@ -108,8 +108,14 @@ def _one_line(text: str) -> str:
 _URL = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
 
 
+_TAG = re.compile(r"<[^<>]*>")
+
+
 def _claim_text(text: str) -> str:
-    return " ".join(_URL.sub("", text).split())[:MAX_CLAIM_CHARS].strip()
+    """Plain text: URLs and HTML tags removed (a model repeating an extract could carry markup
+    into a client that renders it; the front end must still escape, this is a second layer)."""
+    text = _TAG.sub(" ", _URL.sub("", text)).replace("<", "").replace(">", "")
+    return " ".join(text.split())[:MAX_CLAIM_CHARS].strip()
 
 
 def build_prompt(articles: list[ArticleRow]) -> str:

@@ -4,7 +4,7 @@ Read `docs/superpowers/specs/2026-12-07-now-design.md` first. It is the approved
 
 ## Status
 
-Design approved. **Tasks 1 to 9 of the Phase 1 plan are done (risk review in docs/revisiones/fase1-riesgo.md; all findings F1-F18 and N1-N5 fixed, pending verification by a different reviewer)** (branch `fase-1-nucleo`). Resume from Task 10 by reading `docs/HANDOFF.md` and `docs/revisiones/ledger-fase1.md`. The strategy was decided in `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`.
+Design approved. **Tasks 1 to 9 of the Phase 1 plan are done (risk review in docs/revisiones/fase1-riesgo.md; findings F1-F18, N1-N5 and R1-R12 fixed, last round pending verification by a different reviewer)** (branch `fase-1-nucleo`). Resume from Task 10 by reading `docs/HANDOFF.md` and `docs/revisiones/ledger-fase1.md`. The strategy was decided in `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`.
 
 ## Core idea
 

@@ -6,6 +6,9 @@ The system resolver does the parsing, so legacy numeric forms (2130706433, 0x7f.
 
 import ipaddress
 import socket
+import time
+import zlib
+from collections.abc import Iterable
 from urllib.parse import urlsplit
 
 # Prefixes that embed or tunnel an IPv4 address: judged as non-public outright (NAT64, SIIT,
@@ -13,6 +16,11 @@ from urllib.parse import urlsplit
 _TUNNELS = tuple(
     ipaddress.ip_network(n)
     for n in ("64:ff9b::/96", "64:ff9b:1::/48", "::ffff:0:0:0/96", "2002::/16", "2001::/32")
+)
+# Not routable in practice but not flagged by ipaddress: IPv4-compatible (::/96), site-local,
+# multicast and the 6to4 relay anycast block.
+_UNROUTABLE = tuple(
+    ipaddress.ip_network(n) for n in ("::/96", "fec0::/10", "ff00::/8", "192.88.99.0/24")
 )
 
 
@@ -42,7 +50,8 @@ def is_public_host(host: str) -> bool:
             return False
         if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
             ip = ip.ipv4_mapped
-        if not ip.is_global or any(ip in net for net in _TUNNELS if net.version == ip.version):
+        banned = _TUNNELS + _UNROUTABLE
+        if not ip.is_global or any(ip in net for net in banned if net.version == ip.version):
             return False
     return True
 
@@ -55,3 +64,71 @@ def assert_public_url(url: str) -> None:
         raise BlockedAddress("invalid url") from exc
     if parts.scheme not in ("http", "https") or not is_public_host(host):
         raise BlockedAddress("non-public address")
+
+
+class BodyTooLarge(Exception):
+    """The (decoded) body exceeded the byte cap."""
+
+
+class BodyTimeout(Exception):
+    """The body was not complete before the deadline."""
+
+
+class BodyUndecodable(Exception):
+    """Unsupported or corrupt Content-Encoding."""
+
+
+ACCEPT_ENCODING = "gzip, deflate"
+
+
+def _decoder(encoding: str) -> "zlib._Decompress | None":
+    enc = encoding.strip().lower()
+    if enc in ("", "identity"):
+        return None
+    if enc in ("gzip", "x-gzip"):
+        return zlib.decompressobj(zlib.MAX_WBITS | 16)
+    if enc == "deflate":
+        return zlib.decompressobj(zlib.MAX_WBITS)
+    raise BodyUndecodable("unsupported content-encoding")
+
+
+def read_body(
+    raw_chunks: Iterable[bytes], encoding: str, max_bytes: int, deadline_at: float
+) -> bytes:
+    """Read a response body under a byte cap (applied to the DECODED size) and a deadline.
+
+    Takes the raw network chunks (httpx ``iter_raw()`` with no chunk size, which yields at
+    every network read) so the deadline is checked on every read instead of every 64 KiB,
+    and decodes gzip/deflate itself with a bounded output so a compression bomb is cut
+    before it expands. The deadline is evaluated between reads: a server that sends nothing
+    is bounded by the per-read timeout, so the worst overshoot is one read timeout."""
+    decoder = _decoder(encoding)
+    out: list[bytes] = []
+    total = 0
+    first = True
+    for raw in raw_chunks:
+        if time.monotonic() > deadline_at:
+            raise BodyTimeout
+        pending = raw
+        while pending:
+            if decoder is None:
+                data, pending = pending, b""
+            else:
+                try:
+                    data = decoder.decompress(pending, max(1, max_bytes - total + 1))
+                except zlib.error as exc:
+                    if first and encoding.strip().lower() == "deflate":
+                        # some servers send raw deflate without the zlib wrapper
+                        decoder = zlib.decompressobj(-zlib.MAX_WBITS)
+                        continue
+                    raise BodyUndecodable("corrupt body") from exc
+                pending = decoder.unconsumed_tail
+            first = False
+            total += len(data)
+            if total > max_bytes:
+                raise BodyTooLarge
+            if data:
+                out.append(data)
+    if time.monotonic() > deadline_at:
+        raise BodyTimeout
+    return b"".join(out)
