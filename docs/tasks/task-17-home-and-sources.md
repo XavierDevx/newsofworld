@@ -30,5 +30,5 @@ One day: 64 requests, 23,659 input and 10,312 output tokens, two bursts of 30 re
 
 ## Not decided / open
 
-- "Se despliega ahora por hora": `.github/workflows/worker.yml` on `main` still says every three hours. If he wants the worker hourly, that is a one-line change, and it triples the Gemini calls (each summary now costs twice the output tokens). Asked, not changed.
+- "Se despliega ahora por hora": the worker cron was every three hours; Javier answered "Si, cada hora" and `.github/workflows/worker.yml` now runs at minute 17 of every hour (committed straight to `main`, a one-line change). Margin against the Gemini limits: at most `NOW_ENRICH_LIMIT` (30) requests per cycle, so at most 720 a day; only stories in the top 30 by article count whose articles or prompt changed cost a request, so the steady state is far below that.
 - Where Spanish video-game and gadget sites (Vandal, Nintenderos, Applesfera) land in the section filter: the topic classes are business, tech, health, screen and sport, so games probably fall in Technology or in no section. Not changed.
