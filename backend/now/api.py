@@ -30,6 +30,8 @@ from now.urls import canonicalize_url
 # Task 13: "world" is everything, "chile" the stories mostly reported by Chilean outlets, the rest
 # are the topics of now.topics (screen = film and television)
 Section = Literal["world", "chile", "business", "tech", "health", "screen", "sport"]
+# Task 15: "trend" = by independent coverage (the original order), "recent" = newest report first
+Sort = Literal["trend", "recent"]
 CHILE_COUNTRY = "CL"
 DIGEST_HOURS = 24
 DIGEST_MAX = 20
@@ -43,6 +45,9 @@ READ_MAX_PER_MIN = 30
 READ_MAX_CONCURRENT = 4  # a read can take ~60 s: never let them fill the shared thread pool
 SOURCES_PAGE_MAX = 500
 QUALITY_WEIGHT = {"high": 1.0, "medium": 0.7, "low": 0.4}
+CARD_OUTLETS = 3  # outlet names a list row shows before "and N more"
+CARD_COVERAGE_DOTS = 24  # at most this many marks in the mini coverage bar of a row
+NO_COUNTRY = {"INT"}  # international, not a country to count
 
 
 class _Window:
@@ -178,7 +183,9 @@ def create_app(
             "source": source_profile(a.source_id, rows.get(a.source_id), entries.get(a.source_id)),
         }
 
-    def ranked(session: Session, hours: int, limit: int, section: Section) -> list[dict[str, Any]]:
+    def ranked(
+        session: Session, hours: int, limit: int, section: Section, sort: Sort = "trend"
+    ) -> list[dict[str, Any]]:
         at = clock()
         in_window = (
             Story.last_published_at >= at - timedelta(hours=hours),
@@ -260,8 +267,57 @@ def create_app(
                     ),
                 )
             )
-        scored.sort(key=lambda t: (-t[0], -t[1]["id"]))
+        if sort == "recent":
+            # newest report first; the id breaks ties so the order is stable between requests
+            scored.sort(key=lambda t: (t[1]["last_published_at"] or "", t[1]["id"]), reverse=True)
+        else:
+            scored.sort(key=lambda t: (-t[0], -t[1]["id"]))
         return [c for _, c in scored[:limit]]
+
+    def outlets_and_countries(
+        arts: list[Article], sources: dict[str, Source]
+    ) -> tuple[list[dict[str, str]], list[str]]:
+        """The distinct outlets in order of their first article, and the distinct countries of
+        those outlets, the one with most articles first. A country is where the outlet is from,
+        not where the event happened."""
+        outlets: dict[str, str] = {}
+        per_country: dict[str, int] = {}
+        for a in arts:
+            entry, row = entries.get(a.source_id), sources.get(a.source_id)
+            if a.source_id not in outlets:
+                outlets[a.source_id] = (entry.name if entry else None) or (
+                    row.name if row else a.source_id
+                )
+            country = entry.country if entry else (row.country if row else None)
+            if country and country not in NO_COUNTRY:
+                per_country[country] = per_country.get(country, 0) + 1
+        ordered = sorted(per_country, key=lambda c: (-per_country[c], c))
+        return [{"id": i, "name": n} for i, n in outlets.items()], ordered
+
+    def coverage_marks(arts: list[Article]) -> list[dict[str, Any]] | None:
+        """The articles as marks on the story's own time axis (0 = first report, 100 = last), the
+        mini version of the timeline on the story page. None when there is nothing to draw: fewer
+        than two outlets with a dated article, or all at the same instant (DESIGN.md 5.12)."""
+        dated = sorted(
+            ((a.published_at, a.id, a) for a in arts if a.published_at is not None),
+            key=lambda t: (t[0], t[1]),
+        )
+        if len({a.source_id for _, _, a in dated}) < 2:
+            return None
+        start, end = dated[0][0], dated[-1][0]
+        if end == start:
+            return None
+        span = (end - start).total_seconds()
+        marks = [
+            {"at": round((at - start).total_seconds() / span * 100, 1), "wire": bool(a.agency)}
+            for at, _, a in dated
+        ]
+        if len(marks) > CARD_COVERAGE_DOTS:
+            last = len(marks) - 1
+            marks = [
+                marks[round(i * last / (CARD_COVERAGE_DOTS - 1))] for i in range(CARD_COVERAGE_DOTS)
+            ]
+        return marks
 
     def card(
         story: Story,
@@ -272,9 +328,14 @@ def create_app(
         summary: dict[str, Any] | None,
     ) -> dict[str, Any]:
         primary = next((a for a in arts if a.id == story.primary_article_id), arts[0])
+        outlets, countries = outlets_and_countries(arts, sources)
         return {
             "id": story.id,
             "topic": story.topic,
+            "outlets": outlets[:CARD_OUTLETS],
+            "outlet_count": len(outlets),
+            "countries": countries,
+            "coverage": coverage_marks(arts),
             "title": primary.title,
             "primary_article": article_json(primary, sources),
             "independent_sources": independent,
@@ -287,16 +348,19 @@ def create_app(
 
     @app.get("/digest")
     def digest(
-        session: Annotated[Session, Depends(get_session)], section: Section = "world"
+        session: Annotated[Session, Depends(get_session)],
+        section: Section = "world",
+        sort: Sort = "trend",
     ) -> dict[str, Any]:
-        return {"stories": ranked(session, DIGEST_HOURS, DIGEST_MAX, section), "end": True}
+        return {"stories": ranked(session, DIGEST_HOURS, DIGEST_MAX, section, sort), "end": True}
 
     @app.get("/stories")
     def stories(
         session: Annotated[Session, Depends(get_session)],
         section: Section = "world",
+        sort: Sort = "trend",
     ) -> dict[str, Any]:
-        return {"stories": ranked(session, STORIES_HOURS, STORIES_MAX, section), "end": True}
+        return {"stories": ranked(session, STORIES_HOURS, STORIES_MAX, section, sort), "end": True}
 
     @app.get("/stories/{story_id}")
     def story_detail(

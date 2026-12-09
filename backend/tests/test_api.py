@@ -178,6 +178,109 @@ def test_topic_sections_return_only_stories_with_that_topic(
     assert card["topic"] is None
 
 
+def test_a_card_names_its_outlets_countries_and_shows_the_coverage_marks(
+    engine: Engine, session: Session
+) -> None:
+    """Task 15: what a list row needs. Three outlets by first report, the count of all of them,
+    the countries (most articles first), and the story's articles on its own 0-100 time axis."""
+    client, _ = setup(session, engine)
+    seed_story(session, 5, ["gb-a", "cl-a", "gb-a", "gb-a", "cl-a"], agency="reuters")
+    card = client.get("/stories").json()["stories"][0]
+    assert [o["id"] for o in card["outlets"]] == ["gb-a", "cl-a"]
+    assert all(o["name"] for o in card["outlets"]) and card["outlet_count"] == 2
+    assert card["countries"] == ["GB", "CL"]  # three GB articles against two CL
+    marks = card["coverage"]
+    assert [m["at"] for m in marks] == [0.0, 25.0, 50.0, 75.0, 100.0]
+    assert all(m["wire"] for m in marks)
+
+
+def test_a_card_lists_at_most_three_outlets_but_counts_them_all(
+    engine: Engine, session: Session
+) -> None:
+    reg = [make_source(id=f"o{i}", country="CL" if i else "GB") for i in range(5)]
+    for r in reg:
+        ensure_source(session, r)
+    session.commit()
+    client = TestClient(create_app(engine, reg, now=lambda: NOW))
+    seed_story(session, 5, [f"o{i}" for i in range(5)])
+    card = client.get("/digest").json()["stories"][0]
+    assert [o["id"] for o in card["outlets"]] == ["o0", "o1", "o2"]
+    assert card["outlet_count"] == 5 and card["countries"] == ["CL", "GB"]
+
+
+def test_a_card_has_no_coverage_marks_when_there_is_nothing_to_draw(
+    engine: Engine, session: Session
+) -> None:
+    """One outlet, or every article at the same instant: null, the same rule as the story page."""
+    client, _ = setup(session, engine)
+    one = seed_story(session, 3, ["gb-a"], tag="one")
+    same = seed_story(session, 2, ["gb-a", "cl-a"], tag="same")
+    for a in session.query(Article).filter(Article.story_id == same.id):
+        a.published_at = NOW - timedelta(hours=2)
+    session.commit()
+    cards = {c["id"]: c for c in client.get("/digest").json()["stories"]}
+    assert cards[one.id]["coverage"] is None and cards[same.id]["coverage"] is None
+    assert cards[one.id]["outlet_count"] == 1 and cards[one.id]["countries"] == ["GB"]
+
+
+def test_a_card_caps_the_coverage_marks_and_keeps_the_first_and_last(
+    engine: Engine, session: Session
+) -> None:
+    client, _ = setup(session, engine)
+    seed_story(session, 60, ["gb-a", "cl-a"])
+    marks = client.get("/stories").json()["stories"][0]["coverage"]
+    assert len(marks) == 24 and marks[0]["at"] == 0.0 and marks[-1]["at"] == 100.0
+    assert [m["at"] for m in marks] == sorted(m["at"] for m in marks)
+
+
+def test_international_and_unknown_countries_are_not_counted(
+    engine: Engine, session: Session
+) -> None:
+    reg = [
+        make_source(id="intl", country="INT"),
+        make_source(id="gb-a", country="GB"),
+    ]
+    for r in reg:
+        ensure_source(session, r)
+    session.commit()
+    client = TestClient(create_app(engine, reg, now=lambda: NOW))
+    seed_story(session, 2, ["intl", "gb-a"])
+    assert client.get("/digest").json()["stories"][0]["countries"] == ["GB"]
+
+
+def test_sort_recent_puts_the_newest_report_first_and_trend_is_the_default(
+    engine: Engine, session: Session
+) -> None:
+    client, _ = setup(session, engine)
+    broad = seed_story(
+        session, 4, ["gb-a", "cl-a"], age_h=3, tag="broad"
+    )  # most coverage, not the newest
+    fresh = seed_story(session, 1, ["gb-a"], age_h=1, tag="fresh")
+    mid = seed_story(session, 1, ["cl-a"], age_h=5, tag="mid")
+    for path in ("/digest", "/stories"):
+        trend = [s["id"] for s in client.get(path).json()["stories"]]
+        assert trend == [
+            s["id"] for s in client.get(path, params={"sort": "trend"}).json()["stories"]
+        ]
+        assert trend[0] == broad.id
+        recent = client.get(path, params={"sort": "recent"}).json()
+        assert [s["id"] for s in recent["stories"]] == [fresh.id, broad.id, mid.id]
+        assert recent["end"] is True
+    # it respects the section and the window like the default order
+    old = seed_story(session, 1, ["gb-a"], age_h=30, tag="old")
+    ids = [s["id"] for s in client.get("/digest", params={"sort": "recent"}).json()["stories"]]
+    assert old.id not in ids
+    ids = [s["id"] for s in client.get("/stories", params={"sort": "recent"}).json()["stories"]]
+    assert ids[0] == fresh.id and old.id in ids
+
+
+def test_an_unknown_sort_is_rejected(engine: Engine, session: Session) -> None:
+    client, _ = setup(session, engine)
+    for path in ("/stories", "/digest"):
+        for bad in ("newest", "RECENT", "", "score"):
+            assert client.get(path, params={"sort": bad}).status_code == 422, (path, bad)
+
+
 def test_an_unknown_section_is_rejected(engine: Engine, session: Session) -> None:
     """The old country-code form (`cl`) is gone: a fixed set, anything else is a 422."""
     client, _ = setup(session, engine)
