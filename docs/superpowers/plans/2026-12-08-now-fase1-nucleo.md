@@ -155,7 +155,7 @@
 
 - [ ] **Step 1: Test.** `test_cycle_from_feed_fixtures_to_enriched_story`: three feed fixtures (two with the same wire, one in another language) → `new_stories == 1`, `independent_source_count == 2`, summary with valid citations, an identical second cycle → `new_articles == 0`.
 - [ ] **Step 2–4:** FAIL, implement, PASS. **Step 5: Commit** `feat: worker cycle`.
-- [ ] **Step 6 (risk step, a person or agent other than the author):** review Tasks 4 to 9 looking for race conditions, paths that store third-party text and key leaks; record findings in `docs/revisiones/fase1-riesgo.md`.
+- [ ] **Step 6 (risk step, a person or agent other than the author):** review Tasks 4 to 9 looking for race conditions, paths that store third-party text and key leaks; record findings in `docs/reviews/phase1-risk-review.md`.
 
 ### Task 10: Art direction (`DESIGN.md`)
 

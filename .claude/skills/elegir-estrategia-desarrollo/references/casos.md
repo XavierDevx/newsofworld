@@ -24,7 +24,7 @@ Each new case is added at the end in the same format. Re-read before deciding an
 | Interface | Exploratory guided by art direction, then SDD of design tokens | Judged by looking at it; the useful spec is the design system | `DESIGN.md` before writing components | `DESIGN.md` + tokens + accessibility and performance gates |
 | CI, audit and licenses | Spec-first SDD | Checklist convertible into gates | Tools chosen | Pipeline with the gates |
 | **Background work** (fixes, small features, bounded refactors) | **Organic ODD, short path** | Fast and cheap for bounded tasks | Written criterion of what a "large task" is | Tests + decision in the commit |
-| **Large tasks** (new phase, changes crossing modules, contracts or data) | **ODD long path / SDD**: single document with the literal spec | They do not fit in one session and decisions must persist | Document in `docs/tareas/` | Literal spec + tests |
+| **Large tasks** (new phase, changes crossing modules, contracts or data) | **ODD long path / SDD**: single document with the literal spec | They do not fit in one session and decisions must persist | Document in `docs/tasks/` | Literal spec + tests |
 | **Risk step** on every change to ingestion, data or source policy | Review separate from the code's author | An agent judging its own risk is not enough | Reviewer (human or a different agent) | Findings log per change |
 
 **Resulting hybrid:** a light-SDD backbone (contracts, data, legal policy), the differentiating core with EDD, an exploratory interface with art direction, and **organic ODD as the daily working mode** with a mandatory risk step. TDD wherever there are pure functions.

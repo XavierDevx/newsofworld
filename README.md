@@ -48,7 +48,7 @@ flowchart LR
 
 ## Design principles
 
-These are enforced by tests and reviewed in [`docs/revisiones/`](docs/revisiones/):
+These are enforced by tests and reviewed in [`docs/reviews/`](docs/reviews/):
 
 1. The repository contains **no third-party article text**: only metadata, short extracts (300 characters), cited summaries and links.
 2. Every AI-generated claim cites a real article of the story, or is shown as unsupported. Nothing is invented.
@@ -114,7 +114,7 @@ Interactive docs are available at `/docs` when the API is running.
 - `pip-audit` (known vulnerabilities) and a dependency license gate
 - `gitleaks` secret scanning on the full history
 
-The pipeline was reviewed by an independent reviewer, with the findings, fixes and accepted limits recorded in [`docs/revisiones/`](docs/revisiones/).
+The pipeline was reviewed by an independent reviewer, with the findings, fixes and accepted limits recorded in [`docs/reviews/`](docs/reviews/).
 
 ## Repository layout
 

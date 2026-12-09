@@ -22,4 +22,4 @@ A large task according to `CLAUDE.md` (public API, source access policy, more th
 
 ## Decisions the spec does not settle
 
-They are recorded as `Ruling:` entries in the ledger (`docs/revisiones/ledger-fase1.md`).
+They are recorded as `Ruling:` entries in the ledger (`docs/reviews/phase1-ledger.md`).

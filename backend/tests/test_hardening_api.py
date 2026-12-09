@@ -1,4 +1,4 @@
-"""Findings F3 (tail), F5, F10, F11, F12, F13, N5 of docs/revisiones/fase1-riesgo.md."""
+"""Findings F3 (tail), F5, F10, F11, F12, F13, N5 of docs/reviews/phase1-risk-review.md."""
 
 import re
 from datetime import UTC, datetime, timedelta

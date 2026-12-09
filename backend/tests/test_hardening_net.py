@@ -1,4 +1,4 @@
-"""Findings F4, F14, F15, F18, N1, N2, N3, N4 of docs/revisiones/fase1-riesgo.md."""
+"""Findings F4, F14, F15, F18, N1, N2, N3, N4 of docs/reviews/phase1-risk-review.md."""
 
 import gzip
 import time

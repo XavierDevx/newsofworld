@@ -1,5 +1,5 @@
 """Findings R1-R12 (and the open parts of F4, F9, F10, F14, F15) of the re-review in
-docs/revisiones/fase1-riesgo.md."""
+docs/reviews/phase1-risk-review.md."""
 
 import time
 from collections.abc import Iterator

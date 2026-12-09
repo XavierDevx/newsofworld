@@ -14,7 +14,7 @@ The attack surface that matters most is the code that fetches untrusted network 
 - the API and OPML import (`backend/now/api.py`, `opml.py`): input validation, authentication, rate limits
 - the LLM boundary (`backend/now/llm.py`, `enrich.py`): prompt injection through feed content
 
-An independent risk review of these areas, with findings, fixes and accepted limits, is in [`docs/revisiones/`](docs/revisiones/).
+An independent risk review of these areas, with findings, fixes and accepted limits, is in [`docs/reviews/`](docs/reviews/).
 
 ## Secrets
 

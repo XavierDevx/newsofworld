@@ -1,10 +1,10 @@
 # Handoff (historical, written 2026-12-08; status updated 2026-12-09)
 
-> This note was written when Tasks 1 to 7 were done. Tasks 8 and 9 and the risk-review fixes have since been completed; see `CLAUDE.md` for the current status and `docs/revisiones/ledger-fase1.md` for per-task decisions.
+> This note was written when Tasks 1 to 7 were done. Tasks 8 and 9 and the risk-review fixes have since been completed; see `CLAUDE.md` for the current status and `docs/reviews/phase1-ledger.md` for per-task decisions.
 
 State then: **Tasks 1 to 7 of the plan finished** on branch `fase-1-nucleo`. Remaining: **Task 10** onwards.
 
-Plan: `docs/superpowers/plans/2026-12-08-now-fase1-nucleo.md`. Design: `docs/superpowers/specs/2026-12-07-now-design.md`. Per-task decision log (rulings): `docs/revisiones/ledger-fase1.md`. Read it before continuing: the real signatures differ a little from the plan and are noted there.
+Plan: `docs/superpowers/plans/2026-12-08-now-fase1-nucleo.md`. Design: `docs/superpowers/specs/2026-12-07-now-design.md`. Per-task decision log (rulings): `docs/reviews/phase1-ledger.md`. Read it before continuing: the real signatures differ a little from the plan and are noted there.
 
 ## How to resume
 

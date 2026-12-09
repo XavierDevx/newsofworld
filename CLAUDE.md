@@ -4,7 +4,7 @@ Read `docs/superpowers/specs/2026-12-07-now-design.md` first. It is the approved
 
 ## Status
 
-Design approved. **Tasks 1 to 9 of the Phase 1 plan are done (risk review in docs/revisiones/fase1-riesgo.md; findings F1-F18, N1-N5, R1-R12 and NUEVO-1..7 fixed, last round pending verification by a different reviewer)** (branch `fase-1-nucleo`). Resume from Task 10 by reading `docs/HANDOFF.md` and `docs/revisiones/ledger-fase1.md`. The strategy was decided in `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`.
+Design approved. **Tasks 1 to 9 of the Phase 1 plan are done (risk review in docs/reviews/phase1-risk-review.md; findings F1-F18, N1-N5, R1-R12 and NUEVO-1..7 fixed, last round pending verification by a different reviewer)** (branch `fase-1-nucleo`). Resume from Task 10 by reading `docs/HANDOFF.md` and `docs/reviews/phase1-ledger.md`. The strategy was decided in `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`.
 
 ## Core idea
 
@@ -24,7 +24,7 @@ A news story is a collection of earlier events. Each story shows 3 to 5 real, li
 ## Working mode
 
 - Small, bounded task: go straight in, with tests; the decision goes in the commit.
-- **Large task** = touches the DB schema, the public API, the source registry or legal policy, or more than one module. For those, first a document in `docs/tareas/` with the user's literal spec.
+- **Large task** = touches the DB schema, the public API, the source registry or legal policy, or more than one module. For those, first a document in `docs/tasks/` with the user's literal spec.
 - Every change to ingestion, data or source policy goes through a risk review done by someone other than the author.
 - For the interface: `DESIGN.md` before writing components; design skills in `docs/SETUP-SKILLS.md`.
 - Do not build plans or propose solutions that were not asked for: ask whether they are needed.

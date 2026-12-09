@@ -1,4 +1,4 @@
-"""Findings F6, F7, F9, F16, F17 of docs/revisiones/fase1-riesgo.md."""
+"""Findings F6, F7, F9, F16, F17 of docs/reviews/phase1-risk-review.md."""
 
 import json
 from datetime import UTC, datetime

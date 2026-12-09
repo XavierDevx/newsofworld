@@ -1,4 +1,4 @@
-"""Regression tests for the critical findings F1, F2 and F3 of docs/revisiones/fase1-riesgo.md."""
+"""Regression tests for the critical findings F1, F2 and F3 of docs/reviews/phase1-risk-review.md."""
 
 import socket
 from datetime import UTC, datetime, timedelta

@@ -1,6 +1,6 @@
 # Fix the critical findings of the risk review (F1, F2, F3)
 
-A large task according to `CLAUDE.md` (ingestion, public API, source policy). Source: `docs/revisiones/fase1-riesgo.md`.
+A large task according to `CLAUDE.md` (ingestion, public API, source policy). Source: `docs/reviews/phase1-risk-review.md`.
 
 (Original wording of the user quotes below was Spanish; translated here.)
 
@@ -21,4 +21,4 @@ Out of scope (important and minor, F4 to F18): left open in the report.
 
 > "Always fix everything first before taking on a new task." (Javier)
 
-Scope extended to all open findings: F4 to F18 and N1 to N5. Status and accepted limits are in the "Estado de corrección" (fix status) section of `docs/revisiones/fase1-riesgo.md`.
+Scope extended to all open findings: F4 to F18 and N1 to N5. Status and accepted limits are in the "Fix status" sections of `docs/reviews/phase1-risk-review.md`.
