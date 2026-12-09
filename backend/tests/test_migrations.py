@@ -33,6 +33,8 @@ def test_models_and_migrations_agree(engine) -> None:  # type: ignore[no-untyped
     from now.models import Base
 
     with engine.connect() as conn:
-        ctx = MigrationContext.configure(conn, opts={"compare_type": True})
+        ctx = MigrationContext.configure(
+            conn, opts={"compare_type": True, "compare_server_default": True}
+        )
         diff = compare_metadata(ctx, Base.metadata)
     assert diff == []

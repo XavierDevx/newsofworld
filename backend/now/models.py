@@ -20,13 +20,15 @@ class Source(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     name: Mapped[str] = mapped_column(Text)
     feed_url: Mapped[str] = mapped_column(Text)
-    access_policy: Mapped[str] = mapped_column(String(32), default="link_only")
+    access_policy: Mapped[str] = mapped_column(
+        String(32), default="link_only", server_default="link_only"
+    )
     country: Mapped[str | None] = mapped_column(String(8), nullable=True)
     language: Mapped[str | None] = mapped_column(String(8), nullable=True)
     type: Mapped[str | None] = mapped_column(String(32), nullable=True)
     etag: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_modified: Mapped[str | None] = mapped_column(Text, nullable=True)
-    failures: Mapped[int] = mapped_column(Integer, default=0)
+    failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
@@ -47,7 +49,7 @@ class Story(Base):
     )
     primary_article_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     centroid: Mapped[Any] = mapped_column(Vector(EMBEDDING_DIM), nullable=True)
-    article_count: Mapped[int] = mapped_column(Integer, default=0)
+    article_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     last_published_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, index=True
     )
@@ -62,7 +64,7 @@ class Article(Base):
     published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     lang: Mapped[str | None] = mapped_column(String(8), nullable=True)
-    extract: Mapped[str] = mapped_column(String(300), default="")
+    extract: Mapped[str] = mapped_column(String(300), default="", server_default="")
     agency: Mapped[str | None] = mapped_column(String(64), nullable=True)
     syndication_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     embedding: Mapped[Any] = mapped_column(Vector(EMBEDDING_DIM), nullable=True)

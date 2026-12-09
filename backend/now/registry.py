@@ -1,5 +1,6 @@
 """Source registry: curated YAML contract (see sources/SCHEMA.md)."""
 
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -9,6 +10,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 SourceType = Literal[
     "agency", "state", "public", "private", "partisan", "tabloid", "independent", "specialized"
 ]
+# two or more DNS labels of lower-case letters, digits and hyphens ("co.uk" still needs review:
+# a public suffix cannot be told from a domain without the public suffix list)
+_HOST = re.compile(
+    r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+)
 AccessPolicy = Literal["link_only", "reader_transient", "reader_licensed"]
 
 
@@ -35,10 +41,7 @@ class SourceEntry(BaseModel):
     def _reader_needs_hosts(self) -> "SourceEntry":
         if self.access_policy != "link_only" and not self.reader_hosts:
             raise ValueError(f"{self.access_policy} requires reader_hosts")
-        if any(
-            h != h.strip().lower() or "/" in h or ":" in h or "." not in h
-            for h in self.reader_hosts
-        ):
+        if not all(_HOST.fullmatch(h) for h in self.reader_hosts):
             raise ValueError("reader_hosts must be lower-case host names such as news.example.org")
         return self
 

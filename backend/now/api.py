@@ -70,16 +70,27 @@ class _Window:
             hits = self._live(key, now)
             return hits is not None and len(hits) >= self.limit
 
-    def add(self, key: str, now: float) -> None:
+    def consume(self, key: str, now: float) -> bool:
+        """Atomically: False when the key is over its limit, otherwise record a hit."""
         with self._lock:
             hits = self._live(key, now)
-            if hits is None:
-                hits = self._hits[key] = deque()
-                while len(self._hits) > self.MAX_KEYS:
-                    self._hits.popitem(last=False)
-            else:
-                self._hits.move_to_end(key)
-            hits.append(now)
+            if hits is not None and len(hits) >= self.limit:
+                return False
+            self._add_locked(key, hits, now)
+            return True
+
+    def _add_locked(self, key: str, hits: deque[float] | None, now: float) -> None:
+        if hits is None:
+            hits = self._hits[key] = deque()
+            while len(self._hits) > self.MAX_KEYS:
+                self._hits.popitem(last=False)
+        else:
+            self._hits.move_to_end(key)
+        hits.append(now)
+
+    def add(self, key: str, now: float) -> None:
+        with self._lock:
+            self._add_locked(key, self._live(key, now), now)
 
 
 def _rate_key(address: str) -> str:
@@ -394,9 +405,8 @@ def create_app(
         """Reader mode: only for URLs of stored articles (no open proxy); text is never stored.
         The DB connection is released before the (slow) download starts."""
         key, at = _client_key(request, trusted_proxy_hops), clock().timestamp()
-        if read_hits.blocked(key, at):
+        if not read_hits.consume(key, at):
             raise HTTPException(429, "too many reads", headers={"Retry-After": "60"})
-        read_hits.add(key, at)
         try:
             canonical = canonicalize_url(url)
         except ValueError as exc:

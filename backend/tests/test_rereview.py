@@ -801,3 +801,68 @@ def test_read_endpoint_refuses_when_all_slots_are_busy(engine, session) -> None:
         release.set()
         assert first.result(timeout=10).status_code == 200
     assert api.get("/read", params={"url": URL}).status_code == 200  # the slot was released
+
+
+# ---- verification of the final-review fixes ----
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "co",
+        ".",
+        "a.",
+        "exa mple.org",
+        "Example.org",
+        "https://x.example",
+        "x.example:80",
+        "-a.example",
+        "a..example",
+    ],
+)
+def test_reader_hosts_must_be_plain_host_names(bad: str) -> None:
+    from pydantic import ValidationError
+
+    from now.registry import SourceEntry
+    from tests.test_registry import entry
+
+    with pytest.raises(ValidationError):
+        SourceEntry(**entry(access_policy="reader_transient", reader_hosts=[bad]))
+
+
+def test_an_empty_answer_removes_a_summary_built_from_other_articles(session) -> None:  # type: ignore[no-untyped-def]
+    from now.enrich import enrich_story
+    from now.models import StorySummary as StorySummaryRow
+    from tests.test_llm import GOOD, _Tagged, make_story
+
+    sid = make_story(session)
+    trusted = {"src-a", "src-b", "src-c"}
+    enrich_story(session, _Tagged(GOOD, "gemini:m1"), sid, trusted)
+    assert session.get(StorySummaryRow, sid) is not None
+    empty = _Tagged('{"claims": []}', "gemini:m2")  # new model, empty answer
+    assert enrich_story(session, empty, sid, trusted) is False
+    session.expire_all()
+    assert session.get(StorySummaryRow, sid) is None  # not served as if it were current
+
+
+def test_window_consume_is_atomic_under_threads() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    from now.api import _Window
+
+    win = _Window(30, 60.0)
+    with ThreadPoolExecutor(16) as pool:
+        granted = sum(pool.map(lambda _: win.consume("k", 100.0), range(200)))
+    assert granted == 30
+
+
+def test_worker_main_reports_a_short_admin_token_without_a_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from now import worker
+
+    monkeypatch.setenv("NOW_LLM_PROVIDER", "deepseek")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
+    monkeypatch.setenv("NOW_ADMIN_TOKEN", "short")
+    assert worker.main() == 2
+    assert "at least" in capsys.readouterr().err

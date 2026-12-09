@@ -121,13 +121,16 @@ def test_second_writer_waits_for_an_uncommitted_row_then_skips(
         with Session(engine) as s:
             return store_items(s, b, [item()])
 
-    with caplog.at_level("WARNING", logger="now.ingest"), ThreadPoolExecutor(1) as pool:
-        fut = pool.submit(late_writer)
-        time.sleep(0.5)
-        assert not fut.done()  # blocked on the other transaction's unique row
-        holder.commit()
-        assert fut.result(timeout=10) == 0
-    holder.close()
+    try:
+        with caplog.at_level("WARNING", logger="now.ingest"), ThreadPoolExecutor(1) as pool:
+            fut = pool.submit(late_writer)
+            time.sleep(0.5)
+            assert not fut.done()  # blocked on the other transaction's unique row
+            holder.commit()
+            assert fut.result(timeout=10) == 0
+    finally:  # an open transaction would block the next test's TRUNCATE
+        holder.rollback()
+        holder.close()
     assert "item skipped" not in caplog.text
     assert count(session) == 1
 

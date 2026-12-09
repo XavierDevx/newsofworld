@@ -74,7 +74,12 @@ def enrich_story(
         return False
     summary = summarize_story(provider, articles)
     payload = to_public_json(summary, {a.id for a in articles})
-    if not payload["claims"]:  # an empty answer must not be cached: the next cycle retries
+    if not payload["claims"]:
+        # an empty answer is not cached (the next cycle retries), and a summary built from other
+        # articles, another model or another prompt is not served as if it were current
+        if existing is not None:
+            session.delete(existing)
+            session.commit()
         return False
     if existing is None:
         session.add(StorySummaryRow(story_id=story_id, content_hash=digest, summary_json=payload))

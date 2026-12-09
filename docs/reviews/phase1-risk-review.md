@@ -380,4 +380,20 @@ Verdict: no Critical findings; the branch can be merged and made public once the
 | M13 | Minor | Repository hygiene (private path in the ledger, README out of date, stale CLAUDE.md status, unclear licence scope) | fixed | All corrected; `LICENSE-DOCS.md` now lists every documentation path. | The `Claude-Session:` commit trailers are left to the owner. |
 | M14 | Minor | Postgres published on 0.0.0.0; no `permissions:` in CI; actions pinned by tag; no lockfile | partly fixed | Port bound to 127.0.0.1; `permissions: contents: read`. | Actions stay pinned by tag and dependencies are not locked (pins could not be verified offline). |
 
-`make check`: 303 passed, 1 skipped, 1 deselected. **Pending verification by a reviewer other than the author.**
+### Verification of the fixes above (commit `9781ca5`) and fix status
+
+The reviewer confirmed I-1, I-2, I-3, I-4, M1, M2/M3, M4 and M5 (no Critical or Important findings). Checked, among others: `reader_hosts` against userinfo, trailing-dot, look-alike-suffix and redirect tricks (no request leaves for a foreign host; an OPML-imported source can never reach reader mode); the two concurrency tests fail on removing `ON CONFLICT` and on a check-then-insert variant, with 0 failures in 37 runs, also under CPU load; migration 0003 on a populated database in both directions; no deadlock in the locks; the read slot is returned on every path (403, 502, unexpected exception) and a burst of 9 slow reads gives 4 x 200 and 5 x 503; a 200,000-string fuzz of the `Retry-After` parser; no path from the test suite to a non-`_test` database. Remaining items, all fixed in the commit after this report:
+
+| id | finding | status | what was done |
+|----|---------|--------|---------------|
+| X1 | In the second concurrency test the holder transaction was closed only on the success path: a regression would leave it open and hang the next test's `TRUNCATE` | fixed | `try/finally` with rollback and close. |
+| X2 | An empty LLM answer left the previous summary in place, so a summary built from other articles, another model or another prompt kept being served | fixed | The old row is deleted when the new answer is empty (honest "no summary" instead of a stale one). Test. |
+| X3 | The `compare_metadata` test ignored server defaults (four drifts: `articles.extract`, `sources.access_policy`, `sources.failures`, `stories.article_count`) | fixed | The models declare the `server_default`s; the test now compares them. |
+| X4 | `python -m now.worker` died with a traceback on a too short `NOW_ADMIN_TOKEN` | fixed | Exit code 2 with the message. Test. |
+| X5 | `/read` checked and recorded the rate limit in two separate lock sections (about 40 concurrent requests could exceed 30 a minute) | fixed | `_Window.consume` is atomic; test with 16 threads grants exactly the limit. |
+| X6 | `reader_hosts` accepted `co.uk`, `.`, `a.`, names with spaces | partly fixed | Names are validated as two or more DNS labels (lower case, digits, hyphens). A public suffix such as `co.uk` still passes: it cannot be told from a domain without the public suffix list, so it stays a point for the registry review of each source. |
+| X7 | A total network outage (every feed failing) exited 0 | fixed | The report adds "all feeds failed" and the exit code is 1. Test. |
+
+Accepted limits: a story whose answer is always empty costs one LLM call per cycle, bounded by `NOW_ENRICH_LIMIT`; four slow reads at once can answer `/read` with 503 for as long as they last (bounded by the 30 s fetch deadline); existing summaries are rebuilt once after the deploy that changed the cache key.
+
+`make check`: 316 passed, 1 skipped, 1 deselected.

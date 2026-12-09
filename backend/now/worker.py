@@ -107,6 +107,8 @@ def _cycle(
         limiter = DomainLimiter(settings.domain_interval_s)
         results = ingest_sources(session, sources, client, limiter=limiter)
         report.fetched = sum(1 for r in results.values() if r.status == "ok")
+        if results and all(r.status == "error" for r in results.values()):
+            report.errors.append("all feeds failed")  # an outage is not routine
         report.errors += [
             f"feed {sid}: {r.error}" for sid, r in results.items() if r.status == "error"
         ]
@@ -206,7 +208,11 @@ def main() -> int:
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2
-    settings = Settings.from_env(os.environ)
+    try:
+        settings = Settings.from_env(os.environ)
+    except ValueError as exc:  # e.g. a too short NOW_ADMIN_TOKEN: say so instead of a traceback
+        print(str(exc), file=sys.stderr)
+        return 2
     with httpx.Client(timeout=20, headers={"User-Agent": USER_AGENT}) as client:
         report = run_cycle(settings, client, provider)
     print(json.dumps(asdict(report)))

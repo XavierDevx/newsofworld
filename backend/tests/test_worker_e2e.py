@@ -162,3 +162,15 @@ def test_overlapping_cycle_is_refused(tmp_path: Path, engine: Engine, session: S
         other.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": CYCLE_LOCK_KEY})
     assert report.errors == ["another cycle is running"]
     assert web.hits == [] and session.scalar(select(func.count()).select_from(Story)) == 0
+
+
+def test_cycle_flags_a_total_outage_but_not_a_single_failing_feed(
+    tmp_path: Path, engine: Engine, session: Session
+) -> None:
+    settings = settings_for(tmp_path, three_sources())
+    outage = run_cycle(
+        settings, Web(down={"a.example", "b.example", "c.example"}).client(), FakeProvider()
+    )
+    assert "all feeds failed" in outage.errors
+    partial = run_cycle(settings, Web(down={"c.example"}).client(), FakeProvider())
+    assert "all feeds failed" not in partial.errors
