@@ -1,11 +1,15 @@
 # NOW source registry. CC BY-NC-SA 4.0. Schema: sources/SCHEMA.md
 # access_policy stays at link_only until each site's robots.txt and terms have been reviewed.
-# The first 16 feed_url values have not been verified live (the worker reports the ones that fail);
-# the 66 added in Task 13 (2026-12-09) answered HTTP 200 with a feed when Javier checked them.
-# Several outlets of one owner are separate entries on purpose (their newsrooms differ), but a second
-# language edition of an outlet already listed (BBC Mundo, France 24 en español, UN News en español,
+# Feeds: 15 of the first 16 answered in the first worker run on GitHub Actions (2026-12-09; un-news
+# answered 404 there, 200 from a laptop); the 66 added in Task 13 answered HTTP 200 with a feed when Javier
+# checked them from his computer, and none of the 66 has been fetched from the runner yet (some hosts
+# may refuse GitHub's addresses: a routine, report-only failure).
+# Provenance: every profile is an agent draft from general knowledge, pending review by Javier.
+# Several outlets of one owner are separate entries on purpose (different brands and newsrooms), but a
+# second-language edition of an outlet already listed (BBC Mundo, France 24 en español, UN News en español,
 # Buenos Aires Times, the Perfil edition in English) is left out: a translation has different text, so
-# it would count as an independent origin.
+# it would count as an independent origin. Brands of one owner that may share material (Euronews and
+# Africanews; RFI and France 24) stay separate and count as separate origins: an accepted limit.
 sources:
 - id: bbc-world
   name: BBC News (World)
@@ -15,7 +19,7 @@ sources:
   ownership: Public broadcaster funded by the licence fee
   editorial_line: General-interest; bound by an institutional impartiality charter.
   quality: high
-  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://feeds.bbci.co.uk/news/world/rss.xml
 - id: dw-english
@@ -26,7 +30,7 @@ sources:
   ownership: International broadcaster funded by the German federal budget
   editorial_line: General-interest with a European focus; editorial independence guaranteed by law.
   quality: high
-  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://rss.dw.com/rdf/rss-en-all
 - id: npr-news
@@ -37,7 +41,7 @@ sources:
   ownership: Nonprofit with mixed funding (donations, sponsorship, member stations)
   editorial_line: General-interest US public radio.
   quality: high
-  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://feeds.npr.org/1001/rss.xml
 - id: un-news
@@ -48,7 +52,7 @@ sources:
   ownership: United Nations (intergovernmental organization)
   editorial_line: Institutional UN coverage; reflects the agenda of its agencies.
   quality: medium
-  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://news.un.org/feed/subscribe/en/news/all/rss.xml
 - id: aljazeera-english
@@ -60,7 +64,7 @@ sources:
   editorial_line: General-interest with strong coverage of the Middle East and the Global South; funded
     by the State of Qatar.
   quality: medium
-  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://www.aljazeera.com/xml/rss/all.xml
 - id: france24-english
@@ -71,7 +75,7 @@ sources:
   ownership: French public media funded by the State
   editorial_line: International general-interest with a francophone perspective.
   quality: medium
-  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://www.france24.com/en/rss
 - id: guardian-world
@@ -82,7 +86,7 @@ sources:
   ownership: Owned by Guardian Media Group, controlled by the Scott Trust
   editorial_line: Liberal-progressive daily by its own editorial statement; funded by readers and donations.
   quality: high
-  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://www.theguardian.com/world/rss
 - id: propublica
@@ -93,7 +97,7 @@ sources:
   ownership: Nonprofit newsroom funded by donations
   editorial_line: Public-interest investigative journalism.
   quality: high
-  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://feeds.propublica.org/propublica/main
 - id: global-voices
@@ -105,7 +109,7 @@ sources:
   editorial_line: Local and blogger voices from around the world, with emphasis on citizen media and freedom
     of expression.
   quality: medium
-  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://globalvoices.org/feed/
 - id: the-conversation
@@ -116,7 +120,7 @@ sources:
   ownership: Nonprofit with university support
   editorial_line: Analysis written by academics on current events.
   quality: high
-  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://theconversation.com/global/articles.atom
 - id: rest-of-world
@@ -127,7 +131,7 @@ sources:
   ownership: Nonprofit newsroom funded by donations
   editorial_line: Technology outside the United States and Western Europe.
   quality: high
-  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://restofworld.org/feed/
 - id: ars-technica
@@ -138,7 +142,7 @@ sources:
   ownership: Owned by Condé Nast
   editorial_line: Technology, science and public policy, for technical readers.
   quality: high
-  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://feeds.arstechnica.com/arstechnica/index
 - id: 404-media
@@ -149,7 +153,7 @@ sources:
   ownership: Journalist-owned cooperative funded by subscriptions
   editorial_line: Technology, surveillance and internet culture, with a critical line toward the industry.
   quality: medium
-  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://www.404media.co/rss/
 - id: ansa-english
@@ -160,7 +164,7 @@ sources:
   ownership: Cooperative of Italian newspaper publishers
   editorial_line: Italian news agency; fast-paced wire.
   quality: high
-  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://www.ansa.it/english/news/english_nr_rss.xml
 - id: xinhua-english
@@ -171,7 +175,7 @@ sources:
   ownership: State agency of China
   editorial_line: Official agency of the Chinese government; reflects the position of the State.
   quality: medium
-  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://www.xinhuanet.com/english/rss/worldrss.xml
 - id: mongabay
@@ -182,7 +186,7 @@ sources:
   ownership: Nonprofit funded by donations
   editorial_line: Conservation and environment, focused on tropical regions.
   quality: high
-  provenance: Agent draft based on the outlet's own public description; pending review by Javier
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://news.mongabay.com/feed/
 - id: latercera
@@ -267,7 +271,7 @@ sources:
   country: ES
   language: es
   type: private
-  ownership: Privately owned (Unidad Editorial group, Spain)
+  ownership: Unidad Editorial group, Spain (parent company to be verified)
   editorial_line: General-interest Spanish daily.
   quality: medium
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
@@ -288,7 +292,7 @@ sources:
   name: RFI en español
   country: FR
   language: es
-  type: public
+  type: state
   ownership: Radio France Internationale, funded by the French state through France Medias Monde
   editorial_line: International news in Spanish from a French public broadcaster, with a Latin American focus.
   quality: medium
@@ -322,7 +326,7 @@ sources:
   country: US
   language: en
   type: specialized
-  ownership: US commercial business news network (NBCUniversal at the time of drafting, owner to be verified)
+  ownership: US commercial business news network (owner to be verified)
   editorial_line: Business, markets and finance news.
   quality: medium
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
@@ -333,7 +337,7 @@ sources:
   country: US
   language: en
   type: specialized
-  ownership: Privately owned (Yahoo at the time of drafting, owner to be verified)
+  ownership: US technology news site (owner to be verified)
   editorial_line: Startups, venture funding and technology industry news.
   quality: medium
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
@@ -476,8 +480,8 @@ sources:
   country: CL
   language: es
   type: private
-  ownership: Privately owned free daily (owner to be verified)
-  editorial_line: Free general-interest daily distributed in Santiago.
+  ownership: Chilean outlet (ownership to be verified)
+  editorial_line: General-interest Chilean news.
   quality: medium
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
@@ -486,11 +490,11 @@ sources:
   name: Interferencia
   country: CL
   language: es
-  type: independent
-  ownership: Independent Chilean digital outlet (funding to be verified)
+  type: private
+  ownership: Chilean digital outlet (ownership and funding to be verified)
   editorial_line: Digital reporting and analysis on Chilean society and politics.
   quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200); type set to private until funding is verified.
   access_policy: link_only
   feed_url: https://interferencia.cl/rss.xml
 - id: clarin
@@ -499,7 +503,7 @@ sources:
   language: es
   type: private
   ownership: Privately owned (Grupo Clarín, Argentina)
-  editorial_line: General-interest Argentine daily with the largest circulation in the country.
+  editorial_line: General-interest Argentine daily.
   quality: medium
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
@@ -640,11 +644,11 @@ sources:
   name: Mexico News Daily
   country: MX
   language: en
-  type: independent
-  ownership: Privately owned English-language outlet based in Mexico (owner to be verified)
+  type: private
+  ownership: English-language outlet based in Mexico (ownership to be verified)
   editorial_line: News about Mexico in English.
   quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200); type set to private until funding is verified.
   access_policy: link_only
   feed_url: https://mexiconewsdaily.com/feed/
 - id: eltiempo
@@ -684,22 +688,22 @@ sources:
   name: La Silla Vacía
   country: CO
   language: es
-  type: independent
-  ownership: Independent Colombian digital outlet (funding to be verified)
+  type: private
+  ownership: Colombian digital outlet (ownership and funding to be verified)
   editorial_line: Colombian politics and power.
   quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200); type set to private until funding is verified.
   access_policy: link_only
   feed_url: https://www.lasillavacia.com/feed/
 - id: colombia-reports
   name: Colombia Reports
   country: CO
   language: en
-  type: independent
-  ownership: Independent English-language outlet based in Colombia (funding to be verified)
+  type: private
+  ownership: English-language outlet based in Colombia (ownership and funding to be verified)
   editorial_line: News about Colombia in English.
   quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200); type set to private until funding is verified.
   access_policy: link_only
   feed_url: https://colombiareports.com/feed/
 - id: eldiario-es
@@ -729,7 +733,7 @@ sources:
   country: ES
   language: es
   type: private
-  ownership: Privately owned Spanish digital and free daily
+  ownership: Spanish news outlet (ownership to be verified)
   editorial_line: General-interest Spanish news.
   quality: medium
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
@@ -774,7 +778,7 @@ sources:
   language: es
   type: state
   ownership: Pan-regional television network financed mainly by the Venezuelan state
-  editorial_line: International news with a Latin American focus from a state-funded network.
+  editorial_line: International news with a Latin American focus from a state-funded network; reflects the position of the funding State.
   quality: medium
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
@@ -785,7 +789,7 @@ sources:
   language: es
   type: state
   ownership: State news agency of Cuba
-  editorial_line: Cuban state agency; its dispatches are republished by outlets in the region.
+  editorial_line: Cuban state agency; reflects the position of the State; its dispatches are republished by outlets in the region.
   quality: medium
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
@@ -806,7 +810,7 @@ sources:
   country: FR
   language: en
   type: private
-  ownership: Privately owned pan-European broadcaster (majority owner to be verified)
+  ownership: Pan-European broadcaster (ownership to be verified)
   editorial_line: International and European news.
   quality: medium
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
@@ -882,11 +886,11 @@ sources:
   name: Middle East Eye
   country: GB
   language: en
-  type: independent
-  ownership: London-based digital outlet (funding to be verified)
+  type: private
+  ownership: London-based digital outlet (ownership and funding to be verified)
   editorial_line: Middle East news and analysis.
   quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200); type set to private until funding is verified.
   access_policy: link_only
   feed_url: https://www.middleeasteye.net/rss
 - id: africanews

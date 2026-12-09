@@ -15,7 +15,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Respo
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import Engine, case, func, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from now.config import Settings, quiet_http_loggers
 from now.db import get_engine
@@ -180,23 +180,28 @@ def create_app(
 
     def ranked(session: Session, hours: int, limit: int, section: Section) -> list[dict[str, Any]]:
         at = clock()
-        query = select(Story).where(
-            Story.last_published_at >= at - timedelta(hours=hours), Story.article_count > 0
+        in_window = (
+            Story.last_published_at >= at - timedelta(hours=hours),
+            Story.article_count > 0,
         )
+        # the centroid (a 384-float vector) is only for the worker: never hydrate it here
+        query = select(Story).options(defer(Story.centroid)).where(*in_window)
         if section == "chile":
-            # at least half of the story's articles come from Chilean outlets: a Chilean outlet that
-            # also covers a foreign story must not fill the section with world news
+            # Chilean news = the story reads as Chilean (the worker's contest, Story.chile) AND at
+            # least half of its articles come from Chilean outlets. Neither alone is enough: a
+            # Chilean outlet covering a foreign story reads as foreign, and a foreign wire story
+            # that one Chilean outlet republished is under half. Only the window is scanned.
             chilean = (
                 select(Article.story_id)
                 .join(Source, Source.id == Article.source_id)
-                .where(Article.story_id.is_not(None))
+                .where(Article.story_id.in_(select(Story.id).where(*in_window)))
                 .group_by(Article.story_id)
                 .having(
                     func.sum(case((Source.country == CHILE_COUNTRY, 1), else_=0)) * 2
                     >= func.count()
                 )
             )
-            query = query.where(Story.id.in_(chilean))
+            query = query.where(Story.chile.is_(True), Story.id.in_(chilean))
         elif section != "world":
             query = query.where(Story.topic == section)
         stories = session.scalars(query).all()
@@ -206,6 +211,7 @@ def create_app(
         by_story: dict[int, list[Article]] = {i: [] for i in ids}
         for a in session.scalars(
             select(Article)
+            .options(defer(Article.embedding))
             .where(Article.story_id.in_(ids))
             .order_by(Article.published_at, Article.id)
         ):
@@ -294,11 +300,12 @@ def create_app(
         story_id: Annotated[int, Path(ge=1, le=2**31 - 1)],
         session: Annotated[Session, Depends(get_session)],
     ) -> dict[str, Any]:
-        story = session.get(Story, story_id)
+        story = session.get(Story, story_id, options=[defer(Story.centroid)])
         if story is None:
             raise HTTPException(404, "story not found")
         arts = session.scalars(
             select(Article)
+            .options(defer(Article.embedding))
             .where(Article.story_id == story_id)
             .order_by(Article.published_at, Article.id)
         ).all()

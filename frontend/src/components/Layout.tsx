@@ -20,7 +20,8 @@ function RouteChange() {
 }
 
 /** Lists and the story use a wide screen (see DESIGN.md 4); reading and settings keep the reading measure. */
-function layoutOf(pathname: string): "list" | "story" | undefined {
+function layoutOf(raw: string): "list" | "story" | undefined {
+  const pathname = raw.length > 1 ? raw.replace(/\/+$/, "") : raw; // "/stories/" is "/stories"
   if (pathname === "/" || pathname === "/stories" || pathname === "/sources") return "list";
   if (pathname.startsWith("/story/")) return "story";
   return undefined;
@@ -52,7 +53,7 @@ export function Layout() {
       </header>
       <RouteChange />
       <main id="content" className="page" tabIndex={-1} data-layout={layout}>
-        <ErrorBoundary key={pathname + search}>
+        <ErrorBoundary key={pathname} resetKey={search}>
           <Outlet />
         </ErrorBoundary>
       </main>

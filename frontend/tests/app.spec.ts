@@ -26,20 +26,20 @@ test("the section row filters the list through the address and the API", async (
   await page.goto("/");
   const row = page.getByRole("navigation", { name: "Sections" });
   await expect(row.getByRole("link")).toHaveText(["World", "Chile", "Business", "Technology", "Health", "Film & TV"]);
-  await expect(row.getByRole("link", { name: "World" })).toHaveAttribute("aria-current", "true");
+  await expect(row.getByRole("link", { name: "World" })).toHaveAttribute("aria-current", "page");
   expect(asked).toEqual([""]); // the default is asked as before the sections existed
 
   await row.getByRole("link", { name: "Business" }).click();
   await expect(page).toHaveURL(/\/\?s=business$/);
-  await expect(row.getByRole("link", { name: "Business" })).toHaveAttribute("aria-current", "true");
-  await expect(row.getByRole("link", { name: "World" })).not.toHaveAttribute("aria-current", "true");
+  await expect(row.getByRole("link", { name: "Business" })).toHaveAttribute("aria-current", "page");
+  await expect(row.getByRole("link", { name: "World" })).not.toHaveAttribute("aria-current", "page");
   await expect.poll(() => asked).toContain("?section=business");
 
   await page.reload(); // the choice lives in the address
-  await expect(row.getByRole("link", { name: "Business" })).toHaveAttribute("aria-current", "true");
+  await expect(row.getByRole("link", { name: "Business" })).toHaveAttribute("aria-current", "page");
   await row.getByRole("link", { name: "World" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(row.getByRole("link", { name: "World" })).toHaveAttribute("aria-current", "true");
+  await expect(row.getByRole("link", { name: "World" })).toHaveAttribute("aria-current", "page");
 });
 
 test("the stories page has the same row and asks /stories for the section", async ({ page }) => {
@@ -50,7 +50,7 @@ test("the stories page has the same row and asks /stories for the section", asyn
   });
   await page.goto("/stories?s=chile");
   const row = page.getByRole("navigation", { name: "Sections" });
-  await expect(row.getByRole("link", { name: "Chile" })).toHaveAttribute("aria-current", "true");
+  await expect(row.getByRole("link", { name: "Chile" })).toHaveAttribute("aria-current", "page");
   await expect.poll(() => asked).toEqual(["?section=chile"]);
 });
 
@@ -61,8 +61,25 @@ test("an unknown section in the address falls back to the world", async ({ page 
     if (url.pathname === "/api/digest") asked.push(url.search);
   });
   await page.goto("/?s=sports");
-  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "World" })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "World" })).toHaveAttribute("aria-current", "page");
   await expect.poll(() => asked).toEqual([""]); // never forwarded to the API
+  await expect(page).toHaveURL(/\/$/); // and the address is made canonical
+});
+
+test("the section row keeps keyboard focus and the other query parameters when a section is chosen", async ({ page }) => {
+  await page.goto("/?x=1");
+  const row = page.getByRole("navigation", { name: "Sections" });
+  await row.getByRole("link", { name: "Business" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/\?x=1&s=business$/);
+  // the row was not rebuilt: focus is still on the link that was activated
+  await expect(row.getByRole("link", { name: "Business" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter"); // the next link, Technology
+  await expect(page).toHaveURL(/s=tech$/);
+  await expect(row.getByRole("link", { name: "Technology" })).toBeFocused();
+  await row.getByRole("link", { name: "World" }).click();
+  await expect(page).toHaveURL(/\/\?x=1$/);
 });
 
 test("an empty section says so, and the row is in the interface language", async ({ page }) => {
@@ -74,7 +91,7 @@ test("an empty section says so, and the row is in the interface language", async
   await page.goto("/?s=health");
   const row = page.getByRole("navigation", { name: "Secciones" });
   await expect(row.getByRole("link")).toHaveText(["Mundo", "Chile", "Negocios", "Tecnología", "Salud", "Cine y TV"]);
-  await expect(page.getByText("No hay historias en esta sección para este periodo.")).toBeVisible();
+  await expect(page.getByText("No hay historias en Salud para este periodo.")).toBeVisible();
   await row.getByRole("link", { name: "Mundo" }).click();
   await expect(page.getByRole("link", { name: /Quake hits the coast/ }).first()).toBeVisible();
 });
@@ -88,7 +105,7 @@ test.describe("screen width", () => {
 
   test("a phone keeps one column, a laptop two, a wide screen three", async ({ page }) => {
     await mockApi(page, seven);
-    for (const [width, columns] of [[390, 1], [1280, 2], [1920, 3]] as const) {
+    for (const [width, columns] of [[390, 1], [1280, 2], [1440, 3], [1920, 3]] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
       await expect(page.locator(".items > li")).toHaveCount(7);
@@ -117,6 +134,43 @@ test.describe("screen width", () => {
     const [c2, p2] = [await claims.boundingBox(), await panel.boundingBox()];
     expect(p2!.y).toBeGreaterThan(c2!.y + c2!.height - 1); // a phone stacks them
     expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("the layout does not depend on a trailing slash", async ({ page }) => {
+    await mockApi(page, { "/stories": seven["/digest"] });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/stories/");
+    await expect(page.locator(".items > li")).toHaveCount(7);
+    const rows = await boxes(page, ".items > li");
+    expect(new Set(rows.map((r) => Math.round(r.x))).size).toBe(2);
+  });
+
+  test("the pieces of the wide layout are in place: header aligned with the page, hairlines, spacing, sticky panel", async ({ page }) => {
+    await mockApi(page, seven);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/");
+    await expect(page.locator(".items > li")).toHaveCount(7);
+    // the header content starts where the page starts (both widen together)
+    const edge = async (selector: string) => Math.round((await page.locator(selector).first().boundingBox())!.x);
+    expect(await edge(".header-inner")).toBe(await edge("main"));
+    const widths = await page.evaluate(() => [".header-inner", "main"].map((s) => document.querySelector(s)!.getBoundingClientRect().width));
+    expect(widths[0]).toBe(widths[1]);
+    expect(widths[1]).toBeGreaterThan(36 * 16 + 1); // wider than the phone measure
+    // every item of the grid closes with its own hairline
+    const borders = await page.locator(".items > li").evaluateAll((els) => els.map((el) => getComputedStyle(el).borderBottomWidth + "/" + getComputedStyle(el).borderTopWidth));
+    expect(new Set(borders)).toEqual(new Set(["1px/0px"]));
+
+    await page.goto("/story/1");
+    const panel = page.locator(".panel");
+    await expect(panel).toBeVisible();
+    const style = await panel.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { position: s.position, top: s.top };
+    });
+    expect(style).toEqual({ position: "sticky", top: "80px" }); // stays in view beside the claims
+    const gaps = await page.locator(".story-top > * + *").evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).marginTop)));
+    expect(gaps.length).toBeGreaterThan(0);
+    expect(gaps.every((g) => g > 0)).toBe(true);
   });
 
   test("reading pages keep the measure on a wide screen", async ({ page }) => {

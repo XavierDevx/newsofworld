@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { Show } from "../components/Remote";
@@ -39,8 +40,17 @@ export function StoryList({ kind }: { kind: "digest" | "stories" }) {
   const { t } = useI18n();
   const title = t(kind === "digest" ? "digestTitle" : "storiesTitle");
   useTitle(title);
-  const [params] = useSearchParams();
-  const section = parseSection(params.get("s"));
+  const [params, setParams] = useSearchParams();
+  const raw = params.get("s");
+  const section = parseSection(raw);
+  // an unknown or default value ("?s=sports", "?s=world") is replaced by the canonical address
+  useEffect(() => {
+    if (raw !== null && (section === "world" || raw !== section)) {
+      const next = new URLSearchParams(params);
+      next.delete("s");
+      setParams(next, { replace: true });
+    }
+  }, [raw, section, params, setParams]);
   const { state, reload } = useApi(
     (signal) => (kind === "digest" ? api.digest(section, signal) : api.stories(section, signal)),
     `${kind}:${section}`,
@@ -55,7 +65,9 @@ export function StoryList({ kind }: { kind: "digest" | "stories" }) {
       <Show state={state} retry={reload}>
         {(data) =>
           data.stories.length === 0 ? (
-            <p className="state">{t(section === "world" ? "empty" : "emptySection")}</p>
+            <p className="state">
+              {section === "world" ? t("empty") : t("emptySection", { section: t(`section_${section}`) })}
+            </p>
           ) : (
             <>
               <ul className="items">

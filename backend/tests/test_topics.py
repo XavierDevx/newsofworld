@@ -1,5 +1,6 @@
-"""Topic of a story (Task 13). Uses the offline hashing embedder, so these tests prove the
-mechanism (which class wins, the minimum, what is stored), not the accuracy of the real model."""
+"""Topic of a story and the Chile contest (Task 13). Uses the offline hashing embedder, so these
+tests prove the mechanism (which class wins, the minimum, what is stored), not the accuracy of the
+real model."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -16,20 +17,31 @@ def _centroid(text: str) -> np.ndarray:
     return np.asarray(embed([text]), dtype=np.float32)
 
 
+def _one(text: str) -> topics.Result:
+    (result,) = topics.classify(_centroid(text))
+    return result
+
+
+def test_every_class_has_the_same_number_of_descriptions() -> None:
+    """A class with more descriptions wins more often just by having more chances."""
+    assert {len(d) for d in topics._DESCRIPTIONS.values()} == {4}
+    assert len(topics._CHILE) == len(topics._ABROAD) == 4
+
+
 def test_a_description_is_classified_as_its_own_topic() -> None:
     """The nearest description to a text equal to one of them is that class, in both languages."""
     for topic in topics.TOPICS:
         for description in topics._DESCRIPTIONS[topic]:
-            ((got, score),) = topics.classify(_centroid(description))
-            assert got == topic and score > 0.99
+            result = _one(description)
+            assert result.topic == topic and result.score > 0.99
 
 
 def test_a_non_topic_class_gives_no_topic() -> None:
-    """Politics, war or sport win their own description and the story keeps no topic."""
-    for cls in ("politics", "conflict", "crime", "sport", "weather", "society"):
-        description = topics._DESCRIPTIONS[cls][0]
-        ((got, score),) = topics.classify(_centroid(description))
-        assert got is None and score > 0.99
+    """Politics, war, sport, science or lifestyle win their own description: no topic."""
+    for cls in set(topics._DESCRIPTIONS) - set(topics.TOPICS):
+        for description in topics._DESCRIPTIONS[cls]:
+            result = _one(description)
+            assert result.topic is None and result.score > 0.99, cls
 
 
 def test_the_minimum_is_the_boundary_between_a_topic_and_none(
@@ -37,12 +49,21 @@ def test_the_minimum_is_the_boundary_between_a_topic_and_none(
 ) -> None:
     """The same story is a topic just under its score and has none just over it."""
     text = topics._DESCRIPTIONS["tech"][0] + " plus a few unrelated words zzz qqq"
-    ((got, score),) = topics.classify(_centroid(text))
-    assert got == "tech" and 0.25 < score < 0.99
-    monkeypatch.setattr(topics, "MIN_SCORE", score - 0.01)
-    assert topics.classify(_centroid(text))[0][0] == "tech"
-    monkeypatch.setattr(topics, "MIN_SCORE", score + 0.01)
-    assert topics.classify(_centroid(text))[0][0] is None
+    result = _one(text)
+    assert result.topic == "tech" and 0.25 < result.score < 0.99
+    monkeypatch.setattr(topics, "MIN_SCORE", result.score - 0.01)
+    assert _one(text).topic == "tech"
+    monkeypatch.setattr(topics, "MIN_SCORE", result.score + 0.01)
+    assert _one(text).topic is None
+
+
+def test_the_chile_contest_compares_chile_with_abroad_and_has_no_threshold() -> None:
+    for description in topics._CHILE:
+        assert _one(description).chile is True
+    for description in topics._ABROAD:
+        assert _one(description).chile is False
+    # a topic and Chile are independent: a business story can read as Chilean or foreign
+    assert _one(topics._DESCRIPTIONS["business"][0]).topic == "business"
 
 
 def test_empty_input_is_empty() -> None:
@@ -60,16 +81,20 @@ def _story(session: Session, text: str, *, age_h: float) -> Story:
     return story
 
 
-def test_classify_recent_sets_topic_and_score_and_is_idempotent(session: Session) -> None:
+def test_classify_recent_sets_topic_score_and_chile_and_is_idempotent(session: Session) -> None:
     biz = _story(session, topics._DESCRIPTIONS["business"][1], age_h=2)
     pol = _story(session, topics._DESCRIPTIONS["politics"][0], age_h=2)
-    old = _story(session, topics._DESCRIPTIONS["health"][0], age_h=200)  # outside the window
-    assert topics.classify_recent(session) == 2
-    session.refresh(biz), session.refresh(pol), session.refresh(old)
-    assert (biz.topic, pol.topic, old.topic) == ("business", None, None)
+    cl = _story(session, topics._CHILE[1], age_h=2)
+    week_old = _story(session, topics._DESCRIPTIONS["health"][0], age_h=150)  # inside 7 days
+    old = _story(session, topics._DESCRIPTIONS["health"][0], age_h=200)  # outside
+    assert topics.classify_recent(session) == 4
+    for story in (biz, pol, cl, week_old, old):
+        session.refresh(story)
+    assert (biz.topic, pol.topic, week_old.topic, old.topic) == ("business", None, "health", None)
     assert biz.topic_score is not None and biz.topic_score > 0.99
-    assert old.topic_score is None
-    assert topics.classify_recent(session) == 2  # again: same result
+    assert cl.chile is True and biz.chile is not None
+    assert old.topic_score is None and old.chile is None
+    assert topics.classify_recent(session) == 4  # again: same result
     session.refresh(biz)
     assert biz.topic == "business"
 

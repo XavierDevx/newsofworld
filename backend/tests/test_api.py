@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
+from sqlalchemy import Engine, event
 from sqlalchemy.orm import Session
 
 from now.api import create_app
@@ -103,19 +103,47 @@ def test_world_section_is_everything_and_the_default(engine: Engine, session: Se
         assert sorted(s["id"] for s in got) == sorted(both)
 
 
-def test_chile_section_needs_half_of_the_articles_from_chilean_outlets(
+def test_chile_section_needs_a_chilean_story_and_half_of_it_from_chilean_outlets(
     engine: Engine, session: Session
 ) -> None:
-    """A Chilean outlet that also covers a foreign story must not pull it into the section."""
+    """Neither signal alone: a Chilean outlet covering a foreign story reads as foreign, and a
+    foreign wire story that one Chilean outlet republished is under half."""
     client, _ = setup(session, engine)
-    seed_story(session, 1, ["gb-a"], tag="foreign")
+    seed_story(session, 1, ["gb-a"], tag="foreign").chile = False
     only_cl = seed_story(session, 2, ["cl-a"], tag="cl")
     half = seed_story(session, 2, ["cl-a", "gb-a"], tag="half")  # exactly half: in
     one_in_three = seed_story(session, 3, ["cl-a", "gb-a", "gb-a"], tag="third")  # a third: out
+    chilean_outlet_abroad = seed_story(session, 1, ["cl-a"], tag="abroad")  # reads as foreign
+    not_yet = seed_story(session, 1, ["cl-a"], tag="unclassified")  # the worker has not seen it
+    only_cl.chile = half.chile = one_in_three.chile = True
+    chilean_outlet_abroad.chile = False
+    session.commit()
     for path in ("/stories", "/digest"):
         got = [s["id"] for s in client.get(path, params={"section": "chile"}).json()["stories"]]
         assert sorted(got) == sorted([only_cl.id, half.id]), path
-        assert one_in_three.id not in got
+        for out in (one_in_three, chilean_outlet_abroad, not_yet):
+            assert out.id not in got
+
+
+def test_listing_never_loads_a_vector(engine: Engine, session: Session) -> None:
+    """A centroid or an article embedding is 1.5 KB: 10 000 stories would not fit the API machine."""
+    client, _ = setup(session, engine)
+    seed_story(session, 2, ["gb-a", "cl-a"])
+    seen: list[str] = []
+
+    def record(_c: object, _cur: object, statement: str, *_a: object) -> None:
+        seen.append(statement)
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        for path in ("/stories", "/digest", "/stories?section=chile", "/stories/1"):
+            assert client.get(path).status_code in (200, 404)
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+    selects = [q for q in seen if q.lstrip().upper().startswith("SELECT")]
+    assert selects
+    for query in selects:
+        assert "centroid" not in query and "embedding" not in query, query[:120]
 
 
 def test_topic_sections_return_only_stories_with_that_topic(

@@ -37,6 +37,9 @@ TITLE_MAX = 300
 GUID_MAX = 500
 MAX_FEED_BYTES = 5_000_000
 FEED_DEADLINE_S = 60.0
+# One cycle spends at most this long fetching: 82 hosts that all hang would take 82 minutes at
+# FEED_DEADLINE_S each, past the 45-minute job limit. The sources left over wait for the next cycle.
+INGEST_BUDGET_S = 20 * 60.0
 MAX_URL_BYTES = 2000
 MAX_ITEM_AGE_DAYS = 30
 MAX_REDIRECTS = 5
@@ -373,13 +376,22 @@ def ingest_sources(
     client: httpx.Client,
     now: datetime | None = None,
     limiter: DomainLimiter | None = None,
+    budget_s: float = INGEST_BUDGET_S,
+    clock: Callable[[], float] = time.monotonic,
 ) -> dict[str, FetchResult]:
     """Fetch every source that is not in backoff. Whatever one source does (even an error we
-    did not foresee) is contained: it is recorded, backed off, and the others carry on."""
+    did not foresee) is contained: it is recorded, backed off, and the others carry on. When the
+    time budget is spent the remaining sources are skipped (not failed, not backed off)."""
     now = now or datetime.now(UTC)
     limiter = limiter or DomainLimiter(1.0)
     results: dict[str, FetchResult] = {}
-    for src in sources:
+    started = clock()
+    for done, src in enumerate(sources):
+        if clock() - started > budget_s:
+            log.warning(
+                "ingest budget spent: %d of %d sources skipped", len(sources) - done, len(sources)
+            )
+            break
         try:
             _ingest_one(session, src, client, now, limiter, results)
         except Exception as exc:  # noqa: BLE001 - containment boundary: one source must not stop the cycle

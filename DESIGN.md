@@ -11,7 +11,7 @@ The product's job is to let someone understand a story and check where each stat
 Principles:
 
 1. **Text is the interface.** Headlines and summaries are set like a book page; controls are small and recede.
-2. **One column.** One thing to read at a time, on every screen size. No sidebars, no dashboards, no card grids.
+2. **One thing to read at a time.** Reading is one column on every screen size, and nothing competes with it: no dashboards, no card grids, no sidebar of widgets. On a wide screen (section 4) a list uses columns so the page is not mostly empty, and the story keeps its reading column with the sources panel beside it. *(Amended with the wide-screen layout; Javier to confirm.)*
 3. **Provenance is visible but quiet.** Every claim ends with its source markers; a claim without a source says so in plain words. This is the one distinctive element of the interface (section 5.3).
 4. **Fewer elements, not more styling.** Before adding a border, a badge or an icon, remove something else.
 5. **Calm.** No entrance animations, no autoplay, no infinite scroll (the product rule: lists end, stories show 3 to 5 antecedents and an end of the road).
@@ -177,7 +177,7 @@ Article text from reader mode, in `s1` serif at the same measure. A single line 
 Say what happened and what to do, in one or two sentences, no apology, no illustration. "No stories in the last 24 hours. Check again later." / "Could not load stories. Try again." with a retry action.
 
 ### 5.8 Section filter (Task 13; Javier asked for the sections, the form is mine, to confirm)
-A row of plain links under the page title of the Digest and Stories pages: World, Chile, Business, Technology, Health, Film & TV (Mundo, Chile, Negocios, Tecnología, Salud, Cine y TV). Each has a hairline `border` and the `text-2` colour; the current one is `accent`, semibold and with an `accent` border, and carries `aria-current`. Not a second navigation bar and not a drop-down: it is a filter of the list below it, so it sits with the list, not in the header (the header stays Digest, Stories, Sources, Settings). Links, not buttons, because the choice lives in the address (`?s=business`) and survives a reload and the back button. Same 44 px tap height as the header links. An empty section uses the empty-state sentence of 5.7 with the section named.
+A row of plain links under the page title of the Digest and Stories pages: World, Chile, Business, Technology, Health, Film & TV (Mundo, Chile, Negocios, Tecnología, Salud, Cine y TV). Each has a hairline `border` and the `text-2` colour; the current one is `accent`, semibold and with an `accent` border, and carries `aria-current="page"`. Not a second navigation bar and not a drop-down: it is a filter of the list below it, so it sits with the list, not in the header (the header stays Digest, Stories, Sources, Settings). Links, not buttons, because the choice lives in the address (`?s=business`) and survives a reload and the back button. Same 44 px tap height as the header links. An empty section uses the empty-state sentence of 5.7 with the section named ("No stories in Health for this period."). Choosing a section keeps the other query parameters and the keyboard focus on the link that was activated; an unknown `?s=` is replaced by the canonical address.
 
 ## 6. What is taken from Fluent, and what is not
 
@@ -206,7 +206,7 @@ Sentence case, plain verbs, specific. Name things as people understand them ("so
 Two independent settings, both on the Settings page, both stored on the device (no account):
 
 - **Interface language:** English or Spanish. It changes every label, message and date format, and nothing else.
-- **News languages:** English, Spanish, or both. It decides which articles and stories are shown, **whatever the interface language is**: someone can read the interface in Spanish and receive English news, or the reverse.
+- **News languages:** English, Spanish, or both. It decides which articles and stories are shown, **whatever the interface language is**: someone can read the interface in Spanish and receive English news, or the reverse. The registry also holds six Portuguese-language outlets (Brazil and Portugal; Task 13, beyond the literal English and Spanish request): the filter has no place for `pt` yet, so when it is built Javier decides whether Portuguese is a third choice or the entries are dropped.
 
 Rules for the front end: every translated string comes from one catalogue per language (no copy inside components); each headline, summary and claim carries a `lang` attribute with the language of that text, so a screen reader pronounces it correctly and the browser picks hyphenation and a fallback face; the default interface language follows the browser, the default news languages are both. Spanish copy follows the same voice rules (sentence case, plain verbs). Source Serif 4 covers both languages; a headline in another script (for example Japanese or Arabic, which the clustering can bring into a story) falls back to the system face through its `lang`.
 

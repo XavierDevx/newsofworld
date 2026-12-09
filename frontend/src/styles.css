@@ -200,7 +200,7 @@ a:hover {
   color: var(--text);
 }
 
-.sections a[aria-current="true"] {
+.sections a[aria-current="page"] {
   color: var(--accent);
   font-weight: 600;
   border-color: var(--accent);
@@ -546,10 +546,6 @@ legend {
     margin-top: 0;
   }
 
-  .page[data-layout="list"] .end {
-    grid-column: 1 / -1;
-  }
-
   .page[data-layout="story"] {
     display: grid;
     grid-template-columns: minmax(0, 38rem) minmax(16rem, 1fr);
@@ -568,6 +564,9 @@ legend {
     margin-top: 0;
     position: sticky;
     top: 5rem;
+    /* a panel with many sources scrolls on its own instead of hiding its lower items */
+    max-height: calc(100vh - 6rem);
+    overflow-y: auto;
   }
 
   .page[data-layout="story"] > .section {
