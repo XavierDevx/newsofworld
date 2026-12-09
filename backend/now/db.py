@@ -1,5 +1,6 @@
 import os
 import re
+from collections.abc import Mapping
 
 from sqlalchemy import Engine, create_engine
 
@@ -17,7 +18,20 @@ def normalize_url(url: str) -> str:
     return _POSTGRES_SCHEME.sub("postgresql+psycopg://", url, count=1)
 
 
+def url_from_env(env: Mapping[str, str]) -> str | None:
+    """The database URL, preferring the direct (not pooled) one. `neon env pull` writes both:
+    DATABASE_URL is the pooled string (PgBouncer, transaction mode) and DATABASE_URL_UNPOOLED the
+    direct one. This app needs a session (the worker's advisory lock lives across transactions, the
+    migrations use session state), so the direct one wins when both are set. Empty counts as unset
+    (an unset CI secret arrives as an empty string)."""
+    for name in ("DATABASE_URL_UNPOOLED", "DATABASE_URL"):
+        value = (env.get(name) or "").strip()
+        if value:
+            return value
+    return None
+
+
 def get_engine(url: str | None = None) -> Engine:
     return create_engine(
-        normalize_url(url or os.environ.get("DATABASE_URL", DEFAULT_URL)), pool_pre_ping=True
+        normalize_url(url or url_from_env(os.environ) or DEFAULT_URL), pool_pre_ping=True
     )

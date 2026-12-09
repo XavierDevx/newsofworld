@@ -1,0 +1,12 @@
+{
+  "name": "newsofworld",
+  "private": true,
+  "description": "Root only holds the Neon config (neon.ts); the app lives in backend/ and frontend/",
+  "scripts": {
+    "build": "npm --prefix frontend run build"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.18",
+    "@neon/env": "^2.1.21"
+  }
+}

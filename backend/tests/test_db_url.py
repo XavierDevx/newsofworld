@@ -39,3 +39,28 @@ def test_scheme_is_matched_loosely_and_surrounding_whitespace_dropped(
     given: str, expected: str
 ) -> None:
     assert normalize_url(given) == expected
+
+
+def test_the_direct_url_wins_over_the_pooled_one() -> None:
+    """`neon env pull` writes both; the worker's advisory lock and the migrations need a session."""
+    from now.db import url_from_env
+
+    both = {
+        "DATABASE_URL": "postgresql://pooled-pooler/db",
+        "DATABASE_URL_UNPOOLED": "postgresql://direct/db",
+    }
+    assert url_from_env(both) == "postgresql://direct/db"
+    assert url_from_env({"DATABASE_URL": "postgresql://only/db"}) == "postgresql://only/db"
+    # empty counts as unset, in either variable
+    assert url_from_env({**both, "DATABASE_URL_UNPOOLED": ""}) == "postgresql://pooled-pooler/db"
+    assert url_from_env({"DATABASE_URL": "  ", "DATABASE_URL_UNPOOLED": ""}) is None
+    assert url_from_env({}) is None
+
+
+def test_settings_follow_the_same_rule() -> None:
+    from now.config import Settings
+
+    settings = Settings.from_env(
+        {"DATABASE_URL": "postgresql://p-pooler/db", "DATABASE_URL_UNPOOLED": "postgresql://d/db"}
+    )
+    assert settings.database_url == "postgresql://d/db"

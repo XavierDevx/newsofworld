@@ -11,3 +11,5 @@ dist/
 .ruff_cache/
 eval/candidates.csv
 eval/clustering_labeled.csv
+.neon
+.env.local

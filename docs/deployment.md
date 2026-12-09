@@ -21,6 +21,8 @@ Order matters: database, API (it runs the migrations), worker, front end.
 
 Keep the string for steps 2 and 3; call it `DATABASE_URL`.
 
+**If you use the Neon CLI** (`neon.ts` at the repository root declares the project's Postgres service; `neon deploy` and `neon env pull` write `.env.local`, which is git-ignored), it writes two variables: `DATABASE_URL`, the **pooled** string, and `DATABASE_URL_UNPOOLED`, the direct one. Use the **direct** one for Fly and for the GitHub secret. The code also protects against the mix-up: when both variables are set, `DATABASE_URL_UNPOOLED` wins (`now.db.url_from_env`), because the worker's advisory lock and the migrations need a session. Neon runs PostgreSQL 18 with `pgvector` 0.8.7 available; the project was checked for it (see the ledger).
+
 ## 2. API (Fly.io)
 
 ```bash
