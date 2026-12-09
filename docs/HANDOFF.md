@@ -32,5 +32,5 @@ Tests that could not be run in the sandbox (it cannot reach Hugging Face): `pyte
 ## Not verified (treat as risk)
 
 - Gemini and DeepSeek adapters: only tested with simulated responses; endpoints, default model of DeepSeek (`deepseek-chat`; Gemini has no default, `NOW_LLM_MODEL` is required) and formats not checked with real calls.
-- 16 sources in `sources/sources.yaml`: feed URLs not verified live; all `link_only`; there are no Chilean sources yet (Javier must curate them).
+- 16 sources in `sources/sources.yaml`: feed URLs: 15 of 16 answered in the first Actions run (2026-12-09); `un-news` got an HTTP 404 from the runner although it answers 200 to a laptop with the worker's own headers (cause open: likely the runner's address range); all `link_only`; there are no Chilean sources yet (Javier must curate them).
 - The CI license gate only fails on AGPL; tighten it with an allow-list.
