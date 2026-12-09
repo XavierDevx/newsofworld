@@ -1,0 +1,51 @@
+# Candidate feeds (Task 17). URLs written from memory of how each outlet publishes its RSS:
+# NOT verified (the build machine cannot reach the outlets, and a web search did not confirm them).
+# A line enters sources/sources.yaml only after scripts/check_feeds.sh shows "200  https  feed" for it
+# from Javier's computer:   backend/scripts/check_feeds.sh backend/scripts/candidates_task17.txt
+#
+# --- Javier's list (Spanish) ---
+omicrono            https://www.elespanol.com/omicrono/rss/
+el-androide-libre   https://elandroidelibre.elespanol.com/feed
+motorpasion         https://feeds.weblogssl.com/motorpasion
+pisapapeles         https://www.pisapapeles.net/feed
+applesfera          https://feeds.weblogssl.com/applesfera
+sensacine           https://www.sensacine.com/rss/noticias.xml
+vandal              https://vandal.elespanol.com/xml.cgi
+culto-latercera     https://www.latercera.com/arc/outboundfeeds/rss/category/culto/?outputType=xml
+genbeta             https://feeds.weblogssl.com/genbeta
+tvline              https://tvline.com/feed/
+chocale             https://www.chocale.cl/feed/
+nintenderos         https://www.nintenderos.com/feed/
+hipertextual        https://hipertextual.com/feed
+# Fotech: no site of that name could be identified. Send the address and it goes here.
+# Olé is already in the registry (ole, Argentina).
+#
+# --- More English, to complement them (technology, Apple and Google, games, film and TV, cars, science) ---
+engadget            https://www.engadget.com/rss.xml
+9to5mac             https://9to5mac.com/feed/
+9to5google          https://9to5google.com/feed/
+macrumors           https://feeds.macrumors.com/MacRumors-All
+android-authority   https://www.androidauthority.com/feed/
+the-register        https://www.theregister.com/headlines.atom
+venturebeat         https://venturebeat.com/feed/
+mit-tech-review     https://www.technologyreview.com/feed/
+ieee-spectrum       https://spectrum.ieee.org/feeds/feed.rss
+ign                 https://feeds.feedburner.com/ign/all
+polygon             https://www.polygon.com/rss/index.xml
+eurogamer           https://www.eurogamer.net/feed
+pc-gamer            https://www.pcgamer.com/rss/
+nintendo-life       https://www.nintendolife.com/feeds/latest
+kotaku              https://kotaku.com/rss
+indiewire           https://www.indiewire.com/feed/
+collider            https://collider.com/feed/
+guardian-culture    https://www.theguardian.com/culture/rss
+motor1              https://www.motor1.com/rss/articles/all/
+carscoops           https://www.carscoops.com/feed/
+new-scientist       https://www.newscientist.com/feed/home/
+sciencedaily        https://www.sciencedaily.com/rss/all.xml
+fortune             https://fortune.com/feed/
+independent-world   https://www.independent.co.uk/news/world/rss
+sky-news-world      https://feeds.skynews.com/feeds/rss/world.xml
+cbc-world           https://www.cbc.ca/webfeed/rss/rss-world
+abc-au-world        https://www.abc.net.au/news/feed/2942460/rss.xml
+the-hindu-world     https://www.thehindu.com/news/international/feed/

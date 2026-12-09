@@ -13,7 +13,13 @@
     <title>NOW</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- The splash: on screen from the first byte, replaced when the app mounts (DESIGN.md 5.15). No script, no inline style (CSP). -->
+      <div class="splash" role="status">
+        <svg class="loading-mark" viewBox="0 0 160 60" aria-hidden="true" focusable="false"><line class="lm-line" x1="4" y1="30" x2="110" y2="30" /><circle class="lm-dot" cx="132" cy="30" r="22" /></svg>
+        <span class="visually-hidden">Loading…</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

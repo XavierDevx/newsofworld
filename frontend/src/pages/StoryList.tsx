@@ -53,7 +53,7 @@ export function StoriesRedirect() {
   const { search } = useLocation();
   const params = new URLSearchParams(search);
   params.set("v", "week");
-  return <Navigate to={{ pathname: "/", search: `?${params.toString()}` }} replace />;
+  return <Navigate to={{ pathname: "/digest", search: `?${params.toString()}` }} replace />;
 }
 
 export function StoryList() {

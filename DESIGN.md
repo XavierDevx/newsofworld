@@ -115,7 +115,7 @@ Mobile first (it ships as a PWA). A phone has one column. **On a wide screen (am
 
 ```
 ┌────────────────────────────────────────┐
-│ NOW            Digest  Sources         │  sticky, surface, 1px border
+│ NOW         Home  Digest  Settings     │  sticky, surface, 1px border
 ├────────────────────────────────────────┤
 │                                        │
 │   Headline of the first story          │  s2, serif
@@ -149,7 +149,7 @@ Story page:
 - Spacing on a 4 px base; the vertical rhythm between list items is 24 px, inside an item 8 px.
 - Tap targets 44 px at least for controls (navigation, buttons, choices, the list item as one block). Links inside a list of sources are at least 24 px tall, and the citation marker `[n]` inside a paragraph is about 28 px wide and a line tall: WCAG 2.2 AA (2.5.8), because a 44 px marker would overlap the next line of the prose. *(Amended after the front-end review; confirmed by Javier 2026-12-09.)*
 - No images in lists. A story has no thumbnail; the product reads text.
-- Header: Digest, Sources, Settings (Stories was merged into the Digest, 5.13). Nothing else. Settings is a page, not a menu (section 9.1).
+- Header: Home, Digest, Settings (Stories was merged into the Digest, 5.13; the Sources tab was replaced by the Home, 5.14, and the Sources page stays reachable from it). Nothing else. Settings is a page, not a menu (section 9.1).
 
 ## 5. Components (the vocabulary the front end is allowed)
 
@@ -199,6 +199,12 @@ A section between the sources panel and "Other coverage", titled "How the covera
 
 ### 5.13 View selector (Task 15; Javier asked to merge Digest and Stories and filter by immediacy or relevance; the three modes were chosen by him on 2026-12-09)
 Digest and Stories were the same page with another window (24 h, top 20 against 7 days, top 50), so they are one page, the **Digest**, with a selector above the section row of 5.8: **Today** (the last 24 hours, by how many independent sources cover it; the old Digest), **Latest** (the last 24 hours, newest report first), **Week** (the last 7 days, by independent sources; the old Stories). Immediacy is Latest, relevance is Today and Week. A segmented control of three links sharing one hairline border, the current one `sunken` with `accent` text and semibold and `aria-current="page"`; links, not buttons, for the same reason as 5.8 (the choice lives in the address: Today has none, `?v=latest`, `?v=week`; the section keeps `?s=`; changing one keeps the other). Each segment is at least 44 px high and they share the width on a phone. The title stays "Digest", the intro under it changes with the view and says what the order is. Every view ends with the "end of the road" marker (5.5): the lists are finite. The header drops its "Stories" link; the old address `/stories` redirects to `/?v=week`.
+
+### 5.14 Home (Task 17; Javier asked for a manifesto and a summary of the sources in place of the Sources tab)
+`/` is the Home, in the reading column (36 rem) like Settings. In order: the headline (serif, `s3`, 2.5 rem from 36 rem), the manifesto, a primary button to the Digest, the sources summary, and a link to the full list. **The manifesto** is five short paragraphs in the reading face (`read`), each one a sentence or two, no list and no numbers (they are not a sequence): the same event arrives through many outlets, and NOW shows who reported it, in what order and from where; independent sources are counted, not copies; every claim in a summary links to its article or says "no source"; outlets are not placed on a left-right scale, each has a profile; NOW links and never copies. It says only what exists today: it does not promise antecedent chains (Phase 2). **The sources summary** is built from `/sources`, never typed in: "92 outlets in 30 countries, in 3 languages", then the countries as a wrapping list, each with its number of outlets (the country's name in the interface language, the count in `text-3`). No logos: they are the outlets' trademarks and artwork and the repository holds no third-party material. "All sources and their profiles" links to `/sources`, which is not in the header but is linked from here and from every outlet name on a story. If `/sources` fails the manifesto and the button still show and the block says so with a retry. Old addresses `/?s=` and `/?v=` redirect to `/digest`.
+
+### 5.15 Loading (Task 17)
+Two places, one drawing: the line of the logo drawn from left to right, then the dot. **The splash** is static markup in `index.html` inside `#root`, so it shows before any script runs and is replaced when the app mounts; centred in the window on the `base` tone, with the word "Loading" visually hidden (a live region). **The page loader** is the same drawing, smaller, above the "Loading…" line, in place of the bare text while a page waits for the API. One loop of about 1.6 s; with `prefers-reduced-motion` the drawing is still and complete. It uses no inline style or script (CSP).
 
 ## 6. What is taken from Fluent, and what is not
 

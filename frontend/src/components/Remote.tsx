@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ApiError } from "../api";
 import { useI18n } from "../i18n";
+import { Loading } from "./Loading";
 import type { Remote } from "../useApi";
 
 /** Loading and error states for every screen; `ok` renders the screen itself. */
@@ -20,11 +21,7 @@ export function Show<T>({
 }) {
   const { t } = useI18n();
   if (state.status === "loading") {
-    return (
-      <p className="state" role="status">
-        {t("loading")}
-      </p>
-    );
+    return <Loading />;
   }
   if (state.status === "error") {
     // 404: no such story; 422: the id is not even a number. Neither can succeed on retry.

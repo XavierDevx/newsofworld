@@ -157,10 +157,35 @@ export function countriesLabel(
 ): string {
   if (!countries || countries.length === 0) return "";
   if (countries.length > 1) return many(countries.length);
+  return countryName(countries[0], lang); // not a valid region code: shown as it came
+}
+
+export interface SourcesSummary {
+  outlets: number;
+  /** ISO codes with their number of outlets, most first (ties by code) */
+  countries: { code: string; count: number }[];
+  languages: number;
+}
+
+/** What the Home says about the registry, counted from `/sources` and never typed in. */
+export function summarizeSources(sources: { country: string | null; language: string | null }[]): SourcesSummary {
+  const perCountry = new Map<string, number>();
+  const languages = new Set<string>();
+  for (const s of sources) {
+    // "INT" is international, not a country (the API leaves it out of the stories' countries too)
+    if (s.country && s.country !== "INT") perCountry.set(s.country, (perCountry.get(s.country) ?? 0) + 1);
+    if (s.language) languages.add(s.language);
+  }
+  const countries = [...perCountry].map(([code, count]) => ({ code, count })).sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
+  return { outlets: sources.length, countries, languages: languages.size };
+}
+
+/** A country's name in the interface language; the code itself when it is not a region code. */
+export function countryName(code: string, lang: string): string {
   try {
-    return new Intl.DisplayNames(lang, { type: "region" }).of(countries[0]) ?? countries[0];
+    return new Intl.DisplayNames(lang, { type: "region" }).of(code) ?? code;
   } catch {
-    return countries[0]; // not a valid region code: show it as it came
+    return code;
   }
 }
 

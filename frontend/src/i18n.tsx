@@ -3,8 +3,8 @@ import { readStored, resolveLanguage, resolveSummaryLanguage, writeStored, type 
 
 const en = {
   skip: "Skip to content",
+  navHome: "Home",
   navDigest: "Digest",
-  navSources: "Sources",
   navSettings: "Settings",
   navLabel: "Main",
   digestTitle: "Digest",
@@ -45,6 +45,19 @@ const en = {
   timelineMore: "and {n} more outlets",
   timelineKey: "A hollow dot is an article credited to a wire agency.",
   loading: "Loading…",
+  homeTitle: "One story, every source.",
+  manifesto1:
+    "The same event reaches you through dozens of outlets, in several languages, often from a single wire. NOW lines them up so you can see who reported it, in what order and from where.",
+  manifesto2: "We count independent sources, not copies. A wire republished by thirty outlets counts once.",
+  manifesto3:
+    "Every claim in a summary links to the article that supports it. When we cannot point to one, the summary says “no source”.",
+  manifesto4:
+    "We do not place outlets on a left-right scale. Each one has a profile that says who owns it, how it describes itself and where that description comes from.",
+  manifesto5: "We link, we do not copy. The articles stay with the people who wrote them.",
+  homeCta: "Read today's digest",
+  homeSourcesHeading: "Where it comes from",
+  homeSourcesSummary: "{outlets} outlets in {countries} countries, in {languages} languages.",
+  homeSourcesAll: "All sources and their profiles",
   loadError: "Could not load this page. Try again.",
   retry: "Try again",
   notFound: "This page does not exist.",
@@ -98,8 +111,8 @@ export type Key = keyof typeof en;
 
 const es: Record<Key, string> = {
   skip: "Saltar al contenido",
+  navHome: "Inicio",
   navDigest: "Resumen",
-  navSources: "Fuentes",
   navSettings: "Ajustes",
   navLabel: "Principal",
   digestTitle: "Resumen",
@@ -140,6 +153,19 @@ const es: Record<Key, string> = {
   timelineMore: "y {n} medios más",
   timelineKey: "Un punto hueco es un artículo atribuido a una agencia de noticias.",
   loading: "Cargando…",
+  homeTitle: "Una historia, todas las fuentes.",
+  manifesto1:
+    "Un mismo hecho te llega por decenas de medios, en varios idiomas y muchas veces desde una sola agencia. NOW los ordena para que veas quién lo contó, en qué orden y desde dónde.",
+  manifesto2: "Contamos fuentes independientes, no copias. Un cable republicado por treinta medios cuenta una vez.",
+  manifesto3:
+    "Cada afirmación de un resumen enlaza al artículo que la respalda. Cuando no podemos señalar uno, el resumen dice «sin fuente».",
+  manifesto4:
+    "No ponemos a los medios en una escala de izquierda a derecha. Cada uno tiene un perfil que dice quién es su dueño, cómo se describe y de dónde sale esa descripción.",
+  manifesto5: "Enlazamos, no copiamos. Los artículos quedan con quienes los escribieron.",
+  homeCta: "Leer el resumen de hoy",
+  homeSourcesHeading: "De dónde viene",
+  homeSourcesSummary: "{outlets} medios en {countries} países, en {languages} idiomas.",
+  homeSourcesAll: "Todas las fuentes y sus perfiles",
   loadError: "No se pudo cargar esta página. Inténtalo de nuevo.",
   retry: "Reintentar",
   notFound: "Esta página no existe.",

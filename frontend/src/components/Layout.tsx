@@ -24,7 +24,7 @@ function RouteChange() {
 /** Lists and the story use a wide screen (see DESIGN.md 4); reading and settings keep the reading measure. */
 function layoutOf(raw: string): "list" | "story" | undefined {
   const pathname = raw.length > 1 ? raw.replace(/\/+$/, "") : raw;
-  if (pathname === "/" || pathname === "/sources") return "list";
+  if (pathname === "/digest" || pathname === "/sources") return "list";
   if (pathname.startsWith("/story/")) return "story";
   return undefined;
 }
@@ -46,9 +46,9 @@ export function Layout() {
           </Link>
           <nav className="nav" aria-label={t("navLabel")}>
             <NavLink to="/" end>
-              {t("navDigest")}
+              {t("navHome")}
             </NavLink>
-            <NavLink to="/sources">{t("navSources")}</NavLink>
+            <NavLink to="/digest">{t("navDigest")}</NavLink>
             <NavLink to="/settings">{t("navSettings")}</NavLink>
           </nav>
           <ThemeButton />

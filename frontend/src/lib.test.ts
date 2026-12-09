@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { citedSources, claimSources, COVERAGE_ROWS, countriesLabel, coverageOf, formatSpan, outletsLine, paragraphs, parseSection, parseView, readStored, relativeTime, resolveLanguage, safeDecode, resolveSummaryLanguage, safeHttpUrl, SECTIONS, writeStored } from "./lib";
+import { citedSources, claimSources, COVERAGE_ROWS, countriesLabel, coverageOf, formatSpan, outletsLine, paragraphs, parseSection, parseView, readStored, relativeTime, resolveLanguage, safeDecode, resolveSummaryLanguage, countryName, summarizeSources, safeHttpUrl, SECTIONS, writeStored } from "./lib";
 import type { Article, Summary } from "./types";
 
 const art = (id: number): Article => ({
@@ -245,5 +245,37 @@ describe("resolveSummaryLanguage", () => {
     expect(resolveSummaryLanguage(null, "es")).toBe("es");
     expect(resolveSummaryLanguage(null, "en")).toBe("en");
     for (const bad of ["", "fr", "ES", "undefined"]) expect(resolveSummaryLanguage(bad, "es")).toBe("es");
+  });
+});
+
+describe("summarizeSources", () => {
+  const src = (country: string | null, language: string | null) => ({ country, language });
+  it("counts outlets, countries and languages, countries most first", () => {
+    const sum = summarizeSources([src("CL", "es"), src("GB", "en"), src("CL", "es"), src("ES", "es"), src("CL", "es"), src("GB", "en"), src("BR", "pt")]);
+    expect(sum.outlets).toBe(7);
+    expect(sum.languages).toBe(3);
+    expect(sum.countries).toEqual([
+      { code: "CL", count: 3 },
+      { code: "GB", count: 2 },
+      { code: "BR", count: 1 }, // ties by code
+      { code: "ES", count: 1 },
+    ]);
+  });
+  it("counts an imported feed with no country as an outlet but in no country, and leaves international out", () => {
+    const sum = summarizeSources([src(null, null), src("INT", "en"), src("GB", "en")]);
+    expect(sum.outlets).toBe(3);
+    expect(sum.countries).toEqual([{ code: "GB", count: 1 }]);
+    expect(sum.languages).toBe(1);
+  });
+  it("is empty for an empty registry", () => {
+    expect(summarizeSources([])).toEqual({ outlets: 0, countries: [], languages: 0 });
+  });
+});
+
+describe("countryName", () => {
+  it("names a country in the interface language and survives a code it cannot name", () => {
+    expect(countryName("CL", "en")).toBe("Chile");
+    expect(countryName("GB", "es")).toBe("Reino Unido");
+    expect(countryName("not a code", "en")).toBe("not a code");
   });
 });

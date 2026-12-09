@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("today shows the stories and the end-of-digest marker", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/digest");
   await expect(page.getByRole("heading", { level: 1, name: "Digest" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Quake hits the coast/ }).first()).toBeVisible();
   await expect(page.getByText("3 independent sources, 2 hours ago")).toBeVisible();
@@ -23,14 +23,14 @@ test("the section row filters the list through the address and the API", async (
     const url = new URL(request.url());
     if (url.pathname === "/api/digest") asked.push(url.search);
   });
-  await page.goto("/");
+  await page.goto("/digest");
   const row = page.getByRole("navigation", { name: "Sections" });
   await expect(row.getByRole("link")).toHaveText(["World", "Chile", "Business", "Technology", "Health", "Film & TV", "Sports"]);
   await expect(row.getByRole("link", { name: "World" })).toHaveAttribute("aria-current", "page");
   expect(asked).toEqual([""]); // the default is asked as before the sections existed
 
   await row.getByRole("link", { name: "Business" }).click();
-  await expect(page).toHaveURL(/\/\?s=business$/);
+  await expect(page).toHaveURL(/\/digest\?s=business$/);
   await expect(row.getByRole("link", { name: "Business" })).toHaveAttribute("aria-current", "page");
   await expect(row.getByRole("link", { name: "World" })).not.toHaveAttribute("aria-current", "page");
   await expect.poll(() => asked).toContain("?section=business");
@@ -38,7 +38,7 @@ test("the section row filters the list through the address and the API", async (
   await page.reload(); // the choice lives in the address
   await expect(row.getByRole("link", { name: "Business" })).toHaveAttribute("aria-current", "page");
   await row.getByRole("link", { name: "World" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/digest$/);
   await expect(row.getByRole("link", { name: "World" })).toHaveAttribute("aria-current", "page");
 });
 
@@ -49,13 +49,13 @@ test("the old /stories address is the Week view of the Digest, with its section"
     if (url.pathname === "/api/stories") asked.push(url.search);
   });
   await page.goto("/stories?s=chile");
-  await expect(page).toHaveURL(/\/\?s=chile&v=week$/);
+  await expect(page).toHaveURL(/\/digest\?s=chile&v=week$/);
   const row = page.getByRole("navigation", { name: "Sections" });
   await expect(row.getByRole("link", { name: "Chile" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("navigation", { name: "View" }).getByRole("link", { name: "Week" })).toHaveAttribute("aria-current", "page");
   await expect.poll(() => asked).toEqual(["?section=chile"]);
   await page.goto("/stories/");
-  await expect(page).toHaveURL(/\/\?v=week$/);
+  await expect(page).toHaveURL(/\/digest\?v=week$/);
 });
 
 test.describe("the view selector (Today, Latest, Week)", () => {
@@ -67,21 +67,21 @@ test.describe("the view selector (Today, Latest, Week)", () => {
       const url = new URL(request.url());
       if (/^\/api\/(digest|stories)$/.test(url.pathname)) asked.push(url.pathname.slice(5) + url.search);
     });
-    await page.goto("/");
+    await page.goto("/digest");
     await expect(views(page).getByRole("link")).toHaveText(["Today", "Latest", "Week"]);
     await expect(views(page).getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByText("ranked by how many independent sources report each story")).toBeVisible();
     await expect(page.getByText("That is everything for the last 24 hours.")).toBeVisible();
     await views(page).getByRole("link", { name: "Latest" }).click();
-    await expect(page).toHaveURL(/\/\?v=latest$/);
+    await expect(page).toHaveURL(/\/digest\?v=latest$/);
     await expect(page.getByText("The last 24 hours, the newest report first.")).toBeVisible();
     await expect(page.getByText("That is everything for the last 24 hours.")).toBeVisible();
     await views(page).getByRole("link", { name: "Week" }).click();
-    await expect(page).toHaveURL(/\/\?v=week$/);
+    await expect(page).toHaveURL(/\/digest\?v=week$/);
     await expect(page.getByText("The last 7 days, ranked by")).toBeVisible();
     await expect(page.getByText("That is everything for the last 7 days.")).toBeVisible();
     await views(page).getByRole("link", { name: "Today" }).click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/digest$/);
     await expect.poll(() => asked).toEqual(["digest", "digest?sort=recent", "stories", "digest"]);
   });
 
@@ -91,11 +91,11 @@ test.describe("the view selector (Today, Latest, Week)", () => {
       const url = new URL(request.url());
       if (/^\/api\/(digest|stories)$/.test(url.pathname)) asked.push(url.pathname.slice(5) + url.search);
     });
-    await page.goto("/?s=tech");
+    await page.goto("/digest?s=tech");
     await views(page).getByRole("link", { name: "Latest" }).click();
-    await expect(page).toHaveURL(/\/\?s=tech&v=latest$/);
+    await expect(page).toHaveURL(/\/digest\?s=tech&v=latest$/);
     await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Chile" }).click();
-    await expect(page).toHaveURL(/\/\?s=chile&v=latest$/);
+    await expect(page).toHaveURL(/\/digest\?s=chile&v=latest$/);
     await expect(views(page).getByRole("link", { name: "Latest" })).toHaveAttribute("aria-current", "page");
     await expect.poll(() => asked).toEqual(["digest?section=tech", "digest?section=tech&sort=recent", "digest?section=chile&sort=recent"]);
   });
@@ -106,10 +106,10 @@ test.describe("the view selector (Today, Latest, Week)", () => {
       const url = new URL(request.url());
       if (/^\/api\/(digest|stories)$/.test(url.pathname)) asked.push(url.pathname.slice(5) + url.search);
     });
-    await page.goto("/?v=month&s=health");
-    await expect(page).toHaveURL(/\/\?s=health$/);
-    await page.goto("/?v=today");
-    await expect(page).toHaveURL(/\/$/);
+    await page.goto("/digest?v=month&s=health");
+    await expect(page).toHaveURL(/\/digest\?s=health$/);
+    await page.goto("/digest?v=today");
+    await expect(page).toHaveURL(/\/digest$/);
     await expect(views(page).getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
     await expect(page.locator("a.item").first()).toBeVisible();
     expect(asked.every((a) => !a.includes("month") && !a.includes("today"))).toBe(true);
@@ -118,7 +118,7 @@ test.describe("the view selector (Today, Latest, Week)", () => {
   test("it keeps keyboard focus on the link that was activated and is in Spanish", async ({ page }) => {
     await page.goto("/settings");
     await page.locator("fieldset").first().getByLabel("Español").check();
-    await page.goto("/");
+    await page.goto("/digest");
     const bar = page.getByRole("navigation", { name: "Vista" });
     await expect(bar.getByRole("link")).toHaveText(["Hoy", "Últimas", "Semana"]);
     await bar.getByRole("link", { name: "Últimas" }).focus();
@@ -129,14 +129,14 @@ test.describe("the view selector (Today, Latest, Week)", () => {
   });
 
   test("the header has no Stories link any more", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Digest", "Sources", "Settings"]);
+    await page.goto("/digest");
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Home", "Digest", "Settings"]);
   });
 });
 
 test.describe("a list row says who covers the story", () => {
   test("the outlets, the section, the countries and the coverage bar", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/digest");
     const first = page.locator("a.item").first();
     await expect(first.locator(".outlets")).toHaveText("Covered by Wire One, Paper Two, Open Three, and 2 more");
     await expect(first.locator(".meta")).toHaveText("3 independent sources, 2 hours ago, Business, 3 countries");
@@ -153,16 +153,16 @@ test.describe("a list row says who covers the story", () => {
 
   test("the section is named only when the page is not that section already", async ({ page }) => {
     await mockApi(page, { "/digest": () => ({ status: 200, body: { stories: [card(1, false)], end: true } }) });
-    await page.goto("/?s=business");
+    await page.goto("/digest?s=business");
     await expect(page.locator("a.item .meta")).toHaveText("3 independent sources, 2 hours ago, 3 countries");
-    await page.goto("/?s=chile");
+    await page.goto("/digest?s=chile");
     await expect(page.locator("a.item .meta")).toContainText("Business");
   });
 
   test("in Spanish, with the names of the countries and sections in Spanish", async ({ page }) => {
     await page.goto("/settings");
     await page.locator("fieldset").first().getByLabel("Español").check();
-    await page.goto("/");
+    await page.goto("/digest");
     const first = page.locator("a.item").first();
     await expect(first.locator(".outlets")).toHaveText("Cubierta por Wire One, Paper Two, Open Three y 2 más");
     await expect(first.locator(".meta")).toHaveText("3 fuentes independientes, hace 2 horas, Negocios, 3 países");
@@ -176,14 +176,14 @@ test.describe("a list row says who covers the story", () => {
         return { status: 200, body: { stories: [old], end: true } };
       },
     });
-    await page.goto("/");
+    await page.goto("/digest");
     await expect(page.locator("a.item .meta")).toHaveText("3 independent sources, 2 hours ago");
     await expect(page.locator("a.item .outlets, a.item .mini")).toHaveCount(0);
   });
 
   test("a malformed new field is the error state, not a blank row", async ({ page }) => {
     await mockApi(page, { "/digest": () => ({ status: 200, body: { stories: [{ ...card(1, false), coverage: "oops" }], end: true } }) });
-    await page.goto("/");
+    await page.goto("/digest");
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   });
 
@@ -192,7 +192,7 @@ test.describe("a list row says who covers the story", () => {
     await mockApi(page, { "/digest": () => ({ status: 200, body: { stories: [long], end: true } }) });
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 800 });
-      await page.goto("/");
+      await page.goto("/digest");
       await expect(page.locator(".outlets")).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${width}px`).toBeLessThanOrEqual(0);
     }
@@ -205,18 +205,18 @@ test("an unknown section in the address falls back to the world", async ({ page 
     const url = new URL(request.url());
     if (url.pathname === "/api/digest") asked.push(url.search);
   });
-  await page.goto("/?s=sports");
+  await page.goto("/digest?s=sports");
   await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "World" })).toHaveAttribute("aria-current", "page");
   await expect.poll(() => asked).toEqual([""]); // never forwarded to the API
-  await expect(page).toHaveURL(/\/$/); // and the address is made canonical
+  await expect(page).toHaveURL(/\/digest$/); // and the address is made canonical
 });
 
 test("the section row keeps keyboard focus and the other query parameters when a section is chosen", async ({ page }) => {
-  await page.goto("/?x=1");
+  await page.goto("/digest?x=1");
   const row = page.getByRole("navigation", { name: "Sections" });
   await row.getByRole("link", { name: "Business" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/\?x=1&s=business$/);
+  await expect(page).toHaveURL(/\/digest\?x=1&s=business$/);
   // the row was not rebuilt: focus is still on the link that was activated
   await expect(row.getByRole("link", { name: "Business" })).toBeFocused();
   await page.keyboard.press("Tab");
@@ -224,7 +224,7 @@ test("the section row keeps keyboard focus and the other query parameters when a
   await expect(page).toHaveURL(/s=tech$/);
   await expect(row.getByRole("link", { name: "Technology" })).toBeFocused();
   await row.getByRole("link", { name: "World" }).click();
-  await expect(page).toHaveURL(/\/\?x=1$/);
+  await expect(page).toHaveURL(/\/digest\?x=1$/);
 });
 
 test("an empty section says so, and the row is in the interface language", async ({ page }) => {
@@ -233,7 +233,7 @@ test("an empty section says so, and the row is in the interface language", async
   });
   await page.goto("/settings");
   await page.locator("fieldset").first().getByLabel("Español").check();
-  await page.goto("/?s=health");
+  await page.goto("/digest?s=health");
   const row = page.getByRole("navigation", { name: "Secciones" });
   await expect(row.getByRole("link")).toHaveText(["Mundo", "Chile", "Negocios", "Tecnología", "Salud", "Cine y TV", "Deportes"]);
   await expect(page.getByText("No hay historias en Salud para este periodo.")).toBeVisible();
@@ -252,7 +252,7 @@ test.describe("screen width", () => {
     await mockApi(page, seven);
     for (const [width, columns] of [[390, 1], [1280, 2], [1440, 3], [1920, 3]] as const) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto("/");
+      await page.goto("/digest");
       await expect(page.locator(".items > li")).toHaveCount(7);
       const rows = await boxes(page, ".items > li");
       expect(new Set(rows.map((r) => Math.round(r.x))).size, `${width}px`).toBe(columns);
@@ -286,7 +286,7 @@ test.describe("screen width", () => {
     await page.locator("fieldset").first().getByLabel("Español").check();
     for (const width of [320, 360, 390, 600]) {
       await page.setViewportSize({ width, height: 800 });
-      await page.goto("/");
+      await page.goto("/digest");
       const links = page.getByRole("navigation", { name: "Secciones" }).getByRole("link");
       await expect(links).toHaveCount(7);
       expect(await overflow(page), `${width}px page overflow`).toBeLessThanOrEqual(0);
@@ -302,7 +302,7 @@ test.describe("screen width", () => {
     }
     // choosing a late section scrolls the row so that it is in the middle, and it stays in view
     await page.setViewportSize({ width: 390, height: 800 });
-    await page.goto("/?s=sport");
+    await page.goto("/digest?s=sport");
     const sport = page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Deportes" });
     await expect(sport).toHaveAttribute("aria-current", "page");
     const box = await sport.evaluate((el) => {
@@ -312,14 +312,14 @@ test.describe("screen width", () => {
     });
     expect(box.left).toBeGreaterThanOrEqual(0);
     expect(box.right).toBeGreaterThanOrEqual(0);
-    await page.goto("/?s=health");
+    await page.goto("/digest?s=health");
     const first = await page.getByRole("navigation", { name: "Secciones" }).locator("ul").evaluate((el) => el.scrollLeft);
     expect(first).toBeGreaterThan(0); // Salud is fifth: the row moved to centre it
   });
 
   test("from the wide layout all seven chips are visible and wrap rather than scroll", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/");
+    await page.goto("/digest");
     const scrolls = await page.getByRole("navigation", { name: "Sections" }).locator("ul").evaluate((el) => el.scrollWidth > el.clientWidth + 1);
     expect(scrolls).toBe(false);
   });
@@ -336,7 +336,7 @@ test.describe("screen width", () => {
   test("the pieces of the wide layout are in place: header aligned with the page, hairlines, spacing, sticky panel", async ({ page }) => {
     await mockApi(page, seven);
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto("/");
+    await page.goto("/digest");
     await expect(page.locator(".items > li")).toHaveCount(7);
     // the header content starts where the page starts (both widen together)
     const edge = async (selector: string) => Math.round((await page.locator(selector).first().boundingBox())!.x);
@@ -570,7 +570,7 @@ test("the whole registry is loaded, not just the first page", async ({ page }) =
 test("errors say what happened and offer a retry", async ({ page }) => {
   let fail = true;
   await mockApi(page, { "/digest": () => (fail ? { status: 500, body: {} } : { status: 200, body: { stories: [], end: true } }) });
-  await page.goto("/");
+  await page.goto("/digest");
   await expect(page.getByRole("alert")).toContainText("Could not load this page. Try again.");
   fail = false;
   await page.getByRole("button", { name: "Try again" }).click();
@@ -590,7 +590,7 @@ test("a malformed story id is reported as not found, without a pointless retry",
 
 test("an unexpected payload shows the error state, not a blank page", async ({ page }) => {
   await mockApi(page, { "/digest": () => ({ status: 200, body: {} }) });
-  await page.goto("/");
+  await page.goto("/digest");
   await expect(page.getByRole("alert")).toContainText("Could not load this page. Try again.");
   await mockApi(page, { "/stories/1": () => ({ status: 200, body: { ...detail, articles: undefined } }) });
   await page.goto("/story/1");
@@ -599,7 +599,7 @@ test("an unexpected payload shows the error state, not a blank page", async ({ p
 
 test("an unreadable date does not crash the page", async ({ page }) => {
   await mockApi(page, { "/digest": () => ({ status: 200, body: { stories: [{ ...detail, independent_sources: 1, last_published_at: "garbage" }], end: true } }) });
-  await page.goto("/");
+  await page.goto("/digest");
   await expect(page.getByText("1 independent source")).toBeVisible();
 });
 
@@ -608,8 +608,8 @@ test("a render error shows the error state and navigation still works", async ({
   await mockApi(page, { "/stories/1": () => ({ status: 200, body: { ...detail, summary: { claims: [{ text: "x", article_ids: "oops", supported: true }] } } }) });
   await page.goto("/story/1");
   await expect(page.getByRole("heading", { level: 1, name: "Could not load this page. Try again." })).toBeVisible();
-  await page.getByRole("link", { name: "Sources" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Sources" })).toBeVisible();
+  await page.getByRole("link", { name: "Digest" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Digest" })).toBeVisible();
 });
 
 test("a malformed fragment on /sources does not crash the page", async ({ page }) => {
@@ -664,7 +664,7 @@ test("the browser language is the default interface language", async ({ browser 
   const context = await browser.newContext({ locale: "es-CL" });
   const page = await context.newPage();
   await mockApi(page);
-  await page.goto("/");
+  await page.goto("/digest");
   await expect(page.getByRole("heading", { level: 1, name: "Resumen" })).toBeVisible();
   await context.close();
 });
@@ -692,7 +692,7 @@ test("the production CSP is served and nothing on any screen violates it", async
     (window as unknown as { __csp: string[] }).__csp = seen;
     document.addEventListener("securitypolicyviolation", (e) => seen.push(`${e.violatedDirective} ${e.blockedURI}`));
   });
-  const response = await page.goto("/");
+  const response = await page.goto("/digest");
   expect(response?.headers()["content-security-policy"]).toContain("default-src 'none'");
   expect(response?.headers()["referrer-policy"]).toBe("no-referrer");
   const violations: string[] = [];
@@ -712,7 +712,7 @@ test("the production CSP is served and nothing on any screen violates it", async
 
 test.describe("service worker", () => {
   test("is stamped per build and caches the shell only, never the API or reader text", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/digest");
     await page.evaluate(() => navigator.serviceWorker.ready);
     await page.reload(); // now controlled by the worker
     await page.goto("/story/1");
@@ -736,14 +736,15 @@ test.describe("service worker", () => {
 });
 
 test("keyboard: skip link, visible focus, and focus moves to the page on a route change", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/digest");
+  await expect(page.locator("a.item").first()).toBeVisible(); // settled: a Tab before that can restart from the top
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator("#content")).toBeFocused();
 
   // a focused control shows a real outline
-  await page.goto("/");
+  await page.goto("/digest");
   await page.keyboard.press("Tab"); // skip link
   await page.keyboard.press("Tab"); // logo
   const outline = await page.evaluate(() => {
@@ -764,7 +765,7 @@ test("a pressed list row keeps its metadata readable (AA on the pressed tone)", 
     const context = await browser.newContext({ colorScheme: scheme });
     const page = await context.newPage();
     await mockApi(page);
-    await page.goto("/");
+    await page.goto("/digest");
     const item = page.locator("a.item").first();
     await item.hover();
     await page.waitForTimeout(250); // past the 120 ms transition
@@ -808,7 +809,7 @@ for (const scheme of ["light", "dark"] as const) {
       }
       // error, refused and empty states too
       await mockApi(page, { "/digest": () => ({ status: 500, body: {} }) });
-      await page.goto("/");
+      await page.goto("/digest");
       await expect(page.getByRole("alert")).toBeVisible();
       await audit("error state");
       await mockApi(page, { "/read": () => ({ status: 403, body: { detail: { original_url: "https://news.example/1" } } }) });
@@ -816,7 +817,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.getByRole("alert")).toBeVisible();
       await audit("refused state");
       await mockApi(page, { "/digest": () => ({ status: 200, body: { stories: [], end: true } }) });
-      await page.goto("/");
+      await page.goto("/digest");
       await expect(page.getByText(/No stories|No hay historias/)).toBeVisible();
       await audit("empty state");
       await context.close();
@@ -829,14 +830,14 @@ test("the palettes follow the system setting", async ({ browser }) => {
     const context = await browser.newContext({ colorScheme: scheme });
     const page = await context.newPage();
     await mockApi(page);
-    await page.goto("/");
+    await page.goto("/digest");
     await expect(page.locator("body")).toHaveCSS("background-color", expected);
     await context.close();
   }
 });
 
 test.describe("header, theme button and footer", () => {
-  const ROUTES = ["/", "/?v=week", "/sources", "/story/1", "/settings", "/read?url=https%3A%2F%2Fnews.example%2F3"];
+  const ROUTES = ["/", "/digest?v=week", "/sources", "/story/1", "/settings", "/read?url=https%3A%2F%2Fnews.example%2F3"];
   const many = { "/digest": () => ({ status: 200, body: { stories: Array.from({ length: 12 }, (_, i) => card(i + 1, false)), end: true } }) };
 
   test("the header is in the same place on every route and width", async ({ page }) => {
@@ -864,7 +865,7 @@ test.describe("header, theme button and footer", () => {
       await page.setViewportSize({ width, height: 700 });
       await page.goto("/settings");
       await page.locator("fieldset").first().getByLabel(lang).check();
-      await page.goto("/");
+      await page.goto("/digest");
       await expect(page.locator(".items > li")).toHaveCount(12);
       const before = await page.locator(".header").boundingBox();
       await page.evaluate(() => window.scrollTo(0, 600));
@@ -880,7 +881,7 @@ test.describe("header, theme button and footer", () => {
   test("a phone shows the mark alone and a desktop the wordmark, never both", async ({ page }) => {
     const visible = () => page.evaluate(() => Array.from(document.querySelectorAll(".logo svg")).filter((el) => getComputedStyle(el).display !== "none").map((el) => el.getAttribute("class")));
     await page.setViewportSize({ width: 390, height: 800 });
-    await page.goto("/");
+    await page.goto("/digest");
     expect(await visible()).toEqual(["logo-mark"]);
     await page.setViewportSize({ width: 1280, height: 800 });
     expect(await visible()).toEqual(["logo-word"]);
@@ -888,7 +889,7 @@ test.describe("header, theme button and footer", () => {
 
   test("the theme button cycles system, light and dark, announces it, and the choice survives a reload", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "light" });
-    await page.goto("/");
+    await page.goto("/digest");
     const button = page.getByRole("button", { name: /^Theme:/ });
     const html = page.locator("html");
     const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -918,7 +919,7 @@ test.describe("header, theme button and footer", () => {
 
   test("light forced on a dark system, and the two ways to dark give the same palette", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
-    await page.goto("/");
+    await page.goto("/digest");
     const tokens = () =>
       page.evaluate(() => {
         const style = getComputedStyle(document.documentElement);
@@ -933,7 +934,7 @@ test.describe("header, theme button and footer", () => {
   });
 
   test("keyboard order is logo, links, theme button", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/digest");
     await expect(page.locator("a.item").first()).toBeVisible(); // the page has settled: a Tab before that can restart from the top
     await page.keyboard.press("Tab"); // skip link
     const names: string[] = [];
@@ -941,7 +942,7 @@ test.describe("header, theme button and footer", () => {
       await page.keyboard.press("Tab");
       names.push(await page.evaluate(() => (document.activeElement as HTMLElement).getAttribute("aria-label") ?? document.activeElement!.textContent ?? ""));
     }
-    expect(names.slice(0, 4)).toEqual(["NOW", "Digest", "Sources", "Settings"]);
+    expect(names.slice(0, 4)).toEqual(["NOW", "Home", "Digest", "Settings"]);
     expect(names[4]).toMatch(/^Theme:/);
   });
 
@@ -971,7 +972,7 @@ test.describe("header, theme button and footer", () => {
   test("the footer and the button are in the interface language", async ({ page }) => {
     await page.goto("/settings");
     await page.locator("fieldset").first().getByLabel("Español").check();
-    await page.goto("/");
+    await page.goto("/digest");
     await expect(page.getByRole("contentinfo").getByText("Código:")).toBeVisible();
     await expect(page.getByRole("contentinfo").getByText("Documentación y registro de fuentes:")).toBeVisible();
     await expect(page.getByRole("button", { name: "Tema: sistema. Cambiar a claro" })).toBeVisible();
@@ -1025,5 +1026,145 @@ test.describe("coverage timeline", () => {
     await expect(page.getByRole("region", { name: "Cómo se propagó la cobertura" })).toBeVisible();
     await expect(page.getByText("3 medios la informaron en 2 h 10 min.")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe("home, loading screen", () => {
+  const registry = [
+    { id: "a", name: "A", country: "CL", language: "es", type: "private", access_policy: "link_only", profile_available: true },
+    { id: "b", name: "B", country: "CL", language: "es", type: "private", access_policy: "link_only", profile_available: true },
+    { id: "c", name: "C", country: "GB", language: "en", type: "public", access_policy: "link_only", profile_available: true },
+    { id: "d", name: "D", country: "BR", language: "pt", type: "public", access_policy: "link_only", profile_available: true },
+    { id: "opml-x", name: "Imported", country: null, language: null, type: null, access_policy: "link_only", profile_available: false },
+  ];
+  const withRegistry = { "/sources": () => ({ status: 200, body: { sources: registry, total: registry.length } }) };
+
+  test("the home has the manifesto, a way into the digest and the sources counted from the API", async ({ page }) => {
+    await mockApi(page, withRegistry);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1, name: "One story, every source." })).toBeVisible();
+    await expect(page.locator(".manifesto p")).toHaveCount(5);
+    await expect(page.getByText("A wire republished by thirty outlets counts once.")).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText("5 outlets in 3 countries, in 3 languages.")).toBeVisible();
+    await expect(page.locator(".countries li")).toHaveText(["Chile 2", "Brazil 1", "United Kingdom 1"]);
+    await page.getByRole("link", { name: "Read today's digest" }).click();
+    await expect(page).toHaveURL(/\/digest$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Digest" })).toBeVisible();
+  });
+
+  test("the Sources tab is gone, but the page and its profiles are one link away", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Home", "Digest", "Settings"]);
+    await page.getByRole("link", { name: "All sources and their profiles" }).click();
+    await expect(page).toHaveURL(/\/sources$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Sources" })).toBeVisible();
+    // and from an outlet's name on a story
+    await page.goto("/story/1");
+    await page.locator('a[href^="/sources#"]', { hasText: "Wire One" }).first().click();
+    await expect(page).toHaveURL(/\/sources#wire$/);
+  });
+
+  test("in Spanish, with the countries named in Spanish", async ({ page }) => {
+    await mockApi(page, withRegistry);
+    await page.goto("/settings");
+    await page.locator("fieldset").first().getByLabel("Español").check();
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1, name: "Una historia, todas las fuentes." })).toBeVisible();
+    await expect(page.getByText("5 medios en 3 países, en 3 idiomas.")).toBeVisible();
+    await expect(page.locator(".countries li")).toHaveText(["Chile 2", "Brasil 1", "Reino Unido 1"]);
+    await expect(page.getByRole("link", { name: "Leer el resumen de hoy" })).toBeVisible();
+  });
+
+  test("old addresses of the list still work", async ({ page }) => {
+    await page.goto("/?s=business&v=week");
+    await expect(page).toHaveURL(/\/digest\?s=business&v=week$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Digest" })).toBeVisible();
+    await page.goto("/stories");
+    await expect(page).toHaveURL(/\/digest\?v=week$/);
+  });
+
+  test("a registry that fails to load does not take the manifesto with it", async ({ page }) => {
+    await mockApi(page, { "/sources": () => ({ status: 500, body: { detail: "boom" } }) });
+    await page.goto("/");
+    await expect(page.getByText("Could not load this page. Try again.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(page.locator(".manifesto p")).toHaveCount(5);
+    await expect(page.getByRole("link", { name: "Read today's digest" })).toBeVisible();
+  });
+
+  test("the splash is in the page before any script runs, and the app replaces it", async ({ page }) => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/assets/*.js", async (route) => {
+      await held; // the bundle is slow
+      await route.continue();
+    });
+    await page.goto("/", { waitUntil: "commit" });
+    const splash = page.locator("#root > .splash");
+    await expect(splash).toBeVisible();
+    await expect(splash).toHaveAttribute("role", "status");
+    await expect(splash).toHaveText("Loading…");
+    await expect(splash.locator("svg.loading-mark")).toBeVisible();
+    const box = await splash.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(600); // it fills the window
+    release();
+    await expect(page.getByRole("heading", { level: 1, name: "One story, every source." })).toBeVisible();
+    await expect(page.locator(".splash")).toHaveCount(0);
+  });
+
+  test("a page waiting for the API shows the same drawing, then the page", async ({ page }) => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/api/digest", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto("/digest");
+    const loading = page.locator(".loading");
+    await expect(loading).toBeVisible();
+    await expect(loading).toHaveAttribute("role", "status");
+    await expect(loading.locator("svg.loading-mark")).toBeVisible();
+    await expect(loading).toContainText("Loading…");
+    // the drawing is animated...
+    expect(await loading.locator(".lm-line").evaluate((el) => getComputedStyle(el).animationName)).not.toBe("none");
+    release();
+    await expect(page.locator("a.item").first()).toBeVisible();
+    await expect(page.locator(".loading")).toHaveCount(0);
+  });
+
+  test("with reduced motion the drawing is still and complete", async ({ browser }) => {
+    const context = await browser.newContext({ reducedMotion: "reduce" });
+    const page = await context.newPage();
+    await mockApi(page);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/api/digest", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto("/digest");
+    const styles = await page.locator(".loading .lm-line").evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { animation: s.animationName, offset: s.strokeDashoffset };
+    });
+    expect(styles.animation).toBe("none");
+    expect(parseFloat(styles.offset)).toBe(0);
+    release();
+    await context.close();
+  });
+
+  test("the loading screens have nothing for axe to complain about", async ({ page }) => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/api/digest", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto("/digest");
+    await expect(page.locator(".loading")).toBeVisible();
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+    expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+    release();
   });
 });

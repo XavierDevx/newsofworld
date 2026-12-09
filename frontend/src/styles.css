@@ -915,3 +915,145 @@ legend {
   justify-content: space-between;
   margin: 0 0.4rem; /* the labels start and end where the track does */
 }
+
+/* Loading (DESIGN.md 5.15): the line of the logo drawn, then the dot. The same markup is the splash
+   in index.html, which shows before any script runs. */
+.loading-mark {
+  width: 7rem;
+  height: auto;
+  color: var(--text);
+  animation: lm-loop 1.6s linear infinite;
+}
+
+.lm-line {
+  stroke: currentColor;
+  stroke-width: 5;
+  stroke-dasharray: 106;
+  animation: lm-draw 1.6s var(--ease) infinite;
+}
+
+.lm-dot {
+  fill: currentColor;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lm-dot 1.6s var(--ease) infinite;
+}
+
+@keyframes lm-draw {
+  0% {
+    stroke-dashoffset: 106;
+  }
+  45%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes lm-dot {
+  0%,
+  45% {
+    transform: scale(0);
+  }
+  62%,
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes lm-loop {
+  0%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.splash {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background: var(--base);
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 2rem 0;
+}
+
+.loading-mark.small {
+  width: 4.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lm-line {
+    stroke-dashoffset: 0;
+  }
+  .lm-dot {
+    transform: none;
+  }
+}
+
+/* Home (DESIGN.md 5.14) */
+.home-title {
+  font-family: var(--font-read);
+  font-size: var(--s3);
+  line-height: 1.15;
+  font-weight: 600;
+}
+
+.manifesto {
+  hyphens: manual; /* large serif lines on a phone read badly cut in the middle of a word */
+  text-wrap: pretty;
+}
+
+.manifesto > * + * {
+  margin-top: 1rem;
+}
+
+.button.primary {
+  display: inline-flex;
+  align-items: center;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--base);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.button.primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--base);
+}
+
+.home-sources > * + *,
+.home-sources .countries {
+  margin-top: 0.75rem;
+}
+
+.countries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  color: var(--text-2);
+}
+
+.countries .count {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 36rem) {
+  .home-title {
+    font-size: 2.5rem;
+  }
+}
