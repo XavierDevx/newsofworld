@@ -33,6 +33,12 @@ export interface Summary {
   claims: Claim[];
 }
 
+/** One mark of a row's coverage bar: 0 to 100 on the story's own time axis (Task 15). */
+export interface CoverageMark {
+  at: number;
+  wire: boolean;
+}
+
 export interface StoryCard {
   id: number;
   /** business, tech, health, screen, sport or null: set by the worker (Task 13) */
@@ -40,6 +46,12 @@ export interface StoryCard {
   title: string;
   primary_article: Article;
   independent_sources: number;
+  /** Task 15: the first three outlets in order of first report, how many there are in all, the
+   *  countries they are from and the coverage marks. Optional so an older API still renders. */
+  outlets?: { id: string; name: string }[];
+  outlet_count?: number;
+  countries?: string[];
+  coverage?: CoverageMark[] | null;
   article_count: number;
   first_published_at: string | null;
   last_published_at: string | null;

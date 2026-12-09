@@ -122,6 +122,45 @@ export function parseSection(value: string | null): Section {
   return (SECTIONS as readonly string[]).includes(value ?? "") ? (value as Section) : "world";
 }
 
+/** The views of the Digest (Task 15): `today` is the default and has no `v` in the address. */
+export const VIEWS = ["today", "latest", "week"] as const;
+export type View = (typeof VIEWS)[number];
+
+/** The view named by `?v=`; anything unknown is the default. */
+export function parseView(value: string | null): View {
+  return (VIEWS as readonly string[]).includes(value ?? "") ? (value as View) : "today";
+}
+
+/** "La Tercera, BBC, ADN, and 4 more" in the interface language; `more` is already translated
+ *  ("{n} more"). One outlet is just its name; nothing when the API did not send any. */
+export function outletsLine(
+  outlets: { name: string }[] | undefined,
+  count: number | undefined,
+  more: (n: number) => string,
+  lang: string,
+): string {
+  if (!outlets || outlets.length === 0) return "";
+  const names = outlets.map((o) => o.name);
+  const rest = (count ?? outlets.length) - outlets.length;
+  if (rest > 0) names.push(more(rest));
+  return new Intl.ListFormat(lang, { style: "long", type: "conjunction" }).format(names);
+}
+
+/** One country by name ("Chile"), several as a count ("4 countries"), none as nothing. */
+export function countriesLabel(
+  countries: string[] | undefined,
+  many: (n: number) => string,
+  lang: string,
+): string {
+  if (!countries || countries.length === 0) return "";
+  if (countries.length > 1) return many(countries.length);
+  try {
+    return new Intl.DisplayNames(lang, { type: "region" }).of(countries[0]) ?? countries[0];
+  } catch {
+    return countries[0]; // not a valid region code: show it as it came
+  }
+}
+
 export interface CoverageDot {
   id: number;
   /** 0 to 100 along the shared time axis */

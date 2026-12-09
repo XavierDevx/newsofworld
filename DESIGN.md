@@ -108,14 +108,14 @@ Scale (ratio about 1.2, in `rem`, so the reader's font-size setting is respected
 
 Mobile first (it ships as a PWA). A phone has one column. **On a wide screen (amended 2026-12-09 at Javier's request: the single centred column left the desktop mostly empty; confirmed by Javier 2026-12-09):** the lists use the width and the reading pages keep their measure.
 
-- From 64 rem (1024 px): the page is up to 72 rem wide; the Digest and Stories lists and the Sources profiles are in two columns, with a hairline under every item; a story is its claims in a 38 rem reading column with the Sources panel beside it (sticky below the header). From 90 rem (1440 px): the lists and profiles are in three columns, up to 86 rem.
+- From 64 rem (1024 px): the page is up to 72 rem wide; the Digest list and the Sources profiles are in two columns, with a hairline under every item; a story is its claims in a 38 rem reading column with the Sources panel beside it (sticky below the header). From 90 rem (1440 px): the lists and profiles are in three columns, up to 86 rem.
 - The reading measure is not given up: claims stay at 38 rem at most, and the reader and Settings stay at 36 rem, centred, at every width.
 - The order in the document never changes (claims, then their sources, then other coverage): only the placement does, so a screen reader and the keyboard order are the same as on a phone.
 - Lists read left to right, then down: the ranking is by row. There is no master-detail pane and no cards.
 
 ```
 ┌────────────────────────────────────────┐
-│ NOW            Digest  Stories  Sources │  sticky, surface, 1px border
+│ NOW            Digest  Sources         │  sticky, surface, 1px border
 ├────────────────────────────────────────┤
 │                                        │
 │   Headline of the first story          │  s2, serif
@@ -149,14 +149,18 @@ Story page:
 - Spacing on a 4 px base; the vertical rhythm between list items is 24 px, inside an item 8 px.
 - Tap targets 44 px at least for controls (navigation, buttons, choices, the list item as one block). Links inside a list of sources are at least 24 px tall, and the citation marker `[n]` inside a paragraph is about 28 px wide and a line tall: WCAG 2.2 AA (2.5.8), because a 44 px marker would overlap the next line of the prose. *(Amended after the front-end review; confirmed by Javier 2026-12-09.)*
 - No images in lists. A story has no thumbnail; the product reads text.
-- Header: Digest, Stories, Sources, Settings. Nothing else. Settings is a page, not a menu (section 9.1).
+- Header: Digest, Sources, Settings (Stories was merged into the Digest, 5.13). Nothing else. Settings is a page, not a menu (section 9.1).
 
 ## 5. Components (the vocabulary the front end is allowed)
 
 Few, on purpose. A new component needs a reason written here first.
 
-### 5.1 List item
-Headline (serif `s2`), one-line summary (`text-2`), a metadata line (`text-3`: independent source count and age). Separated by a `border` hairline, not by cards. On hover or press the row takes the `sunken` tone (Fluent's "reveal", reduced to a background change).
+### 5.1 List item (amended 2026-12-09, Task 15: the row now says who covers the story and in what section)
+Headline (serif `s2`), one-line summary (`text-2`), then three small things, all `text-3`/`text-2`:
+1. **The outlets**: up to three names in order of first report, then "and N more" ("La Tercera, BBC, ADN and 4 more"; one outlet is just its name). The outlets are what separates a single-source item from a broad one at a glance.
+2. **The metadata line**: independent source count, age, the **section** when the page is not already that section and the story has one ("Business"; a story with no topic names none, a label that says "other" is noise), and the **countries**: "N countries" from two, the country's name for one ("Chile"). Joined with commas as before. The country is where the outlet is from, not where the event happened.
+3. **A mini coverage bar** (Javier asked for it): the story timeline of 5.12 in one line, a thin track on the story's own time axis with a dot per article, hollow for a wire. Same drawing rules as 5.12 (decoration, `aria-hidden`; the text above says the same; none when there are fewer than two outlets or no time span). At most 24 dots; the bar is as wide as the text column up to 14rem and sits under the metadata line, so rows without it keep their rhythm.
+Separated by a `border` hairline, not by cards. On hover or press the row takes the `sunken` tone (Fluent's "reveal", reduced to a background change).
 
 ### 5.2 Story header
 Headline, then the metadata line. The count says **independent** sources: "5 independent sources". The word independent is not dropped for brevity.
@@ -177,7 +181,9 @@ Article text from reader mode, in `s1` serif at the same measure. A single line 
 Say what happened and what to do, in one or two sentences, no apology, no illustration. "No stories in the last 24 hours. Check again later." / "Could not load stories. Try again." with a retry action.
 
 ### 5.8 Section filter (Task 13 and 14; Javier asked for the sections, the form was confirmed by him on 2026-12-09)
-A row of plain links under the page title of the Digest and Stories pages: World, Chile, Business, Technology, Health, Film & TV, Sports (Mundo, Chile, Negocios, Tecnología, Salud, Cine y TV, Deportes). World is every story except sport, which lives only in Sports (Javier, Task 14); Chile keeps its own sport. Each has a hairline `border` and the `text-2` colour; the current one is `accent`, semibold and with an `accent` border, and carries `aria-current="page"`. Not a second navigation bar and not a drop-down: it is a filter of the list below it, so it sits with the list, not in the header (the header stays Digest, Stories, Sources, Settings). Links, not buttons, because the choice lives in the address (`?s=business`) and survives a reload and the back button. Same 44 px tap height as the header links. An empty section uses the empty-state sentence of 5.7 with the section named ("No stories in Health for this period."). Choosing a section keeps the other query parameters and the keyboard focus on the link that was activated; an unknown `?s=` is replaced by the canonical address.
+A row of plain links under the view selector of the Digest (5.13): World, Chile, Business, Technology, Health, Film & TV, Sports (Mundo, Chile, Negocios, Tecnología, Salud, Cine y TV, Deportes). World is every story except sport, which lives only in Sports (Javier, Task 14); Chile keeps its own sport. Each has a hairline `border` and the `text-2` colour; the current one is `accent`, semibold and with an `accent` border, and carries `aria-current="page"`. Not a second navigation bar and not a drop-down: it is a filter of the list below it, so it sits with the list, not in the header (the header stays Digest, Sources, Settings). Links, not buttons, because the choice lives in the address (`?s=business`) and survives a reload and the back button. Same 44 px tap height as the header links. An empty section uses the empty-state sentence of 5.7 with the section named ("No stories in Health for this period."). Choosing a section keeps the other query parameters and the keyboard focus on the link that was activated; an unknown `?s=` is replaced by the canonical address.
+
+**Phone (amended 2026-12-09, Task 15; Javier: the row took two lines).** Below 64 rem the section row is a **single scrollable line**: the chips keep their size and never wrap, scroll-snap aligns them, the row bleeds to the page edge of its container so the next chip is **cut off at the edge** (the hint that there is more; no arrows, no gradient), and the current section is scrolled to the middle when the page loads or the section changes. From 64 rem (where the list page widens) all seven chips are visible and the row wraps as before. Chosen over a hamburger menu: hidden navigation is found about 20 % less and is about 15 % slower on mobile (Nielsen Norman Group), and a section is a filter of the list, not a destination. Scrolling is by touch or trackpad; for a keyboard every chip is a link, and focus scrolls it into view.
 
 ### 5.9 Header (amended 2026-12-09, Javier: the header changed behaviour between pages)
 The header is the same on every route and every width: logo at the left, the four links, then the theme button (5.10), in **one width** that does not depend on the page (the list width: 72 rem from 64 rem, 86 rem from 90 rem; narrower screens fill their width). The reader and Settings keep their 36 rem reading column *below* it; their text starts further in than the logo, which is the price of a header that never moves. It is sticky at every width, phones included. On a phone (up to 36 rem) it stays **one row** of about 60 px (the same height as on a desktop): the logo shows only its mark (the line and dot; the wordmark does not fit next to four links and a button), the links tighten (13 px type, 4 px padding, still 44 px tall) and nothing wraps. Measured with the test browser's fallback face, one row holds down to about 335 px in English and 355 px in Spanish (a 360 px phone is fine in both); on a narrower screen the header wraps to two rows (about 110 px) and stays sticky: an accepted limit. Order in the document: logo, nav, theme button.
@@ -190,6 +196,9 @@ Same width as the header. Two lines of licence, each with a link to the licence 
 
 ### 5.12 Coverage timeline (story page)
 A section between the sources panel and "Other coverage", titled "How the coverage spread". One row per outlet, ordered by its first article: the outlet's name, the time of its first article after the story's first report ("first report", "+35 min", "+2 h 10 min"), and a track on a shared time axis with a dot per article. A **hollow dot** is an article credited to a wire agency (the republished wire); a filled dot is the outlet's own text; a one-line key says so only when a hollow dot is present. The axis ends are labelled with the time of the first and the last article. It uses only what the story already carries (outlet, time, agency), so it shows how the news spread and not its antecedents (that is Phase 2). Shown only when at least two outlets have a dated article and the span is not zero; at most 10 outlets, with "and N more". The dots are decoration: each row's text carries the same facts for a screen reader. 
+
+### 5.13 View selector (Task 15; Javier asked to merge Digest and Stories and filter by immediacy or relevance; the three modes were chosen by him on 2026-12-09)
+Digest and Stories were the same page with another window (24 h, top 20 against 7 days, top 50), so they are one page, the **Digest**, with a selector above the section row of 5.8: **Today** (the last 24 hours, by how many independent sources cover it; the old Digest), **Latest** (the last 24 hours, newest report first), **Week** (the last 7 days, by independent sources; the old Stories). Immediacy is Latest, relevance is Today and Week. A segmented control of three links sharing one hairline border, the current one `sunken` with `accent` text and semibold and `aria-current="page"`; links, not buttons, for the same reason as 5.8 (the choice lives in the address: Today has none, `?v=latest`, `?v=week`; the section keeps `?s=`; changing one keeps the other). Each segment is at least 44 px high and they share the width on a phone. The title stays "Digest", the intro under it changes with the view and says what the order is. Every view ends with the "end of the road" marker (5.5): the lists are finite. The header drops its "Stories" link; the old address `/stories` redirects to `/?v=week`.
 
 ## 6. What is taken from Fluent, and what is not
 

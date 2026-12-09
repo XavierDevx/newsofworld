@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { citedSources, claimSources, COVERAGE_ROWS, coverageOf, formatSpan, paragraphs, parseSection, readStored, relativeTime, resolveLanguage, safeDecode, safeHttpUrl, SECTIONS, writeStored } from "./lib";
+import { citedSources, claimSources, COVERAGE_ROWS, countriesLabel, coverageOf, formatSpan, outletsLine, paragraphs, parseSection, parseView, readStored, relativeTime, resolveLanguage, safeDecode, safeHttpUrl, SECTIONS, writeStored } from "./lib";
 import type { Article, Summary } from "./types";
 
 const art = (id: number): Article => ({
@@ -190,5 +190,50 @@ describe("formatSpan", () => {
     expect(formatSpan(130 * 60000)).toBe("2 h 10 min");
     expect(formatSpan(47 * 3600000)).toBe("47 h");
     expect(formatSpan(72 * 3600000)).toBe("3 d");
+  });
+});
+
+describe("parseView", () => {
+  it("knows the three views and defaults to today", () => {
+    expect(parseView("latest")).toBe("latest");
+    expect(parseView("week")).toBe("week");
+    expect(parseView("today")).toBe("today");
+    for (const bad of [null, "", "Week", "month", "recent"]) expect(parseView(bad)).toBe("today");
+  });
+});
+
+describe("outletsLine", () => {
+  const more = (n: number) => `${n} more`;
+  const three = [{ name: "La Tercera" }, { name: "BBC" }, { name: "ADN" }];
+  it("names up to three outlets and counts the rest", () => {
+    expect(outletsLine(three, 7, more, "en")).toBe("La Tercera, BBC, ADN, and 4 more");
+    expect(outletsLine(three, 7, (n) => `${n} más`, "es")).toBe("La Tercera, BBC, ADN y 4 más");
+  });
+  it("lists every outlet when there is no rest", () => {
+    expect(outletsLine(three, 3, more, "en")).toBe("La Tercera, BBC, and ADN");
+    expect(outletsLine(three.slice(0, 2), 2, more, "en")).toBe("La Tercera and BBC");
+    expect(outletsLine(three.slice(0, 1), 1, more, "en")).toBe("La Tercera");
+  });
+  it("is empty when the API sent no outlets", () => {
+    expect(outletsLine(undefined, undefined, more, "en")).toBe("");
+    expect(outletsLine([], 0, more, "en")).toBe("");
+  });
+  it("falls back to the length of the list when the count is missing", () => {
+    expect(outletsLine(three, undefined, more, "en")).toBe("La Tercera, BBC, and ADN");
+  });
+});
+
+describe("countriesLabel", () => {
+  const many = (n: number) => `${n} countries`;
+  it("names one country and counts several", () => {
+    expect(countriesLabel(["CL"], many, "en")).toBe("Chile");
+    expect(countriesLabel(["CL"], many, "es")).toBe("Chile");
+    expect(countriesLabel(["GB"], many, "es")).toBe("Reino Unido");
+    expect(countriesLabel(["GB", "CL"], many, "en")).toBe("2 countries");
+  });
+  it("is empty without countries and survives a code it cannot name", () => {
+    expect(countriesLabel(undefined, many, "en")).toBe("");
+    expect(countriesLabel([], many, "en")).toBe("");
+    expect(countriesLabel(["not a code"], many, "en")).toBe("not a code");
   });
 });

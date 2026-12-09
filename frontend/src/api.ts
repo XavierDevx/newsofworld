@@ -1,4 +1,4 @@
-import type { Section } from "./lib";
+import type { Section, View } from "./lib";
 import type { ReaderPage, SourceList, StoryDetail, StoryList } from "./types";
 
 // No /api prefix on the server: the dev server and the production proxy add and strip it.
@@ -33,6 +33,16 @@ function checkCard(c: unknown): void {
   check(isObj(c) && typeof c.id === "number" && typeof c.title === "string", "story");
   checkArticle(c.primary_article);
   check(typeof c.independent_sources === "number", "independent_sources");
+  // Task 15 fields: absent on an older API, but never malformed
+  check(c.outlets === undefined || (Array.isArray(c.outlets) && c.outlets.every((o) => isObj(o) && typeof o.name === "string")), "outlets");
+  check(c.outlet_count === undefined || typeof c.outlet_count === "number", "outlet_count");
+  check(c.countries === undefined || (Array.isArray(c.countries) && c.countries.every((x) => typeof x === "string")), "countries");
+  check(
+    c.coverage === undefined ||
+      c.coverage === null ||
+      (Array.isArray(c.coverage) && c.coverage.every((m) => isObj(m) && typeof m.at === "number" && typeof m.wire === "boolean")),
+    "coverage",
+  );
   const summary = c.summary;
   if (summary !== null && summary !== undefined) {
     check(isObj(summary) && Array.isArray(summary.claims), "summary");
@@ -90,14 +100,19 @@ async function getJson<T>(path: string, signal?: AbortSignal, validate?: (value:
 
 const SOURCES_PAGE = 500;
 
-/** `world` is the API's default: the address stays the same as before the sections existed. */
-const withSection = (path: string, section: Section): string =>
-  section === "world" ? path : `${path}?section=${section}`;
+/** The address of a list: `world` and `trend` are the API's defaults and stay out of the query. */
+function listPath(view: View, section: Section): string {
+  const params = new URLSearchParams();
+  if (section !== "world") params.set("section", section);
+  if (view === "latest") params.set("sort", "recent");
+  const query = params.toString();
+  return `${view === "week" ? "/stories" : "/digest"}${query ? `?${query}` : ""}`;
+}
 
 export const api = {
-  digest: (section: Section, signal?: AbortSignal) => getJson<StoryList>(withSection("/digest", section), signal, checkList),
-  stories: (section: Section, signal?: AbortSignal) =>
-    getJson<StoryList>(withSection("/stories", section), signal, checkList),
+  /** Today = the last 24 h by coverage, Latest = the last 24 h newest first, Week = 7 days by coverage. */
+  list: (view: View, section: Section, signal?: AbortSignal) =>
+    getJson<StoryList>(listPath(view, section), signal, checkList),
   story: (id: string, signal?: AbortSignal) =>
     getJson<StoryDetail>(`/stories/${encodeURIComponent(id)}`, signal, checkStory),
   /** Every page of the registry: the list is complete, never silently cut. */

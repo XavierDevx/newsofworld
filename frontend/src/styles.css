@@ -201,6 +201,68 @@ a:hover {
   font-weight: 600;
 }
 
+/* The view selector and the section row sit together under the page title (DESIGN.md 5.8, 5.13). */
+.filters > * + * {
+  margin-top: 0.75rem;
+}
+
+/* View selector: Today / Latest / Week as one segmented control of links. */
+.views ul {
+  display: flex;
+  width: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.views li {
+  flex: 1 1 0;
+}
+
+.views li + li {
+  border-left: 1px solid var(--border);
+}
+
+.views a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  color: var(--text-2);
+  text-decoration: none;
+}
+
+.views a:hover {
+  background: var(--sunken);
+  color: var(--text);
+}
+
+.views a:focus-visible {
+  outline-offset: -3px; /* inside the box: the control clips its own corners */
+}
+
+.views a[aria-current="page"] {
+  background: var(--sunken);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+@media (min-width: 36rem) {
+  .views ul {
+    display: inline-flex;
+    width: auto;
+  }
+
+  .views li {
+    flex: none;
+    min-width: 6rem;
+  }
+}
+
 /* Section filter of the list pages: links in a row, the current one like the current tab. */
 .sections ul {
   display: flex;
@@ -231,6 +293,35 @@ a:hover {
   color: var(--accent);
   font-weight: 600;
   border-color: var(--accent);
+}
+
+/* Below the wide layout the row is one scrollable line, never two (DESIGN.md 5.8): the chips keep
+   their size, snap to the start, and the row bleeds to the edge of the page padding so the next
+   chip is cut off there, the hint that there is more. */
+@media (max-width: 63.99rem) {
+  .sections ul {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    position: relative;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    scroll-padding-inline: 1rem;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .sections ul::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sections li {
+    flex: none;
+    scroll-snap-align: start;
+  }
+
+  .sections a {
+    white-space: nowrap;
+  }
 }
 
 .app {
@@ -348,8 +439,55 @@ a:hover {
   overflow: hidden;
 }
 
+.item .outlets {
+  margin-top: 0.5rem;
+  font-size: var(--s-1);
+  color: var(--text-2);
+}
+
+.item .outlets + .meta {
+  margin-top: 0.125rem;
+}
+
 .item .meta {
   margin-top: 0.5rem;
+}
+
+/* The coverage timeline of the story page in one line, for a row (DESIGN.md 5.1): decoration. */
+.mini {
+  display: block;
+  position: relative;
+  height: 0.75rem;
+  width: min(100%, 14rem);
+  margin: 0.5rem 0.25rem 0;
+}
+
+.mini::before {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  border-top: 1px solid var(--border-strong);
+}
+
+.mini .dot {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--at) * 1%);
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: -0.25rem 0 0 -0.25rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.mini .dot.wire {
+  background: var(--surface);
+  border: 1.5px solid var(--accent);
+}
+
+.item:hover .mini .dot.wire,
+.item:active .mini .dot.wire {
+  background: var(--sunken);
 }
 
 .end {

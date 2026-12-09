@@ -50,9 +50,23 @@ const summary = {
 
 export const card = (id: number, withSummary: boolean) => ({
   id,
+  topic: id === 1 ? "business" : null,
   title: articles[0].title,
   primary_article: articles[0],
   independent_sources: id === 1 ? 3 : 1,
+  // Task 15: who covers it. Story 1 has five outlets from three countries and a coverage bar,
+  // the others one outlet from one country and nothing to draw.
+  outlets: id === 1 ? [wire, paper, open].map(({ id, name }) => ({ id, name })) : [{ id: "paper", name: "Paper Two" }],
+  outlet_count: id === 1 ? 5 : 1,
+  countries: id === 1 ? ["GB", "ES", "CL"] : ["CL"],
+  coverage:
+    id === 1
+      ? [
+          { at: 0, wire: false },
+          { at: 33.3, wire: false },
+          { at: 100, wire: true },
+        ]
+      : null,
   article_count: 4,
   first_published_at: "2026-12-09T06:00:00Z",
   last_published_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),

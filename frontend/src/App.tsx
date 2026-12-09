@@ -5,7 +5,7 @@ import { ReaderPage } from "./pages/Reader";
 import { SettingsPage } from "./pages/Settings";
 import { SourcesPage } from "./pages/Sources";
 import { StoryPage } from "./pages/Story";
-import { StoryList } from "./pages/StoryList";
+import { StoriesRedirect, StoryList } from "./pages/StoryList";
 
 function NotFound() {
   const { t } = useI18n();
@@ -16,8 +16,8 @@ export function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<StoryList kind="digest" />} />
-        <Route path="stories" element={<StoryList kind="stories" />} />
+        <Route index element={<StoryList />} />
+        <Route path="stories" element={<StoriesRedirect />} />
         <Route path="story/:id" element={<StoryPage />} />
         <Route path="sources" element={<SourcesPage />} />
         <Route path="read" element={<ReaderPage />} />

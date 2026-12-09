@@ -42,16 +42,161 @@ test("the section row filters the list through the address and the API", async (
   await expect(row.getByRole("link", { name: "World" })).toHaveAttribute("aria-current", "page");
 });
 
-test("the stories page has the same row and asks /stories for the section", async ({ page }) => {
+test("the old /stories address is the Week view of the Digest, with its section", async ({ page }) => {
   const asked: string[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
     if (url.pathname === "/api/stories") asked.push(url.search);
   });
   await page.goto("/stories?s=chile");
+  await expect(page).toHaveURL(/\/\?s=chile&v=week$/);
   const row = page.getByRole("navigation", { name: "Sections" });
   await expect(row.getByRole("link", { name: "Chile" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "View" }).getByRole("link", { name: "Week" })).toHaveAttribute("aria-current", "page");
   await expect.poll(() => asked).toEqual(["?section=chile"]);
+  await page.goto("/stories/");
+  await expect(page).toHaveURL(/\/\?v=week$/);
+});
+
+test.describe("the view selector (Today, Latest, Week)", () => {
+  const views = (page: import("@playwright/test").Page) => page.getByRole("navigation", { name: "View" });
+
+  test("three links, Today by default, and each asks the API for its own list", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (/^\/api\/(digest|stories)$/.test(url.pathname)) asked.push(url.pathname.slice(5) + url.search);
+    });
+    await page.goto("/");
+    await expect(views(page).getByRole("link")).toHaveText(["Today", "Latest", "Week"]);
+    await expect(views(page).getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText("ranked by how many independent sources report each story")).toBeVisible();
+    await expect(page.getByText("That is everything for the last 24 hours.")).toBeVisible();
+    await views(page).getByRole("link", { name: "Latest" }).click();
+    await expect(page).toHaveURL(/\/\?v=latest$/);
+    await expect(page.getByText("The last 24 hours, the newest report first.")).toBeVisible();
+    await expect(page.getByText("That is everything for the last 24 hours.")).toBeVisible();
+    await views(page).getByRole("link", { name: "Week" }).click();
+    await expect(page).toHaveURL(/\/\?v=week$/);
+    await expect(page.getByText("The last 7 days, ranked by")).toBeVisible();
+    await expect(page.getByText("That is everything for the last 7 days.")).toBeVisible();
+    await views(page).getByRole("link", { name: "Today" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect.poll(() => asked).toEqual(["digest", "digest?sort=recent", "stories", "digest"]);
+  });
+
+  test("changing the view keeps the section and changing the section keeps the view", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (/^\/api\/(digest|stories)$/.test(url.pathname)) asked.push(url.pathname.slice(5) + url.search);
+    });
+    await page.goto("/?s=tech");
+    await views(page).getByRole("link", { name: "Latest" }).click();
+    await expect(page).toHaveURL(/\/\?s=tech&v=latest$/);
+    await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Chile" }).click();
+    await expect(page).toHaveURL(/\/\?s=chile&v=latest$/);
+    await expect(views(page).getByRole("link", { name: "Latest" })).toHaveAttribute("aria-current", "page");
+    await expect.poll(() => asked).toEqual(["digest?section=tech", "digest?section=tech&sort=recent", "digest?section=chile&sort=recent"]);
+  });
+
+  test("an unknown or default view in the address becomes the canonical one, and is never sent to the API", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (/^\/api\/(digest|stories)$/.test(url.pathname)) asked.push(url.pathname.slice(5) + url.search);
+    });
+    await page.goto("/?v=month&s=health");
+    await expect(page).toHaveURL(/\/\?s=health$/);
+    await page.goto("/?v=today");
+    await expect(page).toHaveURL(/\/$/);
+    await expect(views(page).getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("a.item").first()).toBeVisible();
+    expect(asked.every((a) => !a.includes("month") && !a.includes("today"))).toBe(true);
+  });
+
+  test("it keeps keyboard focus on the link that was activated and is in Spanish", async ({ page }) => {
+    await page.goto("/settings");
+    await page.getByLabel("Español").check();
+    await page.goto("/");
+    const bar = page.getByRole("navigation", { name: "Vista" });
+    await expect(bar.getByRole("link")).toHaveText(["Hoy", "Últimas", "Semana"]);
+    await bar.getByRole("link", { name: "Últimas" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/v=latest$/);
+    await expect(bar.getByRole("link", { name: "Últimas" })).toBeFocused();
+    await expect(page.getByText("Las últimas 24 horas, lo más reciente primero.")).toBeVisible();
+  });
+
+  test("the header has no Stories link any more", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Digest", "Sources", "Settings"]);
+  });
+});
+
+test.describe("a list row says who covers the story", () => {
+  test("the outlets, the section, the countries and the coverage bar", async ({ page }) => {
+    await page.goto("/");
+    const first = page.locator("a.item").first();
+    await expect(first.locator(".outlets")).toHaveText("Covered by Wire One, Paper Two, Open Three, and 2 more");
+    await expect(first.locator(".meta")).toHaveText("3 independent sources, 2 hours ago, Business, 3 countries");
+    const bar = first.locator(".mini");
+    await expect(bar).toHaveAttribute("aria-hidden", "true");
+    await expect(bar.locator(".dot")).toHaveCount(3);
+    await expect(bar.locator(".dot.wire")).toHaveCount(1);
+    // a single outlet and a single country: the name, and nothing to draw
+    const second = page.locator("a.item").nth(1);
+    await expect(second.locator(".outlets")).toHaveText("Covered by Paper Two");
+    await expect(second.locator(".meta")).toHaveText("1 independent source, 2 hours ago, Chile");
+    await expect(second.locator(".mini")).toHaveCount(0);
+  });
+
+  test("the section is named only when the page is not that section already", async ({ page }) => {
+    await mockApi(page, { "/digest": () => ({ status: 200, body: { stories: [card(1, false)], end: true } }) });
+    await page.goto("/?s=business");
+    await expect(page.locator("a.item .meta")).toHaveText("3 independent sources, 2 hours ago, 3 countries");
+    await page.goto("/?s=chile");
+    await expect(page.locator("a.item .meta")).toContainText("Business");
+  });
+
+  test("in Spanish, with the names of the countries and sections in Spanish", async ({ page }) => {
+    await page.goto("/settings");
+    await page.getByLabel("Español").check();
+    await page.goto("/");
+    const first = page.locator("a.item").first();
+    await expect(first.locator(".outlets")).toHaveText("Cubierta por Wire One, Paper Two, Open Three y 2 más");
+    await expect(first.locator(".meta")).toHaveText("3 fuentes independientes, hace 2 horas, Negocios, 3 países");
+  });
+
+  test("an older API without the new fields still renders the row", async ({ page }) => {
+    await mockApi(page, {
+      "/digest": () => {
+        const { outlets, outlet_count, countries, coverage, topic, ...old } = card(1, false);
+        void [outlets, outlet_count, countries, coverage, topic];
+        return { status: 200, body: { stories: [old], end: true } };
+      },
+    });
+    await page.goto("/");
+    await expect(page.locator("a.item .meta")).toHaveText("3 independent sources, 2 hours ago");
+    await expect(page.locator("a.item .outlets, a.item .mini")).toHaveCount(0);
+  });
+
+  test("a malformed new field is the error state, not a blank row", async ({ page }) => {
+    await mockApi(page, { "/digest": () => ({ status: 200, body: { stories: [{ ...card(1, false), coverage: "oops" }], end: true } }) });
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+
+  test("it does not overflow a phone, with a long outlet list", async ({ page }) => {
+    const long = { ...card(1, false), outlets: ["Aaaaaaaaaaaaaaaaaaaa", "Bbbbbbbbbbbbbbbbbbbbbb", "Cccccccccccccccccccc"].map((name, i) => ({ id: `o${i}`, name })) };
+    await mockApi(page, { "/digest": () => ({ status: 200, body: { stories: [long], end: true } }) });
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/");
+      await expect(page.locator(".outlets")).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${width}px`).toBeLessThanOrEqual(0);
+    }
+  });
 });
 
 test("an unknown section in the address falls back to the world", async ({ page }) => {
@@ -136,22 +281,53 @@ test.describe("screen width", () => {
     expect(await overflow(page)).toBeLessThanOrEqual(0);
   });
 
-  test("the section row (seven links, Spanish) wraps on the narrowest phone without overflow or small targets", async ({ page }) => {
+  test("on a phone the section row is one scrollable line with the next chip cut off at the edge, and the current one is centred", async ({ page }) => {
     await page.goto("/settings");
     await page.getByLabel("Español").check();
-    await page.setViewportSize({ width: 320, height: 700 });
+    for (const width of [320, 360, 390, 600]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/");
+      const links = page.getByRole("navigation", { name: "Secciones" }).getByRole("link");
+      await expect(links).toHaveCount(7);
+      expect(await overflow(page), `${width}px page overflow`).toBeLessThanOrEqual(0);
+      const info = await links.evaluateAll((els) => {
+        const rects = els.map((el) => el.getBoundingClientRect());
+        const row = els[0].closest("ul")!;
+        return { tops: new Set(rects.map((r) => Math.round(r.top))).size, heights: rects.map((r) => r.height), scrolls: row.scrollWidth > row.clientWidth + 1, lastRight: rects[rects.length - 1].right, rowRight: row.getBoundingClientRect().right };
+      });
+      expect(info.tops, `${width}px: one line`).toBe(1);
+      expect(Math.min(...info.heights)).toBeGreaterThanOrEqual(44);
+      expect(info.scrolls, `${width}px: it scrolls`).toBe(true);
+      expect(info.lastRight, `${width}px: something is cut off at the edge`).toBeGreaterThan(info.rowRight);
+    }
+    // choosing a late section scrolls the row so that it is in the middle, and it stays in view
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto("/?s=sport");
+    const sport = page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Deportes" });
+    await expect(sport).toHaveAttribute("aria-current", "page");
+    const box = await sport.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const row = el.closest("ul")!.getBoundingClientRect();
+      return { left: r.left - row.left, right: row.right - r.right };
+    });
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeGreaterThanOrEqual(0);
+    await page.goto("/?s=health");
+    const first = await page.getByRole("navigation", { name: "Secciones" }).locator("ul").evaluate((el) => el.scrollLeft);
+    expect(first).toBeGreaterThan(0); // Salud is fifth: the row moved to centre it
+  });
+
+  test("from the wide layout all seven chips are visible and wrap rather than scroll", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");
-    const links = page.getByRole("navigation", { name: "Secciones" }).getByRole("link");
-    await expect(links).toHaveCount(7);
-    expect(await overflow(page)).toBeLessThanOrEqual(0);
-    const heights = await links.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
-    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+    const scrolls = await page.getByRole("navigation", { name: "Sections" }).locator("ul").evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+    expect(scrolls).toBe(false);
   });
 
   test("the layout does not depend on a trailing slash", async ({ page }) => {
     await mockApi(page, { "/stories": seven["/digest"] });
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto("/stories/");
+    await page.goto("/stories/"); // redirects to the Week view of the Digest
     await expect(page.locator(".items > li")).toHaveCount(7);
     const rows = await boxes(page, ".items > li");
     expect(new Set(rows.map((r) => Math.round(r.x))).size).toBe(2);
@@ -427,7 +603,7 @@ test("nothing leaves the page except the API", async ({ page }) => {
     const url = new URL(request.url());
     if (url.hostname !== "127.0.0.1") foreign.push(request.url());
   });
-  for (const path of ["/", "/?s=business", "/stories", "/story/1", "/sources", "/settings", "/read?url=https%3A%2F%2Fnews.example%2F3"]) {
+  for (const path of ["/", "/?s=business", "/?v=latest", "/?v=week", "/story/1", "/sources", "/settings", "/read?url=https%3A%2F%2Fnews.example%2F3"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
   }
@@ -450,7 +626,7 @@ test("the production CSP is served and nothing on any screen violates it", async
   const violations: string[] = [];
   const consoleErrors: string[] = [];
   page.on("console", (message) => message.type() === "error" && consoleErrors.push(message.text()));
-  for (const path of ["/", "/?s=business", "/stories", "/story/1", "/story/5", "/sources", "/settings", "/read?url=https%3A%2F%2Fnews.example%2F3", "/story/99"]) {
+  for (const path of ["/", "/?s=business", "/?v=latest", "/?v=week", "/story/1", "/story/5", "/sources", "/settings", "/read?url=https%3A%2F%2Fnews.example%2F3", "/story/99"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     violations.push(...(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)));
@@ -545,7 +721,7 @@ for (const scheme of ["light", "dark"] as const) {
       const page = await context.newPage();
       await mockApi(page);
       const paths = [
-        "/", "/?s=business", "/stories?s=chile", "/story/1", "/story/5", "/sources", "/settings",
+        "/", "/?s=business", "/?v=latest&s=chile", "/stories?s=chile", "/story/1", "/story/5", "/sources", "/settings",
         "/read?url=https%3A%2F%2Fnews.example%2F3", "/story/99", "/story/abc", "/nowhere",
       ];
       const audit = async (label: string) => {
@@ -588,7 +764,7 @@ test("the palettes follow the system setting", async ({ browser }) => {
 });
 
 test.describe("header, theme button and footer", () => {
-  const ROUTES = ["/", "/stories", "/sources", "/story/1", "/settings", "/read?url=https%3A%2F%2Fnews.example%2F3"];
+  const ROUTES = ["/", "/?v=week", "/sources", "/story/1", "/settings", "/read?url=https%3A%2F%2Fnews.example%2F3"];
   const many = { "/digest": () => ({ status: 200, body: { stories: Array.from({ length: 12 }, (_, i) => card(i + 1, false)), end: true } }) };
 
   test("the header is in the same place on every route and width", async ({ page }) => {
@@ -645,12 +821,12 @@ test.describe("header, theme button and footer", () => {
     const html = page.locator("html");
     const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     await expect(button).toHaveAccessibleName("Theme: system. Switch to light");
-    await expect(page.getByRole("status")).toHaveText(""); // nothing announced on load
+    await expect(page.locator(".header [role=status]")).toHaveText(""); // nothing announced on load
     expect(await background()).toBe("rgb(242, 237, 224)");
 
     await button.click();
     await expect(button).toHaveAccessibleName("Theme: light. Switch to dark");
-    await expect(page.getByRole("status")).toHaveText("Theme: light");
+    await expect(page.locator(".header [role=status]")).toHaveText("Theme: light");
     await button.click();
     await expect(html).toHaveAttribute("data-theme", "dark");
     expect(await background()).toBe("rgb(30, 30, 30)"); // dark on a light system
@@ -686,15 +862,15 @@ test.describe("header, theme button and footer", () => {
 
   test("keyboard order is logo, links, theme button", async ({ page }) => {
     await page.goto("/");
+    await expect(page.locator("a.item").first()).toBeVisible(); // the page has settled: a Tab before that can restart from the top
     await page.keyboard.press("Tab"); // skip link
     const names: string[] = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 5; i++) {
       await page.keyboard.press("Tab");
       names.push(await page.evaluate(() => (document.activeElement as HTMLElement).getAttribute("aria-label") ?? document.activeElement!.textContent ?? ""));
     }
-    expect(names.slice(0, 4)).toEqual(["NOW", "Digest", "Stories", "Sources"]);
-    expect(names[4]).toBe("Settings");
-    expect(names[5]).toMatch(/^Theme:/);
+    expect(names.slice(0, 4)).toEqual(["NOW", "Digest", "Sources", "Settings"]);
+    expect(names[4]).toMatch(/^Theme:/);
   });
 
   test("every page ends with the licences and a link to the repository, at the bottom of the window", async ({ page }) => {

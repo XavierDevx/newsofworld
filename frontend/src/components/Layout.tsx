@@ -23,8 +23,8 @@ function RouteChange() {
 
 /** Lists and the story use a wide screen (see DESIGN.md 4); reading and settings keep the reading measure. */
 function layoutOf(raw: string): "list" | "story" | undefined {
-  const pathname = raw.length > 1 ? raw.replace(/\/+$/, "") : raw; // "/stories/" is "/stories"
-  if (pathname === "/" || pathname === "/stories" || pathname === "/sources") return "list";
+  const pathname = raw.length > 1 ? raw.replace(/\/+$/, "") : raw;
+  if (pathname === "/" || pathname === "/sources") return "list";
   if (pathname.startsWith("/story/")) return "story";
   return undefined;
 }
@@ -48,7 +48,6 @@ export function Layout() {
             <NavLink to="/" end>
               {t("navDigest")}
             </NavLink>
-            <NavLink to="/stories">{t("navStories")}</NavLink>
             <NavLink to="/sources">{t("navSources")}</NavLink>
             <NavLink to="/settings">{t("navSettings")}</NavLink>
           </nav>
