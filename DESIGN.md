@@ -1,0 +1,212 @@
+# DESIGN.md: art direction for NOW
+
+**Status: proposal, pending Javier's approval.** Task 10 of the plan: no component is written until this file is approved. The decisions that come from Javier are marked **(Javier)**; everything else is a proposal built on them and can be changed.
+
+## 1. Direction
+
+A quiet reading tool. **(Javier)** Sober, in the spirit of Instapaper (text first, one column, almost no chrome) and Microsoft Fluent Design (layered surfaces, light, calm motion, clear focus). Sober colours, a page with fewer elements on screen, simple pieces.
+
+The product's job is to let someone understand a story and check where each statement comes from. So the interface has one thing to show well: **text with its sources attached**. Everything else stays out of the way.
+
+Principles:
+
+1. **Text is the interface.** Headlines and summaries are set like a book page; controls are small and recede.
+2. **One column.** One thing to read at a time, on every screen size. No sidebars, no dashboards, no card grids.
+3. **Provenance is visible but quiet.** Every claim ends with its source markers; a claim without a source says so in plain words. This is the one distinctive element of the interface (section 5.3).
+4. **Fewer elements, not more styling.** Before adding a border, a badge or an icon, remove something else.
+5. **Calm.** No entrance animations, no autoplay, no infinite scroll (the product rule: lists end, stories show 3 to 5 antecedents and an end of the road).
+
+## 2. Colour **(Javier: two palettes, cream and grey)**
+
+Two palettes, switched by `prefers-color-scheme` with a manual override (system, light, dark). Tokens are named by role, never by colour, so a component never says "cream".
+
+### 2.1 Light: Crema
+
+| Token | Hex | Role |
+|---|---|---|
+| `base` | `#F2EDE0` | page background (the "mica" layer) |
+| `surface` | `#FAF7EF` | raised areas: the sticky header, a story's sources panel, menus |
+| `sunken` | `#E9E3D3` | inputs, code, pressed states |
+| `border` | `#D6CFBB` | dividers between list items (decorative only) |
+| `border-strong` | `#8F8873` | the edge of an interactive control (3:1 or better) |
+| `text` | `#292724` | body and headlines |
+| `text-2` | `#5A554B` | secondary text, summaries in lists |
+| `text-3` | `#6E685B` | metadata (time, source names) |
+| `accent` | `#2F5573` | links, focus ring, the current tab |
+| `accent-hover` | `#22425A` | links on hover and press |
+| `no-source` | `#7F5200` | the "no source" label |
+| `error` | `#9A3A32` | errors |
+
+### 2.2 Dark: Grises
+
+Neutral greys with no colour cast, and no pure black: black on a bright phone screen is harsher than the page it replaces.
+
+| Token | Hex | Role |
+|---|---|---|
+| `base` | `#1E1E1E` | page background |
+| `surface` | `#272727` | raised areas |
+| `sunken` | `#313131` | inputs, pressed states (the lightest layer is the one under your finger) |
+| `border` | `#434343` | dividers |
+| `border-strong` | `#7A7A7A` | the edge of an interactive control |
+| `text` | `#E6E6E6` | body and headlines |
+| `text-2` | `#B0B0B0` | secondary text |
+| `text-3` | `#919191` | metadata |
+| `accent` | `#8FB3D4` | links, focus ring, the current tab |
+| `accent-hover` | `#B0CBE3` | links on hover and press |
+| `no-source` | `#D9B061` | the "no source" label |
+| `error` | `#E8938A` | errors |
+
+### 2.3 Rules
+
+- **One accent, a desaturated slate blue** (Fluent's family, without Fluent's saturation). It is the only coloured thing on a normal screen. No warm clay or terracotta accent, no gradient, no colour used as decoration.
+- **Depth comes from tone, not shadow.** Layers step `base` to `surface` (and in dark, lighter means closer). A soft shadow is allowed only on a floating menu.
+- **Colour never carries meaning alone.** "No source" is also text and a dashed underline; errors also have a message.
+- **No left-right colour for sources, ever** (product invariant). Source type is text, not a hue.
+- Measured contrast (WCAG 2.x, computed from the hex values above):
+
+| Pair | Light | Dark |
+|---|---|---|
+| `text` on `base` | 12.7 | 13.4 |
+| `text-2` on `base` | 6.3 | 7.7 |
+| `text-3` on `base` | 4.7 | 5.3 |
+| `text-3` on `surface` | 5.2 | 4.7 |
+| `accent` on `base` | 6.7 | 7.6 |
+| `no-source` on `base` | 5.8 | 8.2 |
+| `error` on `base` | 5.9 | 7.1 |
+| `border-strong` on `base` | 3.0 | 3.9 |
+
+Every text pair passes AA (4.5). If a hex changes, the table is recomputed in the same commit.
+
+## 3. Typography
+
+Two families with clearly different jobs.
+
+- **Reading: Source Serif 4** (SIL Open Font License), variable, **self-hosted** (no request to a font CDN: the interface must not tell a third party what people read). Used for story headlines, summaries, claims, and the reader view. Optical sizes make it hold up from 15 px to 33 px.
+- **Interface: the system UI face.** `"Segoe UI Variable", system-ui, sans-serif`. On Windows this is Fluent's own typeface; elsewhere it is the platform's. Nothing to download. Used for navigation, metadata, buttons and labels.
+
+Scale (ratio about 1.2, in `rem`, so the reader's font-size setting is respected):
+
+| Step | Size | Use |
+|---|---|---|
+| `s-1` | 0.8125 rem (13 px) | metadata |
+| `s0` | 0.9375 rem (15 px) | interface text |
+| `s1` | 1.125 rem (18 px) | reading text |
+| `s2` | 1.375 rem (22 px) | list headlines |
+| `s3` | 1.75 rem (28 px) | story headline |
+
+- Reading text: line height 1.65 (a serif wants more air); interface text: 1.45.
+- **Measure: 66 characters** (a column of about `36rem`), never beyond 75.
+- Left-aligned, ragged right. No justification, no centred paragraphs.
+- Sentence case everywhere. No all-caps labels, no tracking tricks, no accenting one word of a headline.
+- Weights: regular and semibold only. Italic for the book-style cases (titles of works, quotes).
+
+## 4. Layout
+
+Mobile first (it ships as a PWA). The same single column from a phone to a desktop; on a wide screen the column stays centred at its measure and the rest is empty `base`. The emptiness is deliberate.
+
+```
+┌────────────────────────────────────────┐
+│ NOW            Digest  Stories  Sources │  sticky, surface, 1px border
+├────────────────────────────────────────┤
+│                                        │
+│   Headline of the first story          │  s2, serif
+│   One-line summary in text-2.          │
+│   5 independent sources, 2 hours ago   │  s-1, text-3
+│   ─────────────────────────────────    │  border
+│   Headline of the second story         │
+│   ...                                  │
+│                                        │
+│   That is everything for the last 24 h │  the end of the list
+└────────────────────────────────────────┘
+```
+
+Story page:
+
+```
+│   Headline (s3, serif)                 │
+│   5 independent sources, updated 2 h   │
+│                                        │
+│   The quake struck at dawn.  [1][2]    │  claim, then its sources
+│   A tsunami warning followed.  [3]     │
+│   Casualty figures are unconfirmed.    │
+│   no source                            │  dashed underline, no-source colour
+│                                        │
+│   ─ Sources ───────────────────────    │  surface panel
+│   1  Reuters   The quake that...       │
+│   2  El País   Un sismo de...          │
+│   3  NHK       津波警報...             │
+```
+
+- Spacing on a 4 px base; the vertical rhythm between list items is 24 px, inside an item 8 px.
+- Tap targets 44 px at least; the list item is one target (the whole headline block).
+- No images in lists. A story has no thumbnail; the product reads text.
+- Header: Digest, Stories, Sources, and a theme control. Nothing else.
+
+## 5. Components (the vocabulary the front end is allowed)
+
+Few, on purpose. A new component needs a reason written here first.
+
+### 5.1 List item
+Headline (serif `s2`), one-line summary (`text-2`), a metadata line (`text-3`: independent source count and age). Separated by a `border` hairline, not by cards. On hover or press the row takes the `sunken` tone (Fluent's "reveal", reduced to a background change).
+
+### 5.2 Story header
+Headline, then the metadata line. The count says **independent** sources: "5 independent sources". The word independent is not dropped for brevity.
+
+### 5.3 Claim with source markers (the memorable element)
+Each claim is a sentence in reading type followed by small bracketed markers (`[1]`, `[2]`) in `accent`, set in the interface face at `s-1`. A marker is a real link to the cited article. Numbers here are references, so numbering is information: they match the numbered list of sources below the claims. A claim without a source gets the label **no source** (dashed underline, `no-source` colour) and no marker. This is how the product's central rule becomes visible without a badge or an icon.
+
+### 5.4 Sources panel
+A `surface` block under the claims: marker number, outlet name, headline, as links. The source's editorial profile (ownership, type, line, with its provenance) opens from the outlet name as plain text on its own page, never as a score or colour.
+
+### 5.5 End of the road
+The last line of every list and every antecedent path is a plain sentence ("Nothing earlier on record for this story"). It is the visible form of "no infinite scroll".
+
+### 5.6 Reader view
+Article text from reader mode, in `s1` serif at the same measure. A single line says it is shown on demand and not stored, with the link to the original.
+
+### 5.7 Empty and error states
+Say what happened and what to do, in one or two sentences, no apology, no illustration. "No stories in the last 24 hours. Check again later." / "Could not load stories. Try again." with a retry action.
+
+## 6. What is taken from Fluent, and what is not
+
+Taken: layered surfaces (`base`, `surface`, `sunken`); a translucent sticky header (a light `backdrop-filter` blur over `surface`, the only "acrylic" in the product); rounded corners (4 px on controls, 8 px on panels, nothing larger); a clear 2 px focus ring in `accent`; short decelerating motion; the system typeface.
+
+Not taken: heavy acrylic, reveal gradients that follow the pointer, depth shadows, icon-heavy navigation, pill buttons. They add elements and the brief asks for fewer.
+
+## 7. Motion
+
+Only motion that answers a person's action: a menu opening, a row taking its pressed tone, the theme changing. 120 to 160 ms, easing `cubic-bezier(0.1, 0.9, 0.2, 1)` (Fluent's decelerate). No entrance animations, no scroll effects, no parallax. `prefers-reduced-motion` removes all of it.
+
+## 8. Quality floor
+
+- WCAG AA for text (section 2.3), visible keyboard focus on every interactive element, tap targets of 44 px.
+- Respects the reader's font size (rem everywhere) and browser zoom to 200 %.
+- Works with the keyboard alone and with a screen reader: markers are links with a text name ("source 1: Reuters, The quake that..."), not a bare "[1]".
+- Fast on a bad connection: no web fonts beyond the two self-hosted files, no images in lists, no client framework required for the first view.
+- All claim text is escaped by the front end (the API returns plain text; this is the second layer of the claim-sanitising rule recorded in the review ledger).
+
+## 9. Voice
+
+Sentence case, plain verbs, specific. Name things as people understand them ("sources", "stories", "digest"), not as the system builds them. An action keeps its name through the flow. No exclamation marks, no sales language, no arrows appended to links, no "WORD — fragment" labels, no meta strings joined with middle dots (use a comma: "5 independent sources, 2 hours ago").
+
+## 10. Logo constraints (for the logo that follows this file)
+
+A wordmark first: **NOW** set in the reading serif or drawn to match it, single colour, so it works in `text` on cream and in `text` on grey with no variant. An optional small mark must hold up at 16 px (favicon). No gradient, no globe, no newspaper clichés. Delivered as SVG. Its licence is stated separately from the code and documentation licences.
+
+## 11. Rejected on purpose
+
+- Card grids with equal rounded cards and soft shadows.
+- A terracotta, acid-green or vermilion accent; gradients; glassmorphism beyond the header.
+- Broadsheet columns and hairline-ruled newspaper pastiche (the product is single-column).
+- A tracked all-caps label above every heading; numbered markers on content that is not a sequence.
+- Stock photography, illustration, emoji as icons.
+
+## 12. Open decisions for Javier
+
+1. **Cream and grey as proposed?** The hex values are mine; the brief fixed only "cream" and "greys". Say if the cream should be warmer or paler, or the grey darker.
+2. **Accent colour:** slate blue (proposed), or a different single accent, or none (links only underlined, in `text`).
+3. **Reading serif:** Source Serif 4 (proposed). Instapaper itself leans on Georgia-like faces; a system serif would mean nothing to download but looks different per device.
+4. **Language of the interface:** English like the repository, or Spanish, or switchable. This changes copy and font coverage, not the design.
+5. **Manual theme control:** keep it in the header (proposed) or follow the system setting only.
+
+When these are settled, the file moves to **Status: approved** and Task 11 (the minimal PWA front end) can start from it.
