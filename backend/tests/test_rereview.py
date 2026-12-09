@@ -676,3 +676,26 @@ def test_claim_text_never_keeps_a_markdown_link_or_script_scheme(text: str) -> N
 
     out = _claim_text(text).lower()
     assert "](" not in out and "javascript:" not in out and "data:" not in out
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[x]data:(jav&#x61;script:alert(1))",
+        "[x]data:(javascript:alert(1))",
+        "[x]javascript:(//evil.example/p)",
+        "[x]data:(ftp://evil.example/p)",
+        "[x]data:(file:///etc/passwd)",
+        "[x]vbscript:(&#106;avascript&#58;alert(1))",
+        "[x]  (//evil.example)",
+        "jjavascript:avascript:alert(1)",
+    ],
+)
+def test_claim_text_scheme_removal_cannot_rebuild_a_link(text: str) -> None:
+    import re
+
+    from now.llm import _claim_text
+
+    out = _claim_text(text)
+    assert not re.search(r"\]\s*\(", out)
+    assert not re.search(r"(?i)(javascript|vbscript|data)\s*:", out)

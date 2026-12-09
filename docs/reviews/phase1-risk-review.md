@@ -347,4 +347,10 @@ Result of the reviewer's round (`pytest`: 230 passed): V1, V2 and V5 are fixed. 
 
 Also noted by the reviewer, no change: `independent_source_count` costs about 2 s for a 1000-article story when most articles share a shingle in their prefix (the "near-linear" claim holds only when no shingle is shared by most of them).
 
-`make check`: 281 passed, 1 skipped, 1 deselected. **Pending verification by a reviewer other than the author.**
+### Verification of the W1-W3 fixes (commit `5a1a7c5`)
+
+W1 fixed: a 20,000-case differential fuzz and a 30,000-case member-boundary fuzz gave 0 mismatches; all 2,556 three-way splits of a 3-member body decode correctly; the member cap, the deadline with empty chunks and the 400 MB bomb behave. W2 fixed: all 64 listed forms are detected, no ReDoS (linear up to 400,000 characters). W3 was only partly fixed: removing the script schemes after replacing `](` could rebuild a link (`[x]data:(//evil.example/p)` became `[x](//evil.example/p)`). Fixed in the following commit: schemes are deleted first, repeatedly until none is left, and then every `]` + optional whitespace + `(` is removed; tests for the eight reported inputs.
+
+Accepted limits recorded for W2: a single capitalised word or an ALL-CAPS phrase at the start followed by an agency acronym in brackets and a dash (`Apple (AP) - says`, `Tickets (AA) - on sale`) is read as a dateline; mixed-case cities of two or more words with no date (`New York (AFP) -`, `Ciudad de México (AFP) -`, `Frankfurt am Main (dpa) -`) are not detected, because accepting them would also accept `Advanced Placement (AP) -`.
+
+`make check`: 289 passed, 1 skipped, 1 deselected.
