@@ -829,6 +829,105 @@ legend {
   border: 0;
 }
 
+/* Weather (DESIGN.md 5.17): a quiet link between the nav and the theme button on a wide screen, a one-line
+   strip under the header on a phone (it scrolls away with the page: the header stays one row). */
+.weather {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 44px;
+  padding: 0 0.625rem;
+  color: var(--text-2);
+  text-decoration: none;
+  border-radius: var(--radius-control);
+  white-space: nowrap;
+  transition: background-color 120ms var(--ease);
+}
+
+.weather:hover {
+  background: var(--sunken);
+  color: var(--text);
+}
+
+.weather .city {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* in the header the city gives way first: seven rem keeps one row from 48 rem in both languages */
+.at-header .city {
+  max-width: 7rem;
+}
+
+.weather .range {
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-strip {
+  display: none;
+}
+
+.weather-settings > * + * {
+  margin-top: 0.75rem;
+}
+
+.weather-search .row {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.weather-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+.weather-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.weather-results li + li {
+  border-top: 1px solid var(--border);
+}
+
+.weather-results button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+}
+
+.weather-results button:hover {
+  background: var(--sunken);
+}
+
+/* the header holds the weather from 48 rem: below that the links, the logo and a city do not fit one row */
+@media (max-width: 48rem) {
+  .at-header {
+    display: none;
+  }
+
+  .weather-strip {
+    display: block;
+    padding: 0 0.75rem 0 0.5rem;
+  }
+
+}
+
 /* Theme button: an icon at the end of the header, quiet until hovered. */
 .theme-button {
   display: inline-flex;

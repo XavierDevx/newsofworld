@@ -1,3 +1,4 @@
+import { WeatherSettings } from "../components/WeatherSettings";
 import { useI18n } from "../i18n";
 import type { Lang } from "../lib";
 import { useTitle } from "../useTitle";
@@ -45,6 +46,7 @@ export function SettingsPage() {
         ))}
       </fieldset>
       <p className="meta">{t("settingsSummaryNote")}</p>
+      <WeatherSettings />
     </>
   );
 }

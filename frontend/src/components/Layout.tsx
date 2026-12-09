@@ -5,6 +5,8 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { Footer } from "./Footer";
 import { Logo } from "./Logo";
 import { ThemeButton } from "./ThemeButton";
+import { WeatherChip } from "./WeatherChip";
+import { WeatherProvider } from "../weatherContext";
 
 /** On a route change: back to the top and focus on the page, so keyboard and screen-reader users start there. */
 function RouteChange() {
@@ -34,33 +36,39 @@ export function Layout() {
   const { pathname, search } = useLocation();
   const layout = layoutOf(pathname);
   return (
-    <div className="app">
-      <a className="skip" href="#content">
-        {t("skip")}
-      </a>
-      <header className="header">
-        <div className="header-inner">
-          <Link className="logo" to="/" aria-label="NOW">
-            <Logo />
-            <Logo mark />
-          </Link>
-          <nav className="nav" aria-label={t("navLabel")}>
-            <NavLink to="/" end>
-              {t("navHome")}
-            </NavLink>
-            <NavLink to="/digest">{t("navDigest")}</NavLink>
-            <NavLink to="/settings">{t("navSettings")}</NavLink>
-          </nav>
-          <ThemeButton />
+    <WeatherProvider>
+      <div className="app">
+        <a className="skip" href="#content">
+          {t("skip")}
+        </a>
+        <header className="header">
+          <div className="header-inner">
+            <Link className="logo" to="/" aria-label="NOW">
+              <Logo />
+              <Logo mark />
+            </Link>
+            <nav className="nav" aria-label={t("navLabel")}>
+              <NavLink to="/" end>
+                {t("navHome")}
+              </NavLink>
+              <NavLink to="/digest">{t("navDigest")}</NavLink>
+              <NavLink to="/settings">{t("navSettings")}</NavLink>
+            </nav>
+            <WeatherChip where="header" />
+            <ThemeButton />
+          </div>
+        </header>
+        <div className="weather-strip">
+          <WeatherChip where="strip" />
         </div>
-      </header>
-      <RouteChange />
-      <main id="content" className="page" tabIndex={-1} data-layout={layout}>
-        <ErrorBoundary key={pathname} resetKey={search}>
-          <Outlet />
-        </ErrorBoundary>
-      </main>
-      <Footer />
-    </div>
+        <RouteChange />
+        <main id="content" className="page" tabIndex={-1} data-layout={layout}>
+          <ErrorBoundary key={pathname} resetKey={search}>
+            <Outlet />
+          </ErrorBoundary>
+        </main>
+        <Footer />
+      </div>
+    </WeatherProvider>
   );
 }

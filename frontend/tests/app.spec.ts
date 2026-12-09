@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { card, detail, mockApi } from "./fixtures";
+import { card, detail, mockApi, mockWeather, SANTIAGO, withPlace } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockApi(page);
@@ -933,17 +933,17 @@ test.describe("header, theme button and footer", () => {
     expect(await tokens()).toEqual(bySystem);
   });
 
-  test("keyboard order is logo, links, theme button", async ({ page }) => {
+  test("keyboard order is logo, links, weather, theme button", async ({ page }) => {
     await page.goto("/digest");
     await expect(page.locator("a.item").first()).toBeVisible(); // the page has settled: a Tab before that can restart from the top
     await page.keyboard.press("Tab"); // skip link
     const names: string[] = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       await page.keyboard.press("Tab");
       names.push(await page.evaluate(() => (document.activeElement as HTMLElement).getAttribute("aria-label") ?? document.activeElement!.textContent ?? ""));
     }
-    expect(names.slice(0, 4)).toEqual(["NOW", "Home", "Digest", "Settings"]);
-    expect(names[4]).toMatch(/^Theme:/);
+    expect(names.slice(0, 5)).toEqual(["NOW", "Home", "Digest", "Settings", "Add weather"]);
+    expect(names[5]).toMatch(/^Theme:/);
   });
 
   test("every page ends with the licences and a link to the repository, at the bottom of the window", async ({ page }) => {
@@ -961,7 +961,8 @@ test.describe("header, theme button and footer", () => {
       await expect(github).toHaveAccessibleName("GitHub (opens in a new tab)");
     }
     // a short page does not leave the footer in the middle of the screen
-    await page.goto("/settings");
+    await page.goto("/story/99");
+    await expect(page.getByText("This story does not exist.")).toBeVisible();
     const box = await page.getByRole("contentinfo").boundingBox();
     expect(Math.round(box!.y + box!.height)).toBe(900);
     // the footer has the width of the header
@@ -1245,5 +1246,267 @@ test.describe("a story and the reader have a Back link", () => {
     const [popup] = await Promise.all([page.context().waitForEvent("page"), back(page).click({ modifiers: ["Control"] })]);
     await popup.close();
     await expect(page).toHaveURL(/\/story\/1$/); // this tab did not move
+  });
+});
+
+test.describe("weather in the header", () => {
+  test("without a place it offers to add one, asks nobody anything and goes to the setting", async ({ page }) => {
+    const log = await mockWeather(page);
+    await page.goto("/digest");
+    const add = page.locator(".header").getByRole("link", { name: "Add weather" });
+    await expect(add).toHaveAttribute("href", "/settings#weather");
+    await page.waitForLoadState("networkidle");
+    expect([log.forecast, log.search, log.reverse].map((l) => l.length)).toEqual([0, 0, 0]); // nothing is called until a place is chosen
+    await add.click();
+    await expect(page).toHaveURL(/\/settings#weather$/);
+    await expect(page.getByRole("heading", { name: "Weather", level: 2 })).toBeInViewport();
+  });
+
+  test("a city found by name is chosen, shown with its range and sky, and kept across a reload", async ({ page }) => {
+    const log = await mockWeather(page);
+    await page.goto("/settings");
+    await page.getByLabel("Search for a city").fill("Santiago");
+    await page.getByRole("button", { name: "Search" }).click();
+    await expect(page.getByRole("list", { name: "Choose a place" }).getByRole("button")).toHaveText(["Santiago, Santiago Metropolitan, Chile", "Santiago, Dominican Republic"]);
+    await page.getByRole("button", { name: "Santiago, Santiago Metropolitan, Chile" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Weather set to Santiago." })).toBeVisible();
+    const header = page.locator(".header .weather");
+    await expect(header.locator(".city")).toHaveText("Santiago");
+    await expect(header.locator(".range")).toHaveText("12°/21°");
+    await expect(header).toHaveAccessibleName("Partly cloudy, Santiago, minimum 12°, maximum 21°");
+    expect(log.search[0].searchParams.get("name")).toBe("Santiago");
+    expect(log.search[0].searchParams.get("language")).toBe("en");
+    const asked = log.forecast[log.forecast.length - 1].searchParams;
+    expect([asked.get("latitude"), asked.get("longitude"), asked.get("forecast_days"), asked.get("timezone")]).toEqual(["-33.46", "-70.65", "1", "auto"]);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("now.place")!))).toEqual(SANTIAGO);
+    await page.reload();
+    await expect(page.locator(".header .weather .range")).toHaveText("12°/21°");
+    await page.goto("/digest"); // and it is the same on every page
+    await expect(page.locator(".header .weather .city")).toHaveText("Santiago");
+  });
+
+  test("a search with no result, or one that fails, says so and chooses nothing", async ({ page }) => {
+    await mockWeather(page, { search: () => ({ status: 200, body: {} }) });
+    await page.goto("/settings");
+    await page.getByLabel("Search for a city").fill("Zzzzzz");
+    await page.getByRole("button", { name: "Search" }).click();
+    await expect(page.getByText("No city found with that name.")).toBeVisible();
+    await mockWeather(page, { search: () => ({ status: 500, body: {} }) });
+    await page.getByRole("button", { name: "Search" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "The search failed. Try again." })).toBeVisible();
+    await expect(page.locator(".header").getByRole("link", { name: "Add weather" })).toBeVisible();
+    await page.getByLabel("Search for a city").fill("a"); // one letter is not a search
+    await expect(page.getByRole("button", { name: "Search" })).toBeDisabled();
+  });
+
+  test("the browser's position is rounded before anything uses it, and a name is looked up for it", async ({ page, context }) => {
+    const log = await mockWeather(page);
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation({ latitude: -33.456941, longitude: -70.648273 });
+    await page.goto("/settings");
+    await page.getByRole("button", { name: "Use my location" }).click();
+    await expect(page.locator(".header .weather .city")).toHaveText("Santiago");
+    const sent = [...log.forecast, ...log.reverse].map((url) => url.search).join(" ");
+    expect(sent).not.toContain("33.4569");
+    expect(sent).not.toContain("70.6482");
+    expect(log.reverse[0].searchParams.get("latitude")).toBe("-33.46");
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("now.place")!))).toEqual(SANTIAGO);
+  });
+
+  test("when the name service fails the place is still usable, called 'Your location'", async ({ page, context }) => {
+    await mockWeather(page, { reverse: () => ({ status: 500, body: {} }) });
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation({ latitude: 40.4, longitude: -3.7 });
+    await page.goto("/settings");
+    await page.getByRole("button", { name: "Use my location" }).click();
+    await expect(page.locator(".header .weather .city")).toHaveText("Your location");
+    await expect(page.locator(".header .weather .range")).toHaveText("12°/21°");
+  });
+
+  test("a refused location is explained and leaves everything as it was", async ({ page, context }) => {
+    await mockWeather(page);
+    await context.clearPermissions();
+    await page.addInitScript(() => {
+      navigator.geolocation.getCurrentPosition = (_ok, fail) => fail?.({ code: 1, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: "denied" } as GeolocationPositionError);
+    });
+    await page.goto("/settings");
+    await page.getByRole("button", { name: "Use my location" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "did not share your location" })).toBeVisible();
+    await expect(page.locator(".header").getByRole("link", { name: "Add weather" })).toBeVisible();
+    await page.addInitScript(() => {
+      navigator.geolocation.getCurrentPosition = (_ok, fail) => fail?.({ code: 2, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: "n/a" } as GeolocationPositionError);
+    });
+    await page.reload();
+    await page.getByRole("button", { name: "Use my location" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "could not be found" })).toBeVisible();
+  });
+
+  test("a forecast that fails or has an unknown shape leaves the city and says it is unavailable", async ({ page }) => {
+    await withPlace(page);
+    for (const bad of [{ status: 500, body: {} }, { status: 200, body: { daily: { temperature_2m_max: ["hot"] } } }]) {
+      await mockWeather(page, { forecast: () => bad });
+      await page.goto("/digest");
+      await expect(page.locator(".header .weather .city")).toHaveText("Santiago");
+      await expect(page.locator(".header .weather .range")).toHaveText("—");
+      await expect(page.locator(".header .weather")).toHaveAccessibleName("Santiago, weather unavailable");
+      await expect(page.locator("a.item").first()).toBeVisible(); // the news do not depend on it
+    }
+  });
+
+  test("removing the place goes back to the offer and forgets it", async ({ page }) => {
+    await mockWeather(page);
+    await withPlace(page);
+    await page.goto("/settings");
+    await expect(page.getByText("The header shows the weather in Santiago.")).toBeVisible();
+    await page.getByRole("button", { name: "Remove place" }).click();
+    await expect(page.locator(".header").getByRole("link", { name: "Add weather" })).toBeVisible();
+    await page.reload();
+    await expect(page.locator(".header").getByRole("link", { name: "Add weather" })).toBeVisible();
+  });
+
+  test("a stored place that is not valid is ignored, and no request is made for it", async ({ page }) => {
+    const log = await mockWeather(page);
+    for (const bad of [{ name: "X", lat: 999, lon: 0 }, { name: "", lat: 1, lon: 1 }, { name: "A".repeat(200), lat: 1, lon: 1 }, "junk", [1, 2]]) {
+      await page.addInitScript((value) => window.localStorage.setItem("now.place", typeof value === "string" ? value : JSON.stringify(value)), bad);
+      await page.goto("/digest");
+      await expect(page.locator(".header").getByRole("link", { name: "Add weather" })).toBeVisible();
+    }
+    await page.waitForLoadState("networkidle");
+    expect(log.forecast).toHaveLength(0);
+  });
+
+  test("in Spanish: the offer, the sky, the range and the settings", async ({ page }) => {
+    await mockWeather(page);
+    await page.goto("/settings");
+    await page.locator("fieldset").first().getByLabel("Español").check();
+    await expect(page.locator(".header").getByRole("link", { name: "Añadir clima" })).toBeVisible();
+    await withPlace(page);
+    await page.goto("/digest");
+    await expect(page.locator(".header .weather")).toHaveAccessibleName("Parcialmente nublado, Santiago, mínima 12°, máxima 21°");
+    await page.goto("/settings");
+    await expect(page.getByRole("heading", { name: "Clima", level: 2 })).toBeVisible();
+    await expect(page.getByLabel("Buscar una ciudad")).toBeVisible();
+    await page.getByLabel("Buscar una ciudad").fill("Santiago");
+    await page.getByRole("button", { name: "Buscar" }).click();
+    await expect.poll(async () => page.evaluate(() => document.querySelectorAll(".weather-results button").length)).toBe(2);
+  });
+
+  test("only the weather hosts are called, only after a place is chosen, with no referrer and no cookies", async ({ page }) => {
+    await mockWeather(page);
+    await withPlace(page);
+    const foreign: { host: string; referer: string | undefined }[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.hostname !== "127.0.0.1") foreign.push({ host: url.hostname, referer: request.headers()["referer"] });
+    });
+    for (const path of ["/", "/digest", "/story/1", "/settings", "/sources"]) {
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+    }
+    expect(new Set(foreign.map((f) => f.host))).toEqual(new Set(["api.open-meteo.com"]));
+    expect(foreign.every((f) => f.referer === undefined)).toBe(true);
+  });
+
+  test("the production headers allow exactly these hosts and the position, and nothing violates them", async ({ page }) => {
+    await mockWeather(page);
+    await withPlace(page);
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      (window as unknown as { __csp: string[] }).__csp = seen;
+      document.addEventListener("securitypolicyviolation", (e) => seen.push(`${e.violatedDirective} ${e.blockedURI}`));
+    });
+    const response = await page.goto("/settings");
+    const csp = response!.headers()["content-security-policy"];
+    expect(csp).toContain("connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.bigdatacloud.net;");
+    expect(csp).not.toMatch(/\*/);
+    expect(response!.headers()["permissions-policy"]).toContain("geolocation=(self)");
+    await page.getByLabel("Search for a city").fill("Santiago");
+    await page.getByRole("button", { name: "Search" }).click();
+    await page.getByRole("button", { name: "Santiago, Santiago Metropolitan, Chile" }).click();
+    await page.goto("/digest");
+    await page.waitForLoadState("networkidle");
+    expect(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)).toEqual([]);
+  });
+
+  test("on a wide screen it is in the header and on a phone in a strip under it; the header stays one row at every width", async ({ page }) => {
+    await mockWeather(page);
+    await withPlace(page, { name: "Villa Santa Cruz de la Sierra Alta", lat: -17.8, lon: -63.2 });
+    for (const lang of ["English", "Español"]) {
+      await page.goto("/settings");
+      await page.locator("fieldset").first().getByLabel(lang).check();
+      for (const [width, wide] of [[1440, true], [1024, true], [800, true], [769, true], [768, false], [700, false], [577, false], [576, false], [390, false], [360, false]] as const) {
+        await page.setViewportSize({ width, height: 700 });
+        await page.goto("/digest");
+        await expect(page.locator(".header .weather .range")).toHaveCount(1);
+        const inHeader = await page.locator(".header .weather").isVisible();
+        const inStrip = await page.locator(".weather-strip .weather").isVisible();
+        expect([inHeader, inStrip], `${width}px ${lang}`).toEqual([wide, !wide]);
+        const header = await page.locator(".header").boundingBox();
+        expect(header!.height, `${width}px ${lang}: header is one row`).toBeLessThan(70);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px ${lang}: overflow`).toBeLessThanOrEqual(0);
+        const visible = page.locator(wide ? ".header .weather" : ".weather-strip .weather");
+        const box = await visible.boundingBox();
+        expect(box!.height).toBeGreaterThanOrEqual(44);
+        expect(box!.x + box!.width, `${width}px ${lang}: inside the window`).toBeLessThanOrEqual(width);
+        if (wide) {
+          // the theme button is still at the right edge and nothing overlaps it
+          const theme = await page.locator(".header .theme-button").boundingBox();
+          expect(box!.x + box!.width, `${width}px ${lang}: left of the theme button`).toBeLessThanOrEqual(theme!.x + 1);
+          const nav = await page.locator(".header .nav").boundingBox();
+          expect(nav!.x + nav!.width, `${width}px ${lang}: right of the links`).toBeLessThanOrEqual(box!.x + 1);
+        }
+      }
+    }
+  });
+
+  test("the strip scrolls away with the page and the header stays", async ({ page }) => {
+    await mockWeather(page);
+    await withPlace(page);
+    await page.setViewportSize({ width: 390, height: 600 });
+    await page.goto("/digest");
+    await expect(page.locator("a.item").first()).toBeVisible();
+    const before = await page.locator(".weather-strip .weather").boundingBox();
+    expect(before!.y).toBeGreaterThan(50);
+    await page.evaluate(() => window.scrollTo(0, 400));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+    const after = await page.locator(".weather-strip .weather").boundingBox();
+    expect(after!.y + after!.height).toBeLessThan(0);
+    expect((await page.locator(".header").boundingBox())!.y).toBe(0);
+  });
+
+  test("a keyboard user reaches it between the links and the theme button, and Enter opens the setting", async ({ page }) => {
+    await mockWeather(page);
+    await withPlace(page);
+    await page.goto("/digest");
+    await expect(page.locator(".header .weather .range")).toHaveText("12°/21°");
+    await page.locator(".header .nav a").last().focus();
+    await page.keyboard.press("Tab");
+    await expect(page.locator(".header .weather")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/settings#weather$/);
+  });
+
+  test("axe: no violations with a place chosen, with results listed, in both palettes", async ({ browser }) => {
+    for (const scheme of ["light", "dark"] as const) {
+      const context = await browser.newContext({ colorScheme: scheme, baseURL: "http://127.0.0.1:4173" });
+      const page = await context.newPage();
+      await mockApi(page);
+      await mockWeather(page);
+      await withPlace(page);
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto("/digest");
+        await expect(page.locator(".header .weather .range, .weather-strip .weather .range").first()).toHaveText("12°/21°");
+        let results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+        expect(results.violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).join(",")}`), `${scheme} ${width} digest`).toEqual([]);
+        await page.goto("/settings");
+        await page.getByLabel("Search for a city").fill("Santiago");
+        await page.getByRole("button", { name: "Search" }).click();
+        await expect(page.locator(".weather-results button")).toHaveCount(2);
+        results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+        expect(results.violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).join(",")}`), `${scheme} ${width} settings`).toEqual([]);
+      }
+      await context.close();
+    }
   });
 });

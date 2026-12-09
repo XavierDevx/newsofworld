@@ -43,7 +43,7 @@ flowchart LR
 
 ## Request path
 
-1. The browser loads static files from Netlify (CSP `default-src 'none'`, `connect-src 'self'`, `Referrer-Policy: no-referrer`).
+1. The browser loads static files from Netlify (CSP `default-src 'none'`, `connect-src 'self'` plus the three weather hosts of Task 19, `Referrer-Policy: no-referrer`). If the visitor chose a place for the weather, the browser also calls Open-Meteo (forecast and city search) and BigDataCloud (the name of a position) directly, not through the API; only then, and only with the place's rounded coordinates.
 2. The front end calls `/api/digest`; Netlify forwards it to `https://<app>.fly.dev/digest`, removing the `/api` prefix. The API's paths (`/stories/12`) would otherwise collide with the pages'.
 3. The API reads from Neon and answers JSON. Nothing is cached by the service worker (it holds only the app shell).
 
