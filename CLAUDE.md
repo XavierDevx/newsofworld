@@ -4,7 +4,7 @@ Read `docs/superpowers/specs/2026-12-07-now-design.md` first. It is the approved
 
 ## Status
 
-Design approved. **Tasks 1 to 9 of the Phase 1 plan are done (risk review in docs/reviews/phase1-risk-review.md; findings F1-F18, N1-N5, R1-R12, NUEVO-1..7, V1-V5, W1-W4 and the final Opus review (I-1..I-4, M1-M14) fixed, last small round X1-X7 fixed after the reviewer's verification)** (branch `fase-1-nucleo`). Task 10 (`DESIGN.md`) is **approved** (2026-12-09): follow it for every component. Next, Task 11 onwards (the language of summaries needs its own task document first, see DESIGN.md 9.1): read `docs/HANDOFF.md` and `docs/reviews/phase1-ledger.md`. The strategy was decided in `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`.
+Design approved. **Tasks 1 to 9 of the Phase 1 plan are done (risk review in docs/reviews/phase1-risk-review.md; findings F1-F18, N1-N5, R1-R12, NUEVO-1..7, V1-V5, W1-W4 and the final Opus review (I-1..I-4, M1-M14) fixed, last small round X1-X7 fixed after the reviewer's verification)** (branch `fase-1-nucleo`). Task 10 (`DESIGN.md`) is **approved** (2026-12-09): follow it for every component. **Task 11 (minimal front end, `frontend/`) is built on branch `fase-1-frontend`, pending an independent review.** Next, Task 12 onwards (the language of summaries needs its own task document first, see DESIGN.md 9.1): read `docs/HANDOFF.md` and `docs/reviews/phase1-ledger.md`. The strategy was decided in `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`.
 
 ## Core idea
 

@@ -1,0 +1,175 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { resolveLanguage, type Lang } from "./lib";
+
+const en = {
+  skip: "Skip to content",
+  navDigest: "Digest",
+  navStories: "Stories",
+  navSources: "Sources",
+  navSettings: "Settings",
+  navLabel: "Main",
+  digestTitle: "Digest",
+  digestIntro: "The last 24 hours, ranked by how many independent sources report each story.",
+  storiesTitle: "Stories",
+  storiesIntro: "The last 7 days, ranked the same way.",
+  endDigest: "That is everything for the last 24 hours.",
+  endStories: "That is everything for the last 7 days.",
+  empty: "No stories in this period. Check again later.",
+  loading: "Loading…",
+  loadError: "Could not load this page. Try again.",
+  retry: "Try again",
+  notFound: "This page does not exist.",
+  storyNotFound: "This story does not exist.",
+  independentOne: "1 independent source",
+  independentMany: "{n} independent sources",
+  storyUpdated: "updated {time}",
+  noSummary: "No summary yet. The articles of this story are listed below.",
+  noSource: "no source",
+  sourcesHeading: "Sources",
+  otherCoverage: "Other coverage",
+  coverage: "Coverage",
+  markerLabel: "Source {n}: {outlet}, {title}",
+  readHere: "Read here",
+  openOriginal: "Open the original",
+  readerTitle: "Reader",
+  readerNote: "Shown on demand and not stored.",
+  readerRefused: "This source does not allow reading here.",
+  readerFailed: "The article could not be loaded.",
+  readerMissing: "Choose an article from a story to read it here.",
+  sourcesTitle: "Sources",
+  sourcesIntro: "Who publishes what we read, described with where each label comes from. There is no score.",
+  country: "Country",
+  language: "Language",
+  type: "Type",
+  ownership: "Ownership",
+  editorialLine: "Editorial line",
+  quality: "Quality",
+  provenance: "Where this comes from",
+  noProfile: "No editorial profile yet.",
+  settingsTitle: "Settings",
+  interfaceLanguage: "Interface language",
+  settingsNote: "This changes the labels and messages of the app, not the news you receive.",
+  summaryNote: "",
+  type_agency: "Agency",
+  type_state: "State",
+  type_public: "Public",
+  type_private: "Private",
+  type_partisan: "Partisan",
+  type_tabloid: "Tabloid",
+  type_independent: "Independent",
+  type_specialized: "Specialized",
+  quality_high: "High",
+  quality_medium: "Medium",
+  quality_low: "Low",
+};
+
+export type Key = keyof typeof en;
+
+const es: Record<Key, string> = {
+  skip: "Saltar al contenido",
+  navDigest: "Resumen",
+  navStories: "Historias",
+  navSources: "Fuentes",
+  navSettings: "Ajustes",
+  navLabel: "Principal",
+  digestTitle: "Resumen",
+  digestIntro: "Las últimas 24 horas, ordenadas por cuántas fuentes independientes cubren cada historia.",
+  storiesTitle: "Historias",
+  storiesIntro: "Los últimos 7 días, ordenados igual.",
+  endDigest: "Eso es todo lo de las últimas 24 horas.",
+  endStories: "Eso es todo lo de los últimos 7 días.",
+  empty: "No hay historias en este periodo. Vuelve a mirar más tarde.",
+  loading: "Cargando…",
+  loadError: "No se pudo cargar esta página. Inténtalo de nuevo.",
+  retry: "Reintentar",
+  notFound: "Esta página no existe.",
+  storyNotFound: "Esta historia no existe.",
+  independentOne: "1 fuente independiente",
+  independentMany: "{n} fuentes independientes",
+  storyUpdated: "actualizada {time}",
+  noSummary: "Aún no hay resumen. Los artículos de esta historia están más abajo.",
+  noSource: "sin fuente",
+  sourcesHeading: "Fuentes",
+  otherCoverage: "Otra cobertura",
+  coverage: "Cobertura",
+  markerLabel: "Fuente {n}: {outlet}, {title}",
+  readHere: "Leer aquí",
+  openOriginal: "Abrir el original",
+  readerTitle: "Lector",
+  readerNote: "Se muestra a petición y no se guarda.",
+  readerRefused: "Esta fuente no permite leerla aquí.",
+  readerFailed: "No se pudo cargar el artículo.",
+  readerMissing: "Elige un artículo de una historia para leerlo aquí.",
+  sourcesTitle: "Fuentes",
+  sourcesIntro: "Quién publica lo que leemos, descrito con el origen de cada dato. No hay ninguna puntuación.",
+  country: "País",
+  language: "Idioma",
+  type: "Tipo",
+  ownership: "Propiedad",
+  editorialLine: "Línea editorial",
+  quality: "Calidad",
+  provenance: "De dónde sale esto",
+  noProfile: "Aún no hay perfil editorial.",
+  settingsTitle: "Ajustes",
+  interfaceLanguage: "Idioma de la interfaz",
+  settingsNote: "Cambia las etiquetas y los mensajes de la app, no las noticias que recibes.",
+  summaryNote: "Por ahora los resúmenes están en inglés.",
+  type_agency: "Agencia",
+  type_state: "Estatal",
+  type_public: "Público",
+  type_private: "Privado",
+  type_partisan: "Partidista",
+  type_tabloid: "Sensacionalista",
+  type_independent: "Independiente",
+  type_specialized: "Especializado",
+  quality_high: "Alta",
+  quality_medium: "Media",
+  quality_low: "Baja",
+};
+
+const catalogues: Record<Lang, Record<Key, string>> = { en, es };
+const STORAGE_KEY = "now.interfaceLanguage";
+
+interface I18n {
+  lang: Lang;
+  setLang: (lang: Lang) => void;
+  t: (key: Key, values?: Record<string, string | number>) => string;
+  /** Translate a registry value (type, quality) when there is a translation, else show it as is. */
+  label: (prefix: "type" | "quality", value: string | null | undefined) => string;
+}
+
+const Context = createContext<I18n | null>(null);
+
+export function I18nProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<Lang>(() =>
+    resolveLanguage(localStorage.getItem(STORAGE_KEY), navigator.language),
+  );
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  const setLang = useCallback((next: Lang) => {
+    localStorage.setItem(STORAGE_KEY, next);
+    setLangState(next);
+  }, []);
+
+  const value = useMemo<I18n>(() => {
+    const t: I18n["t"] = (key, values = {}) =>
+      catalogues[lang][key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ""));
+    const label: I18n["label"] = (prefix, value) => {
+      if (!value) return "";
+      const key = `${prefix}_${value}` as Key;
+      return key in en ? catalogues[lang][key] : value;
+    };
+    return { lang, setLang, t, label };
+  }, [lang, setLang]);
+
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
+export function useI18n(): I18n {
+  const value = useContext(Context);
+  if (!value) throw new Error("useI18n outside I18nProvider");
+  return value;
+}

@@ -1,3 +1,5 @@
+<p align="center"><img src="frontend/public/logo.svg" alt="NOW logo" width="220"></p>
+
 # NOW: News of World
 
 [![CI](https://github.com/XavierDevx/newsofworld/actions/workflows/ci.yml/badge.svg)](https://github.com/XavierDevx/newsofworld/actions/workflows/ci.yml)
@@ -93,6 +95,16 @@ Configuration is read from the environment:
 | `NOW_DOMAIN_INTERVAL_S` | minimum seconds between requests to one domain | `1.0` |
 | `NOW_ENRICH_LIMIT` | maximum stories summarized per cycle | `30` |
 
+Front end (from `frontend/`, Node 22+; the API must be running on :8000):
+
+```bash
+npm ci
+npm run dev                                               # http://localhost:5173, proxies /api to :8000
+make frontend                                             # (from the root) typecheck, unit tests, build, Playwright + axe
+```
+
+The interface follows [`DESIGN.md`](DESIGN.md): a single reading column, a cream palette in light mode and greys in dark mode (they follow the system), English or Spanish interface (Settings). It only talks to the API (`VITE_API_BASE`, default `/api`); a test fails if any request leaves for another host.
+
 ## API
 
 | Endpoint | Description |
@@ -123,6 +135,7 @@ The pipeline was reviewed by an independent reviewer, with the findings, fixes a
 |---|---|
 | `backend/now/` | the application: `ingest`, `normalize`, `cluster`, `trend`, `llm`, `enrich`, `worker`, `api`, `reader`, `opml`, `netguard` |
 | `backend/tests/` | test suite with feed fixtures |
+| `frontend/` | React + TypeScript + Vite PWA (`src/`), unit tests (Vitest) and end-to-end/accessibility tests (`tests/`, Playwright + axe) |
 | `backend/alembic/` | database migrations |
 | `sources/` | source registry and its schema |
 | `docs/` | [design](docs/superpowers/specs/2026-12-07-now-design.md), [implementation plan](docs/superpowers/plans/2026-12-08-now-fase1-nucleo.md), reviews and task notes |
@@ -130,7 +143,7 @@ The pipeline was reviewed by an independent reviewer, with the findings, fixes a
 
 ## Status and roadmap
 
-**Phase 1 (core)** is in progress: ingestion, normalization, stories, trend, cited summaries, digest and API are done and reviewed. Still to do: art direction (`DESIGN.md`), the web front end (React + Vite + TypeScript PWA), deployment, and validating clustering quality against a hand-labelled set with the real multilingual model.
+**Phase 1 (core)** is in progress: ingestion, normalization, stories, trend, cited summaries, digest and API are done and reviewed. The art direction (`DESIGN.md`) is approved and a minimal front end (digest, story with numbered citations, sources, reader mode, settings) is in place. Still to do: the news-language filter and summaries in Spanish, deployment, and validating clustering quality against a hand-labelled set with the real multilingual model.
 
 | Phase | Scope |
 |---|---|
@@ -144,6 +157,10 @@ Known limits are documented rather than hidden: the Gemini and DeepSeek adapters
 ## License
 
 The **code** is licensed under [PolyForm Noncommercial 1.0.0](LICENSE): you can use, study, modify and share it for any noncommercial purpose. It is **source-available, not open source** in the OSI sense. The **documentation and the source registry** are licensed under [CC BY-NC-SA 4.0](LICENSE-DOCS.md). This is not legal advice.
+
+## Logo
+
+The logo (`frontend/public/logo.svg`) was generated with an AI image tool (Recraft) from a prompt written for this project, then cleaned by hand (vector path simplified, transparent background, colour driven by the colour scheme). The tool's embedded AI-provenance metadata was removed in that cleanup, so this note is the disclosure. It is **not** covered by the PolyForm or CC licences above: all rights reserved, and its use is subject to the terms of the tool plan it was generated under.
 
 ## Third-party content
 
