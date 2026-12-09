@@ -1,6 +1,10 @@
 # NOW source registry. CC BY-NC-SA 4.0. Schema: sources/SCHEMA.md
 # access_policy stays at link_only until each site's robots.txt and terms have been reviewed.
-# The feed_url values have not been verified live; the worker reports the ones that fail.
+# The first 16 feed_url values have not been verified live (the worker reports the ones that fail);
+# the 21 added in Task 13 (2026-12-09) answered HTTP 200 with a feed when Javier checked them.
+# Several outlets of one owner are separate entries on purpose (their newsrooms differ), but a second
+# language edition of an outlet already listed (BBC Mundo, France 24 en español, UN News en español)
+# is left out: a translation has different text, so it would count as an independent origin.
 sources:
 - id: bbc-world
   name: BBC News (World)
@@ -180,3 +184,234 @@ sources:
   provenance: Agent draft based on the outlet's own public description; pending review by Javier
   access_policy: link_only
   feed_url: https://news.mongabay.com/feed/
+- id: latercera
+  name: La Tercera
+  country: CL
+  language: es
+  type: private
+  ownership: Privately owned (Copesa group, Chile)
+  editorial_line: General-interest national daily; news, politics, business and opinion.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.latercera.com/arc/outboundfeeds/rss/?outputType=xml
+- id: ciper
+  name: CIPER Chile
+  country: CL
+  language: es
+  type: independent
+  ownership: Nonprofit investigative journalism center funded by donations and foundations
+  editorial_line: Investigative reporting on power, business and public institutions in Chile.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.ciperchile.cl/feed/
+- id: radio-uchile
+  name: Radio Universidad de Chile
+  country: CL
+  language: es
+  type: public
+  ownership: Radio of the Universidad de Chile, a state university
+  editorial_line: General news with a public-interest and university orientation.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://radio.uchile.cl/feed/
+- id: theclinic
+  name: The Clinic
+  country: CL
+  language: es
+  type: private
+  ownership: Privately owned Chilean media company
+  editorial_line: News and culture outlet that began as a satirical magazine.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.theclinic.cl/feed/
+- id: ex-ante
+  name: Ex-Ante
+  country: CL
+  language: es
+  type: private
+  ownership: Privately owned Chilean digital outlet
+  editorial_line: Digital news on politics, business and public affairs in Chile.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.ex-ante.cl/feed/
+- id: elpais
+  name: El País
+  country: ES
+  language: es
+  type: private
+  ownership: Privately owned (PRISA group, Spain)
+  editorial_line: General-interest Spanish daily with extensive Latin American coverage.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada
+- id: cincodias
+  name: Cinco Días
+  country: ES
+  language: es
+  type: specialized
+  ownership: Privately owned (PRISA group, Spain)
+  editorial_line: Spanish business and economy daily.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://feeds.elpais.com/mrss-s/pages/ep/site/cincodias.elpais.com/portada
+- id: elmundo
+  name: El Mundo
+  country: ES
+  language: es
+  type: private
+  ownership: Privately owned (Unidad Editorial group, Spain)
+  editorial_line: General-interest Spanish daily.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://e00-elmundo.uecdn.es/elmundo/rss/portada.xml
+- id: lavanguardia
+  name: La Vanguardia
+  country: ES
+  language: es
+  type: private
+  ownership: Privately owned (Grupo Godo, Spain)
+  editorial_line: General-interest Spanish daily based in Barcelona.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.lavanguardia.com/rss/home.xml
+- id: rfi-es
+  name: RFI en español
+  country: FR
+  language: es
+  type: public
+  ownership: Radio France Internationale, funded by the French state through France Medias Monde
+  editorial_line: International news in Spanish from a French public broadcaster, with a Latin American focus.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.rfi.fr/es/rss
+- id: xataka
+  name: Xataka
+  country: ES
+  language: es
+  type: specialized
+  ownership: Privately owned (Webedia group)
+  editorial_line: Technology, gadgets and science news in Spanish.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://feeds.weblogssl.com/xataka2
+- id: espinof
+  name: Espinof
+  country: ES
+  language: es
+  type: specialized
+  ownership: Privately owned (Webedia group)
+  editorial_line: Film and television news and criticism in Spanish.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://feeds.weblogssl.com/espinof
+- id: cnbc
+  name: CNBC
+  country: US
+  language: en
+  type: specialized
+  ownership: US commercial business news network (NBCUniversal at the time of drafting, owner to be verified)
+  editorial_line: Business, markets and finance news.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.cnbc.com/id/100003114/device/rss/rss.html
+- id: techcrunch
+  name: TechCrunch
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (Yahoo at the time of drafting, owner to be verified)
+  editorial_line: Startups, venture funding and technology industry news.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://techcrunch.com/feed/
+- id: the-verge
+  name: The Verge
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (Vox Media)
+  editorial_line: Technology, science and culture news.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.theverge.com/rss/index.xml
+- id: wired
+  name: Wired
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (Conde Nast)
+  editorial_line: Technology, science and culture reporting.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.wired.com/feed/rss
+- id: stat-news
+  name: STAT
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (Boston Globe Media)
+  editorial_line: Health, medicine and life sciences news.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.statnews.com/feed/
+- id: kff-health
+  name: KFF Health News
+  country: US
+  language: en
+  type: independent
+  ownership: Nonprofit newsroom of the KFF health policy organization
+  editorial_line: Health policy and health care reporting in the United States.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://kffhealthnews.org/feed/
+- id: variety
+  name: Variety
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (Penske Media)
+  editorial_line: Film, television and entertainment industry trade news.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://variety.com/feed/
+- id: deadline
+  name: Deadline
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (Penske Media)
+  editorial_line: Film and television industry trade news.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://deadline.com/feed/
+- id: hollywood-reporter
+  name: The Hollywood Reporter
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (Penske Media)
+  editorial_line: Film, television and entertainment industry news.
+  quality: medium
+  provenance: Agent draft based on the outlet's own public description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.hollywoodreporter.com/feed/
