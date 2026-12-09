@@ -114,7 +114,7 @@ def test_story_detail_includes_source_profile_and_primary_article(
             content_hash="h",
             summary_json={
                 "claims": [
-                    {"text": "c", "article_ids": [], "supported": False, "label": "sin fuente"}
+                    {"text": "c", "article_ids": [], "supported": False, "label": "no source"}
                 ]
             },
         )
@@ -127,7 +127,7 @@ def test_story_detail_includes_source_profile_and_primary_article(
     assert by_source["gb-a"]["editorial_line"] == "Generalist"
     assert by_source["cl-a"]["quality"] == "medium"
     assert by_source["gb-a"]["provenance"] == "test fixture"
-    assert body["summary"]["claims"][0]["label"] == "sin fuente"
+    assert body["summary"]["claims"][0]["label"] == "no source"
     # no single left-right score, and no internals leaked
     flat = str(body).lower()
     assert "centroid" not in flat and "embedding" not in flat and "left" not in flat

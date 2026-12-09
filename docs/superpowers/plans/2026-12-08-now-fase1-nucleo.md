@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 >
-> English translation of the original Spanish plan. Literal strings that are part of behavior (for example `"sin fuente"`, `"según AFP"`) are kept in Spanish on purpose.
+> English translation of the original Spanish plan. Literal strings that are test data for agency detection (for example `"según AFP"`) are kept in Spanish on purpose. The label for unsupported claims was originally `"sin fuente"` and was renamed to `"no source"` on 2026-12-09.
 
 **Goal:** A NOW that works end to end: RSS ingestion, grouped stories, trend, summaries with verified citations, a finite digest, an API and a basic front end.
 
@@ -19,7 +19,7 @@
 - The repo contains no third-party article text: only metadata, short extracts (max. 300 characters), cited summaries and links. Reader mode extracts on demand and **does not store**.
 - Licenses: code PolyForm Noncommercial 1.0.0; docs and source registry CC BY-NC-SA 4.0. Dependencies with a compatible license (CI gate).
 - AI keys only in the backend, through an environment variable. Nothing the user reads is sent to an LLM.
-- Every claim in the summary cites an existing `article_id` of the story; without support, "sin fuente" is shown.
+- Every claim in the summary cites an existing `article_id` of the story; without support, "no source" is shown.
 - No single left-right score for sources. No infinite scroll.
 - A story counts **independent** sources: what is republished from the same wire counts as one.
 - Ingestion idempotent by canonical URL, tested with concurrency.
@@ -30,7 +30,7 @@
 
 1. A feed with malformed XML, odd encoding or items without a date: must not break the cycle; without a date, `fetched_at` is used. (Task 4)
 2. A slow source, with 429 or down: does not block the others; backoff is applied and recorded. (Task 4)
-3. The LLM cites a nonexistent id or invents a claim: the verifier marks it "sin fuente" and it is not published as supported. (Task 7)
+3. The LLM cites a nonexistent id or invents a claim: the verifier marks it "no source" and it is not published as supported. (Task 7)
 4. Reader mode requested for a `link_only` source or one blocked by robots.txt: refused and nothing is stored. (Task 8)
 5. A day without stories, or articles in Japanese or Arabic: the digest shows its clear end and embeddings do not fail. (Tasks 5 and 8)
 
@@ -128,7 +128,7 @@
 - Consumes: `articles`, `stories`.
 - Produces: `independent_source_count(articles: list[ArticleRow]) -> int` (collapses by `syndication_key` and by `agency`); `trend_score(story: StoryStats, now: datetime) -> float`; `LLMProvider` (Protocol: `generate(prompt: str) -> str`) with `GeminiProvider` and `DeepSeekProvider`; `StorySummary` (`claims: list[Claim]`, `Claim(text: str, article_ids: list[int])`); `summarize_story(provider: LLMProvider, articles: list[ArticleRow]) -> StorySummary`; `verify_citations(summary: StorySummary, valid_ids: set[int]) -> list[Claim]` (returns the unsupported claims); `enrich_story(session, provider, story_id) -> None` (cached by `content_hash`, does not call the LLM if the hash did not change).
 
-- [ ] **Step 1: Tests.** `test_twenty_outlets_same_wire_count_as_one_source`; `test_trend_score_grows_with_independent_sources_and_decays_with_age`; `test_verify_citations_flags_nonexistent_article_id`; `test_enrich_story_uses_cache_when_hash_unchanged` (a fake provider counts calls: 1, not 2); `test_unsupported_claim_is_rendered_as_sin_fuente`; `test_provider_is_swappable_via_config` (same test with both adapters using simulated responses, no network).
+- [ ] **Step 1: Tests.** `test_twenty_outlets_same_wire_count_as_one_source`; `test_trend_score_grows_with_independent_sources_and_decays_with_age`; `test_verify_citations_flags_nonexistent_article_id`; `test_enrich_story_uses_cache_when_hash_unchanged` (a fake provider counts calls: 1, not 2); `test_unsupported_claim_is_rendered_as_no_source`; `test_provider_is_swappable_via_config` (same test with both adapters using simulated responses, no network).
 - [ ] **Step 2–4:** FAIL, implement; the prompt includes only titles and extracts and asks for JSON with `article_ids` per claim; PASS. **Step 5: Commit** `feat: trend score and cited summaries`.
 
 ### Task 8: API, reader mode and OPML
@@ -173,9 +173,9 @@
 
 **Interfaces:**
 - Consumes: Task 8 endpoints and Open-Meteo (`https://api.open-meteo.com/v1/forecast`, no key).
-- Produces: screens Today (digest with a clear end), Story (primary on top, other sources with editorial profile, summary with linked citations, "sin fuente" visible), Sources (profiles, import OPML), Reader mode, weather widget.
+- Produces: screens Today (digest with a clear end), Story (primary on top, other sources with editorial profile, summary with linked citations, "no source" visible), Sources (profiles, import OPML), Reader mode, weather widget.
 
-- [ ] **Step 1: Playwright tests.** `today shows end-of-digest marker`; `story page links every claim to a source article`; `reader page shows refusal message for link_only source and offers the original link`; `weather widget falls back to a "sin ubicación" state when geolocation is denied`; axe with no critical violations on the 4 screens; Lighthouse accessibility ≥ 0.95 and performance ≥ 0.85 (initial values, tuned with Javier).
+- [ ] **Step 1: Playwright tests.** `today shows end-of-digest marker`; `story page links every claim to a source article`; `reader page shows refusal message for link_only source and offers the original link`; `weather widget falls back to a "no location" state when geolocation is denied`; axe with no critical violations on the 4 screens; Lighthouse accessibility ≥ 0.95 and performance ≥ 0.85 (initial values, tuned with Javier).
 - [ ] **Step 2–4:** FAIL, implement following `DESIGN.md`, PASS. **Step 5: Commit** `feat: basic pwa frontend`.
 
 ### Task 12: Deployment and architecture README

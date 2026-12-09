@@ -69,12 +69,12 @@ def test_verify_citations_flags_nonexistent_article_id() -> None:
     assert [c.text for c in bad] == ["invented", "no cite", "mixed"]
 
 
-def test_unsupported_claim_is_rendered_as_sin_fuente() -> None:
+def test_unsupported_claim_is_rendered_as_no_source() -> None:
     summary = StorySummary([Claim("ok", [1]), Claim("invented", [99])])
     out = to_public_json(summary, {1, 2})
     assert out["claims"][0] == {"text": "ok", "article_ids": [1], "supported": True, "label": None}
     assert out["claims"][1]["supported"] is False
-    assert out["claims"][1]["label"] == "sin fuente"
+    assert out["claims"][1]["label"] == "no source"
     assert out["claims"][1]["article_ids"] == []
 
 

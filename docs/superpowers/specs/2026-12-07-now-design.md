@@ -40,7 +40,7 @@ Non-goals: user accounts, payments, native app, commercial use, X/Twitter (no fr
 Anti-goals (a failure even if it "works"):
 - A single left-right score for sources.
 - Ranking that rewards clickbait or republication volume.
-- AI context without a linked source (if there is no support, show "sin fuente", do not invent).
+- AI context without a linked source (if there is no support, show "no source", do not invent).
 - Infinite scroll.
 - Publicly and persistently republishing third-party full text.
 

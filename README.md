@@ -25,7 +25,7 @@ What the backend does today (Phase 1):
 - **Clusters** articles into stories with multilingual embeddings (`paraphrase-multilingual-MiniLM-L12-v2`, local) and incremental clustering on pgvector.
 - **Counts independent sources**: twenty outlets republishing one wire story count as one source.
 - **Scores trend** with a documented formula (independent sources, velocity, recency, source quality).
-- **Summarizes with cited claims** through an interchangeable LLM adapter (Gemini or DeepSeek). The model can only cite articles it was shown; anything uncited or citing something else is labelled "sin fuente" (no source). Summaries are cached by content hash, and the LLM is only ever called by the worker.
+- **Summarizes with cited claims** through an interchangeable LLM adapter (Gemini or DeepSeek). The model can only cite articles it was shown; anything uncited or citing something else is labelled "no source". Summaries are cached by content hash, and the LLM is only ever called by the worker.
 - **Serves a read API**: a finite daily digest with an explicit end marker, story detail with source profiles, the source registry, OPML import and an on-demand reader mode.
 
 ## Architecture
@@ -88,7 +88,7 @@ Configuration is read from the environment:
 | `NOW_LLM_MODEL` | override the provider's default model | provider default |
 | `NOW_EMBEDDER` | `minilm` (multilingual model, needs `.[ml]`) or `hash` (offline character trigrams, tests only, not cross-lingual) | `minilm` |
 | `NOW_ADMIN_TOKEN` | bearer token for `POST /sources/opml`; unset disables the endpoint | none |
-| `NOW_TRUSTED_PROXY_HOPS` | number of reverse proxies in front of the API; `X-Forwarded-For` is only trusted with a value above 0 | `0` |
+| `NOW_TRUSTED_PROXY_HOPS` | number of reverse proxies in front of the API; `X-Forwarded-For` is only trusted with a value above 0, so set it only if the API is reachable exclusively through that many proxies | `0` |
 | `NOW_DOMAIN_INTERVAL_S` | minimum seconds between requests to one domain | `1.0` |
 | `NOW_ENRICH_LIMIT` | maximum stories summarized per cycle | `30` |
 

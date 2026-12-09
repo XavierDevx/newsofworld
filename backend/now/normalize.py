@@ -32,9 +32,15 @@ AGENCIES = (
 )
 _NAMES = "|".join(AGENCIES + tuple(a.upper() for a in AGENCIES))  # names are case-sensitive
 CREDIT_WINDOW = 100  # a "según AFP" / "by AP" credit only counts at the head of the text
-# "LONDON (Reuters) - ...": the agency in parentheses followed by a dash or colon (or ending the
-# text). Without that, an acronym such as "Apple (AP) says" or "(AP) exam" is not a credit.
-_DATELINE = re.compile(rf"\((?P<a>{_NAMES})\)\s*(?:[-–—:]|$)")
+# Datelines: "LONDON (Reuters) - ...", "MADRID (EFE).- ...", "WASHINGTON (AP) _ ...", "MOSCOW /TASS/. ...",
+# "(dpa) - ...", or "(Reuters)" ending the text. The agency must be followed by a dash, colon or
+# slash form, so an acronym in a sentence ("Apple (AP) says", "(AP) exam") is not a credit.
+_DATELINE_NAMES = _NAMES + "|AA"  # AA (Anadolu) is only safe where punctuation follows
+_DATELINE = re.compile(
+    rf"\((?P<a>{_DATELINE_NAMES})\)(?:\.?\s*[-–—_]|\s*:|\s*$)"
+    rf"|/(?P<b>{_DATELINE_NAMES})/\s*[.:\-–—_]",
+    re.IGNORECASE,
+)
 _CREDIT = re.compile(
     rf"(?i:según|segun|via|by|source:|con información de)\s+(?P<a>{_NAMES})(?![A-Za-z])"
 )
@@ -56,7 +62,10 @@ def detect_agency(text: str) -> str | None:
     A mid-text mention ("... según AFP" far into a report) is not attribution."""
     m = _DATELINE.search(text) or _CREDIT.search(text[:CREDIT_WINDOW])
     if m:
-        found = m.group("a")
+        groups = m.groupdict()
+        found = groups.get("a") or groups.get("b") or ""
+        if found.lower() == "aa":
+            return "Anadolu"
         return next((a for a in AGENCIES if a.lower() == found.lower()), found)
     return None
 

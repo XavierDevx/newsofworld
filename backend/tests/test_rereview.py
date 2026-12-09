@@ -293,3 +293,117 @@ def test_claim_text_has_no_html() -> None:
     out = _claim_text("Quake <img src=x onerror=alert(1)> hits <b>coast</b> a < b > c")
     assert "<" not in out and ">" not in out
     assert "onerror" not in out and "Quake" in out and "coast" in out
+
+
+# ------------------------------------------------------------------ second re-review (NUEVO-1..7)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [b"<rss/>", b"<html>hello</html>", b"hello world", b"\x1f\x8b\x08\x00broken"],
+)
+def test_deflate_label_on_a_non_deflate_body_ends_instead_of_looping(body: bytes) -> None:
+    from now.netguard import BodyUndecodable, read_body
+
+    start = time.monotonic()
+    with pytest.raises(BodyUndecodable):
+        read_body([body], "deflate", 1_000_000, time.monotonic() + 5)
+    assert time.monotonic() - start < 1.0
+
+
+def test_deflate_accepts_zlib_and_raw_deflate_and_gzip_members_concatenate() -> None:
+    import gzip
+    import zlib
+
+    from now.netguard import read_body
+
+    data = b"<rss>" + b"x" * 5000 + b"</rss>"
+    far = time.monotonic() + 5
+    assert read_body([zlib.compress(data)], "deflate", 10_000, far) == data
+    raw = zlib.compressobj(wbits=-zlib.MAX_WBITS)
+    raw_body = raw.compress(data) + raw.flush()
+    assert read_body([raw_body], "deflate", 10_000, far) == data
+    two = gzip.compress(b"first ") + gzip.compress(b"second")
+    assert read_body([two[:7], two[7:]], "gzip", 10_000, far) == b"first second"
+    assert read_body([b"abc", b"def"], "", 10_000, far) == b"abcdef"
+    assert read_body([], "gzip", 10_000, far) == b""  # empty body (e.g. 304) is fine
+
+
+def test_truncated_compressed_body_is_rejected() -> None:
+    import gzip
+
+    from now.netguard import BodyUndecodable, read_body
+
+    whole = gzip.compress(b"y" * 5000)
+    with pytest.raises(BodyUndecodable, match="truncated"):
+        read_body([whole[: len(whole) // 2]], "gzip", 10_000, time.monotonic() + 5)
+
+
+@pytest.mark.parametrize(
+    "text,agency",
+    [
+        ("MADRID (EFE).- Lluvias en el sur", "EFE"),
+        ("WASHINGTON (AP) _ Storm lashes coast", "AP"),
+        ("MOSCOW /TASS/. Talks resume", "TASS"),
+        ("BERLIN (dpa) - Floods in the south", "DPA"),
+        ("ANKARA (AA) - Quake aftermath", "Anadolu"),
+    ],
+)
+def test_other_real_dateline_formats_are_detected(text: str, agency: str) -> None:
+    from now.normalize import detect_agency
+
+    assert detect_agency(text) == agency
+
+
+def test_late_independent_sources_are_not_hidden_by_one_prolific_outlet() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from now.trend import ArticleRow, independent_source_count
+
+    t0 = datetime(2026, 12, 8, tzinfo=UTC)
+    rows = [
+        ArticleRow(
+            i,
+            "big",
+            f"t{i}",
+            f"unique{i} words{i} for{i} this{i} article{i} body{i} x",
+            t0 + timedelta(seconds=i),
+            None,
+            None,
+        )
+        for i in range(300)
+    ] + [
+        ArticleRow(
+            1000 + k,
+            f"late{k}",
+            f"late{k}",
+            f"late{k} other{k} text{k} with{k} novel{k} words{k} y",
+            t0 + timedelta(hours=1, seconds=k),
+            None,
+            None,
+        )
+        for k in range(5)
+    ]
+    assert independent_source_count(rows) == 6
+
+
+def test_claim_text_drops_markdown_links_but_keeps_comparisons() -> None:
+    from now.llm import _claim_text
+
+    assert "javascript" not in _claim_text("see [details](javascript:alert(1)) here")
+    assert "details" in _claim_text("see [details](javascript:alert(1)) here")
+    assert "b and c" in _claim_text("a < b and c > d")
+
+
+def test_fetch_feed_survives_a_server_that_mislabels_deflate() -> None:
+    client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda r: httpx.Response(
+                200, content=b"<rss/>", headers={"content-encoding": "deflate"}
+            )
+        )
+    )
+    start = time.monotonic()
+    res = fetch_feed(make_source(), client, None)
+    assert res.status == "error" and "decoded" in (res.error or "")
+    assert time.monotonic() - start < 2.0

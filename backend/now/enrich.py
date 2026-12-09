@@ -12,7 +12,7 @@ from now.models import Article
 from now.models import StorySummary as StorySummaryRow
 from now.trend import ArticleRow
 
-SIN_FUENTE = "sin fuente"
+NO_SOURCE = "no source"
 
 
 def to_public_json(summary: StorySummary, valid_ids: set[int]) -> dict[str, Any]:
@@ -25,7 +25,7 @@ def to_public_json(summary: StorySummary, valid_ids: set[int]) -> dict[str, Any]
                 "text": c.text,
                 "article_ids": c.article_ids if ok else [],
                 "supported": ok,
-                "label": None if ok else SIN_FUENTE,
+                "label": None if ok else NO_SOURCE,
             }
         )
     return {"claims": claims}

@@ -33,7 +33,10 @@ SIMILARITY = 0.5  # Jaccard of word 3-shingles: a rewritten lede of the same wir
 SHINGLE = 3
 BASIS_WORDS = 60  # about the first 300 characters
 MIN_SHINGLES = 5  # below this a title or stub is too short to call two texts copies
-MAX_ARTICLES = 300  # comparison is quadratic: only the earliest N articles of a story are counted
+MAX_ARTICLES = 300  # comparison is quadratic: only the earliest N articles of a story are compared
+PER_SOURCE_MAX = (
+    5  # first, at most this many per outlet, so one prolific outlet cannot hide the rest
+)
 
 
 def _shingles(a: ArticleRow) -> frozenset[str]:
@@ -55,7 +58,13 @@ def independent_source_count(articles: list[ArticleRow]) -> int:
     """Distinct origins. Articles with the same syndication key or a near-identical text are
     copies of one report; a copy group is one origin per attributed agency, else one origin
     when it spans several outlets, else the outlet itself."""
-    articles = sorted(articles, key=lambda a: (a.published_at, a.id))[:MAX_ARTICLES]
+    seen: dict[str, int] = {}
+    kept: list[ArticleRow] = []
+    for a in sorted(articles, key=lambda a: (a.published_at, a.id)):
+        seen[a.source_id] = seen.get(a.source_id, 0) + 1
+        if seen[a.source_id] <= PER_SOURCE_MAX:
+            kept.append(a)
+    articles = kept[:MAX_ARTICLES]
     parent = list(range(len(articles)))
 
     def find(i: int) -> int:

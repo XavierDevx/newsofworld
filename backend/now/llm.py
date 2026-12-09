@@ -108,13 +108,14 @@ def _one_line(text: str) -> str:
 _URL = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
 
 
-_TAG = re.compile(r"<[^<>]*>")
+_TAG = re.compile(r"</?[A-Za-z!][^<>]*>|<!--.*?-->", re.DOTALL)
+_MD_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 
 
 def _claim_text(text: str) -> str:
     """Plain text: URLs and HTML tags removed (a model repeating an extract could carry markup
     into a client that renders it; the front end must still escape, this is a second layer)."""
-    text = _TAG.sub(" ", _URL.sub("", text)).replace("<", "").replace(">", "")
+    text = _TAG.sub(" ", _MD_LINK.sub(r"\1", _URL.sub("", text))).replace("<", "").replace(">", "")
     return " ".join(text.split())[:MAX_CLAIM_CHARS].strip()
 
 

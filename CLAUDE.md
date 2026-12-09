@@ -4,7 +4,7 @@ Read `docs/superpowers/specs/2026-12-07-now-design.md` first. It is the approved
 
 ## Status
 
-Design approved. **Tasks 1 to 9 of the Phase 1 plan are done (risk review in docs/revisiones/fase1-riesgo.md; findings F1-F18, N1-N5 and R1-R12 fixed, last round pending verification by a different reviewer)** (branch `fase-1-nucleo`). Resume from Task 10 by reading `docs/HANDOFF.md` and `docs/revisiones/ledger-fase1.md`. The strategy was decided in `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`.
+Design approved. **Tasks 1 to 9 of the Phase 1 plan are done (risk review in docs/revisiones/fase1-riesgo.md; findings F1-F18, N1-N5, R1-R12 and NUEVO-1..7 fixed, last round pending verification by a different reviewer)** (branch `fase-1-nucleo`). Resume from Task 10 by reading `docs/HANDOFF.md` and `docs/revisiones/ledger-fase1.md`. The strategy was decided in `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`.
 
 ## Core idea
 
@@ -13,7 +13,7 @@ A news story is a collection of earlier events. Each story shows 3 to 5 real, li
 ## Invariants (non-negotiable)
 
 - The repo **contains no third-party article text**. Only metadata, cited summaries and links. Reader mode is on demand and transient.
-- Every AI-generated context claim links to a real article. Without support: "sin fuente" (no source), or fewer nodes. Never invent an antecedent.
+- Every AI-generated context claim links to a real article. Without support: "no source", or fewer nodes. Never invent an antecedent.
 - Antecedents are chosen among retrieved candidates; the LLM cannot add anything that is not among them.
 - No single left-right score for sources: a descriptive editorial profile with provenance.
 - A story counts **independent** sources: what is republished from one wire counts once.

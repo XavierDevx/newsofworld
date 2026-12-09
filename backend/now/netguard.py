@@ -8,7 +8,7 @@ import ipaddress
 import socket
 import time
 import zlib
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from urllib.parse import urlsplit
 
 # Prefixes that embed or tunnel an IPv4 address: judged as non-public outright (NAT64, SIIT,
@@ -81,14 +81,14 @@ class BodyUndecodable(Exception):
 ACCEPT_ENCODING = "gzip, deflate"
 
 
-def _decoder(encoding: str) -> "zlib._Decompress | None":
+def _decoder_factory(encoding: str) -> "Callable[[], zlib._Decompress] | None":
     enc = encoding.strip().lower()
     if enc in ("", "identity"):
         return None
     if enc in ("gzip", "x-gzip"):
-        return zlib.decompressobj(zlib.MAX_WBITS | 16)
+        return lambda: zlib.decompressobj(zlib.MAX_WBITS | 16)
     if enc == "deflate":
-        return zlib.decompressobj(zlib.MAX_WBITS)
+        return lambda: zlib.decompressobj(zlib.MAX_WBITS)
     raise BodyUndecodable("unsupported content-encoding")
 
 
@@ -101,34 +101,54 @@ def read_body(
     every network read) so the deadline is checked on every read instead of every 64 KiB,
     and decodes gzip/deflate itself with a bounded output so a compression bomb is cut
     before it expands. The deadline is evaluated between reads: a server that sends nothing
-    is bounded by the per-read timeout, so the worst overshoot is one read timeout."""
-    decoder = _decoder(encoding)
+    is bounded by the per-read timeout, so the worst overshoot is one read timeout.
+
+    A compressed body that ends before its stream does is rejected (truncated); gzip members
+    are concatenated; bytes after the end of the stream are ignored unless they start another
+    gzip member. `deflate` bodies without the zlib wrapper (raw deflate, sent by some servers)
+    get exactly one retry at the very start of the body; any other failure is final."""
+    enc = encoding.strip().lower()
+    make = _decoder_factory(enc)
+    decoder = make() if make else None
     out: list[bytes] = []
     total = 0
-    first = True
+    started = False  # a decoder call already succeeded
+    retried_raw = False
+    got_input = False
     for raw in raw_chunks:
-        if time.monotonic() > deadline_at:
-            raise BodyTimeout
         pending = raw
         while pending:
+            if time.monotonic() > deadline_at:
+                raise BodyTimeout
+            got_input = True
             if decoder is None:
                 data, pending = pending, b""
             else:
                 try:
                     data = decoder.decompress(pending, max(1, max_bytes - total + 1))
                 except zlib.error as exc:
-                    if first and encoding.strip().lower() == "deflate":
-                        # some servers send raw deflate without the zlib wrapper
+                    if enc == "deflate" and not started and not retried_raw:
+                        retried_raw = True
                         decoder = zlib.decompressobj(-zlib.MAX_WBITS)
                         continue
                     raise BodyUndecodable("corrupt body") from exc
-                pending = decoder.unconsumed_tail
-            first = False
+                started = True
+                if decoder.eof:
+                    rest = decoder.unused_data
+                    pending = (
+                        rest if (make and enc != "deflate" and rest[:2] == b"\x1f\x8b") else b""
+                    )
+                    if pending:
+                        decoder = make()  # type: ignore[misc]
+                else:
+                    pending = decoder.unconsumed_tail
             total += len(data)
             if total > max_bytes:
                 raise BodyTooLarge
             if data:
                 out.append(data)
-    if time.monotonic() > deadline_at:
-        raise BodyTimeout
+        if time.monotonic() > deadline_at:
+            raise BodyTimeout
+    if decoder is not None and got_input and not decoder.eof:
+        raise BodyUndecodable("truncated body")
     return b"".join(out)
