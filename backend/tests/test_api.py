@@ -92,15 +92,24 @@ def test_digest_only_covers_last_24h_and_ranks_by_independent_sources(
     assert ids == [broad.id, wire.id]
 
 
-def test_world_section_is_everything_and_the_default(engine: Engine, session: Session) -> None:
+def test_world_section_is_everything_but_sport_and_the_default(
+    engine: Engine, session: Session
+) -> None:
+    """Sport lives only in its own section; a story with no topic (or any other) stays in World."""
     client, _ = setup(session, engine)
-    gb = seed_story(session, 1, ["gb-a"])
-    cl = seed_story(session, 1, ["cl-a"])
-    both = [gb.id, cl.id]
-    assert sorted(s["id"] for s in client.get("/stories").json()["stories"]) == sorted(both)
+    gb = seed_story(session, 1, ["gb-a"], tag="gb")
+    cl = seed_story(session, 1, ["cl-a"], tag="cl")
+    biz = seed_story(session, 1, ["gb-a"], tag="biz")
+    match = seed_story(session, 3, ["gb-a", "cl-a", "gb-a"], tag="match")
+    biz.topic, match.topic = "business", "sport"
+    session.commit()
+    world = sorted([gb.id, cl.id, biz.id])
+    assert sorted(s["id"] for s in client.get("/stories").json()["stories"]) == world
     for path in ("/stories", "/digest"):
         got = client.get(path, params={"section": "world"}).json()["stories"]
-        assert sorted(s["id"] for s in got) == sorted(both)
+        assert sorted(s["id"] for s in got) == world, path
+        sport = client.get(path, params={"section": "sport"}).json()["stories"]
+        assert [s["id"] for s in sport] == [match.id] and sport[0]["topic"] == "sport"
 
 
 def test_chile_section_needs_a_chilean_story_and_half_of_it_from_chilean_outlets(
@@ -173,7 +182,7 @@ def test_an_unknown_section_is_rejected(engine: Engine, session: Session) -> Non
     """The old country-code form (`cl`) is gone: a fixed set, anything else is a 422."""
     client, _ = setup(session, engine)
     for path in ("/stories", "/digest"):
-        for bad in ("cl", "CL", "sports", "", "world "):
+        for bad in ("cl", "CL", "sports", "deportes", "", "world "):
             assert client.get(path, params={"section": bad}).status_code == 422, (path, bad)
 
 

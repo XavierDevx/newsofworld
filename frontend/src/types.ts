@@ -35,7 +35,7 @@ export interface Summary {
 
 export interface StoryCard {
   id: number;
-  /** business, tech, health, screen or null: set by the worker (Task 13) */
+  /** business, tech, health, screen, sport or null: set by the worker (Task 13) */
   topic?: string | null;
   title: string;
   primary_article: Article;

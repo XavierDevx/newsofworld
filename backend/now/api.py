@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import Engine, case, func, select
+from sqlalchemy import Engine, case, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, defer
 
@@ -29,7 +29,7 @@ from now.urls import canonicalize_url
 
 # Task 13: "world" is everything, "chile" the stories mostly reported by Chilean outlets, the rest
 # are the topics of now.topics (screen = film and television)
-Section = Literal["world", "chile", "business", "tech", "health", "screen"]
+Section = Literal["world", "chile", "business", "tech", "health", "screen", "sport"]
 CHILE_COUNTRY = "CL"
 DIGEST_HOURS = 24
 DIGEST_MAX = 20
@@ -202,7 +202,10 @@ def create_app(
                 )
             )
             query = query.where(Story.chile.is_(True), Story.id.in_(chilean))
-        elif section != "world":
+        elif section == "world":
+            # everything except sport, which lives in its own section (a story without a topic stays)
+            query = query.where(or_(Story.topic.is_(None), Story.topic != "sport"))
+        else:
             query = query.where(Story.topic == section)
         stories = session.scalars(query).all()
         if not stories:

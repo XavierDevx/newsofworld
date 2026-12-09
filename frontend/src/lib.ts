@@ -114,7 +114,7 @@ export function paragraphs(text: string): string[] {
 }
 
 /** The sections of the Digest and Stories pages (Task 13). `world` is everything and the default. */
-export const SECTIONS = ["world", "chile", "business", "tech", "health", "screen"] as const;
+export const SECTIONS = ["world", "chile", "business", "tech", "health", "screen", "sport"] as const;
 export type Section = (typeof SECTIONS)[number];
 
 /** The section named by `?s=`; anything unknown (an old link, a typo) is the default. */

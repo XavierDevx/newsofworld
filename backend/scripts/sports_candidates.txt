@@ -1,0 +1,19 @@
+# Candidate sports feeds (Task 14). URLs written from memory of how each outlet publishes its RSS:
+# NOT verified. A line enters sources/sources.yaml only after scripts/check_feeds.sh shows
+# "200  https  feed" for it from Javier's computer.
+espn-us              https://www.espn.com/espn/rss/news
+espn-soccer          https://www.espn.com/espn/rss/soccer/news
+espn-deportes        https://espndeportes.espn.com/espn/rss/news
+as-es                https://as.com/rss/tags/ultimas_noticias.xml
+marca                https://e00-marca.uecdn.es/rss/portada.xml
+mundo-deportivo      https://www.mundodeportivo.com/rss/home.xml
+sport-es             https://www.sport.es/es/rss/last-news/news.xml
+ole                  https://www.ole.com.ar/rss/ultimas-noticias/
+tyc-sports           https://www.tycsports.com/rss.xml
+mediotiempo          https://www.mediotiempo.com/rss
+infobae-deportes     https://www.infobae.com/arc/outboundfeeds/rss/category/deportes/
+redgol               https://www.redgol.cl/rss
+globo-esporte        https://ge.globo.com/rss/ge/
+bbc-sport            https://feeds.bbci.co.uk/sport/rss.xml
+guardian-sport       https://www.theguardian.com/sport/rss
+sky-sports           https://www.skysports.com/rss/12040

@@ -18,12 +18,12 @@ from sqlalchemy.orm import Session
 from now.cluster import embed
 from now.models import Story
 
-TOPICS = ("business", "tech", "health", "screen")
+TOPICS = ("business", "tech", "health", "screen", "sport")
 WINDOW_HOURS = 24 * 7  # the window of /stories: a story that can be listed can be filtered
 MIN_SCORE = 0.25
 
 # class -> descriptions. Every class has four, so no class wins just by having more chances. The
-# classes without a topic keep politics, war, sport or science out of the four topics.
+# classes without a topic keep politics, war, crime, weather, science or lifestyle out of the topics.
 _DESCRIPTIONS: dict[str, tuple[str, ...]] = {
     "business": (
         "Business and economy: companies, markets, stocks, inflation, interest rates, trade and jobs",

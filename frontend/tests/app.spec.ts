@@ -25,7 +25,7 @@ test("the section row filters the list through the address and the API", async (
   });
   await page.goto("/");
   const row = page.getByRole("navigation", { name: "Sections" });
-  await expect(row.getByRole("link")).toHaveText(["World", "Chile", "Business", "Technology", "Health", "Film & TV"]);
+  await expect(row.getByRole("link")).toHaveText(["World", "Chile", "Business", "Technology", "Health", "Film & TV", "Sports"]);
   await expect(row.getByRole("link", { name: "World" })).toHaveAttribute("aria-current", "page");
   expect(asked).toEqual([""]); // the default is asked as before the sections existed
 
@@ -90,7 +90,7 @@ test("an empty section says so, and the row is in the interface language", async
   await page.getByLabel("Español").check();
   await page.goto("/?s=health");
   const row = page.getByRole("navigation", { name: "Secciones" });
-  await expect(row.getByRole("link")).toHaveText(["Mundo", "Chile", "Negocios", "Tecnología", "Salud", "Cine y TV"]);
+  await expect(row.getByRole("link")).toHaveText(["Mundo", "Chile", "Negocios", "Tecnología", "Salud", "Cine y TV", "Deportes"]);
   await expect(page.getByText("No hay historias en Salud para este periodo.")).toBeVisible();
   await row.getByRole("link", { name: "Mundo" }).click();
   await expect(page.getByRole("link", { name: /Quake hits the coast/ }).first()).toBeVisible();
@@ -134,6 +134,18 @@ test.describe("screen width", () => {
     const [c2, p2] = [await claims.boundingBox(), await panel.boundingBox()];
     expect(p2!.y).toBeGreaterThan(c2!.y + c2!.height - 1); // a phone stacks them
     expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("the section row (seven links, Spanish) wraps on the narrowest phone without overflow or small targets", async ({ page }) => {
+    await page.goto("/settings");
+    await page.getByLabel("Español").check();
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto("/");
+    const links = page.getByRole("navigation", { name: "Secciones" }).getByRole("link");
+    await expect(links).toHaveCount(7);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    const heights = await links.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
   });
 
   test("the layout does not depend on a trailing slash", async ({ page }) => {

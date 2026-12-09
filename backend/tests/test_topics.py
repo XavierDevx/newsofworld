@@ -105,7 +105,7 @@ def test_classify_recent_follows_a_moved_centroid(session: Session) -> None:
     topics.classify_recent(session)
     session.refresh(story)
     assert story.topic == "tech"
-    story.centroid = _centroid(topics._DESCRIPTIONS["sport"][0])[0]
+    story.centroid = _centroid(topics._DESCRIPTIONS["politics"][0])[0]
     session.commit()
     topics.classify_recent(session)
     session.refresh(story)

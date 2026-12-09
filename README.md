@@ -112,7 +112,7 @@ Deploying (Fly.io + Neon + Netlify + GitHub Actions): [`docs/deployment.md`](doc
 | Endpoint | Description |
 |---|---|
 | `GET /digest` | Today's stories (last 24 h, at most 20) ranked by trend, ending with `"end": true` |
-| `GET /stories?section=chile` | Stories of the last 7 days (at most 50) ranked by trend. `section` is one of `world` (default), `chile`, `business`, `tech`, `health`, `screen`; anything else is a 422. `/digest` takes the same parameter |
+| `GET /stories?section=chile` | Stories of the last 7 days (at most 50) ranked by trend. `section` is one of `world` (default; every story except sport), `chile`, `business`, `tech`, `health`, `screen`, `sport`; anything else is a 422. `/digest` takes the same parameter |
 | `GET /stories/{id}` | One story: primary article, all articles with editorial profiles, cited summary |
 | `GET /sources` | Source registry (paginated); imported feeds expose only their host |
 | `POST /sources/opml` | Import an OPML file (admin bearer token; 1 MB and 200 feeds max) |
