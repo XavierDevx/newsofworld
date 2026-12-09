@@ -1,23 +1,25 @@
-# Tarea 8: API, modo lector y OPML
+# Task 8: API, reader mode and OPML
 
-Tarea grande según `CLAUDE.md` (API pública, política de acceso a fuentes, más de un módulo). Este documento fija la spec antes de escribir código.
+A large task according to `CLAUDE.md` (public API, source access policy, more than one module). This document fixes the spec before any code is written.
 
-## Spec textual del usuario
+(Original wording of the user quote below was Spanish; translated here.)
 
-> "Sí, seguimos con la Tarea 8" (Javier, 2026-12-08), sobre la Tarea 8 del plan `docs/superpowers/plans/2026-12-08-now-fase1-nucleo.md`, que se toma como la spec literal:
+## User's literal spec
 
-- `GET /stories?section=` y `GET /digest` (finito: lista más `{"end": true}`), `GET /stories/{id}`, `GET /sources`, `POST /sources/opml`, `GET /read?url=`.
-- `reader.fetch_reader(url, source, client) -> ReaderResult`, que lanza `ReaderRefused` si `access_policy == "link_only"` o robots.txt lo prohíbe.
+> "Yes, let's continue with Task 8" (Javier, 2026-12-08), about Task 8 of the plan `docs/superpowers/plans/2026-12-08-now-fase1-nucleo.md`, which is taken as the literal spec:
+
+- `GET /stories?section=` and `GET /digest` (finite: a list plus `{"end": true}`), `GET /stories/{id}`, `GET /sources`, `POST /sources/opml`, `GET /read?url=`.
+- `reader.fetch_reader(url, source, client) -> ReaderResult`, which raises `ReaderRefused` if `access_policy == "link_only"` or robots.txt forbids it.
 - `opml.parse_opml(xml: bytes) -> list[OpmlFeed]`.
-- Pruebas nombradas en el plan (Step 1), con TDD.
+- Tests named in the plan (Step 1), written test-first.
 
-## Invariantes que esta tarea no puede romper
+## Invariants this task must not break
 
-- El modo lector no guarda nada: ninguna tabla contiene el cuerpo extraído.
-- Una fuente `link_only` o bloqueada por robots.txt se rechaza (HTTP 403) sin pedir la página.
-- Sin puntaje izquierda-derecha: el perfil editorial es descriptivo y con procedencia.
-- El digest es finito y termina con marcador explícito.
+- Reader mode stores nothing: no table contains the extracted body.
+- A `link_only` source, or one blocked by robots.txt, is refused (HTTP 403) without requesting the page.
+- No left-right score: the editorial profile is descriptive and carries provenance.
+- The digest is finite and ends with an explicit marker.
 
-## Decisiones que la spec no resuelve
+## Decisions the spec does not settle
 
-Quedan registradas como `Ruling:` en el ledger (`docs/revisiones/ledger-fase1.md`).
+They are recorded as `Ruling:` entries in the ledger (`docs/revisiones/ledger-fase1.md`).

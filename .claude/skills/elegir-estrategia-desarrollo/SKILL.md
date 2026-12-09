@@ -1,88 +1,90 @@
 ---
 name: elegir-estrategia-desarrollo
-description: Decide qué estrategia de desarrollo con IA conviene (SDD, ODD orgánico, EDD, TDD, exploratoria o híbrida) para un proyecto, un componente o una tarea. Usar antes de planificar o implementar algo nuevo, cuando haya duda entre especificar primero o dejar que el agente decida el nivel de proceso, o ante preguntas como "qué estrategia uso", "SDD u ODD", "especifico o itero".
+description: Decide which AI development strategy fits (SDD, organic ODD, EDD, TDD, exploratory or hybrid) for a project, a component or a task. Use before planning or implementing something new, when in doubt between specifying first or letting the agent decide the level of process, or for questions such as "which strategy do I use", "SDD or ODD", "do I specify or iterate".
 ---
 
-# Elegir estrategia de desarrollo (SDD · ODD orgánico · EDD · TDD · exploratoria)
+# Choosing a development strategy (SDD · organic ODD · EDD · TDD · exploratory)
 
-Recomienda, **por componente y por tipo de tarea**, la estrategia de menor rigor que elimina la ambigüedad y que se puede verificar. Casi ningún proyecto es de una sola estrategia: lo normal es un híbrido.
+(The skill's folder name is kept in Spanish for compatibility; the content is in English.)
 
-## Reglas de comportamiento
+Recommends, **per component and per type of task**, the lowest-rigor strategy that removes ambiguity and can be verified. Almost no project uses a single strategy: a hybrid is the norm.
 
-- Entrega una **recomendación**, no un plan de implementación. Al final pregunta si el usuario quiere el plan.
-- Si las señales se contradicen o faltan datos, dilo. No fuerces un veredicto.
-- **La sigla ODD tiene dos usos.** Por defecto, en esta skill ODD significa *Organic Driven Development* (la referencia del usuario). El otro uso, "outcome-driven", se trata aquí como EDD / verificación primero. Si el usuario usa otra definición, fíjala antes de decidir.
-- No presentes ningún método como superior en general. En las búsquedas no encontré comparaciones controladas; la evidencia es sobre todo guías y demostraciones de un solo caso. Ver `references/fuentes.md`.
-- Antes de decidir un caso nuevo, relee `references/casos.md` para mantener coherencia. Al terminar, agrega el caso nuevo ahí.
+## Behavior rules
 
-## Definiciones de trabajo
+- Deliver a **recommendation**, not an implementation plan. At the end, ask whether the user wants the plan.
+- If signals contradict each other or data is missing, say so. Do not force a verdict.
+- **The acronym ODD has two uses.** By default, in this skill ODD means *Organic Driven Development* (the user's reference). The other use, "outcome-driven", is treated here as EDD / verification first. If the user uses another definition, fix it before deciding.
+- Do not present any method as generally superior. In the searches I found no controlled comparisons; the evidence is mostly guides and single-case demonstrations. See `references/fuentes.md`.
+- Before deciding a new case, re-read `references/casos.md` to stay consistent. When done, add the new case there.
 
-- **SDD (spec-driven):** la especificación es la fuente de verdad y el código se deriva de ella. Siempre corre el mismo flujo (spec, plan, tareas, análisis). Tres niveles: *spec-first* (se escribe antes y luego puede quedar atrás), *spec-anchored* (vive con el código, con pruebas o contratos que fuerzan el cumplimiento) y *spec-as-source* (solo se edita la spec y el código se regenera; exige generadores maduros).
-- **ODD orgánico (Organic Driven Development):** el **agente decide cuánto proceso necesita cada tarea**. Primero lee el código; solo pregunta decisiones de producto. Clasifica la tarea: si es pequeña, de riesgo acotado y fácil de revisar, la hace directo con pruebas y deja la decisión en el commit; si es grande, crea **un único documento** con la spec del usuario textual (y la guarda en memoria persistente para que sobreviva a sesiones largas). Luego implementa con pruebas. Una capa de revisión de riesgo (RDD) va aparte.
-- **EDD / verificación primero (también llamado "outcome-driven"):** se definen el resultado observable, el set de evaluación y los umbrales antes de construir; el agente elige la implementación. Es la opción natural para componentes de salida no determinista (LLM, ML, ranking).
-- **TDD:** microciclo rojo-verde-refactor para unidades pequeñas. Complementa a las demás.
-- **Exploratoria / vibe:** iteración rápida sin spec, para aprender o desechar.
+## Working definitions
 
-## Paso 1. Descomponer
+- **SDD (spec-driven):** the specification is the source of truth and the code is derived from it. The same flow always runs (spec, plan, tasks, analysis). Three levels: *spec-first* (written before, and may later fall behind), *spec-anchored* (lives with the code, with tests or contracts that enforce compliance) and *spec-as-source* (only the spec is edited and the code is regenerated; requires mature generators).
+- **Organic ODD (Organic Driven Development):** the **agent decides how much process each task needs**. It reads the code first; it only asks about product decisions. It classifies the task: if it is small, of bounded risk and easy to review, it does it directly with tests and leaves the decision in the commit; if it is large, it creates **a single document** with the user's literal spec (and saves it to persistent memory so it survives long sessions). Then it implements with tests. A risk-review layer (RDD) is separate.
+- **EDD / verification first (also called "outcome-driven"):** the observable result, the evaluation set and the thresholds are defined before building; the agent chooses the implementation. It is the natural option for components with non-deterministic output (LLM, ML, ranking).
+- **TDD:** red-green-refactor micro-cycle for small units. It complements the others.
+- **Exploratory / vibe:** fast iteration without a spec, to learn or discard.
 
-Lista los componentes del proyecto (contratos y datos, ingestión, partes con LLM o ML, interfaz, infraestructura, auditoría) y distingue el **trabajo de fondo** (tareas pequeñas del día a día) de las **tareas grandes**. La estrategia se decide por componente y por tamaño de tarea.
+## Step 1. Decompose
 
-## Paso 2. Puntuar señales (bajo / medio / alto, o sí / no)
+List the project's components (contracts and data, ingestion, LLM or ML parts, interface, infrastructure, audit) and distinguish **background work** (small day-to-day tasks) from **large tasks**. The strategy is decided per component and per task size.
 
-1. **Incertidumbre de valor:** ¿se sabe qué hay que construir y si sirve?
-2. **Claridad del comportamiento:** ¿se puede escribir como criterios observables?
-3. **Verificabilidad automática:** ¿hay tests, evals o métricas?
-4. **Determinismo:** ¿la misma entrada da siempre la misma salida?
-5. **Costo de un error:** seguridad, datos, legal, dinero, reputación.
-6. **Vida útil y mantenedores:** desechable, o largo plazo y con terceros.
-7. **Costo de iterar:** ¿rehacer es barato, o hay contratos públicos y migraciones?
-8. **Tamaño y alcance:** ¿cabe en una sesión? ¿toca varios módulos, contratos o datos? ¿es código heredado?
-9. **Persistencia de decisiones:** ¿alguien necesitará el porqué más adelante o si la sesión se corta?
-10. **Madurez de la verificación existente:** ¿ya existen el set de evaluación y la infraestructura de pruebas?
+## Step 2. Score the signals (low / medium / high, or yes / no)
 
-## Paso 3. Regla de decisión
+1. **Value uncertainty:** is it known what to build and whether it is useful?
+2. **Behavior clarity:** can it be written as observable criteria?
+3. **Automatic verifiability:** are there tests, evals or metrics?
+4. **Determinism:** does the same input always give the same output?
+5. **Cost of an error:** security, data, legal, money, reputation.
+6. **Lifetime and maintainers:** disposable, or long-term and with third parties.
+7. **Cost of iterating:** is redoing cheap, or are there public contracts and migrations?
+8. **Size and scope:** does it fit in one session? Does it touch several modules, contracts or data? Is it legacy code?
+9. **Persistence of decisions:** will someone need the why later, or if the session is cut?
+10. **Maturity of existing verification:** do the evaluation set and test infrastructure already exist?
 
-| Perfil | Estrategia |
+## Step 3. Decision rule
+
+| Profile | Strategy |
 |---|---|
-| Valor incierto y desechable, o exploración pura | **Exploratoria** (spike). Al terminar se descarta o se promueve a otra fila |
-| Tarea pequeña y acotada (arreglo, función chica), riesgo acotado, cabe en una sesión | **ODD orgánico, camino corto:** directo con pruebas; la decisión queda en el commit |
-| Tarea grande, varios módulos, contratos o datos, no cabe en una sesión, o código heredado | **SDD** (spec-anchored si es duradero) o el **camino largo de ODD** con documento único y spec textual |
-| Comportamiento claro, determinista, con contratos, datos, seguridad o larga vida | **SDD spec-anchored**: spec corta más pruebas o contratos que la hagan cumplir |
-| Comportamiento claro, corto plazo o de una sola vez | **SDD spec-first ligero** |
-| Lógica pura y pequeña | **TDD** sin spec formal |
-| Salida probabilística (LLM, ML, ranking) y la calidad **sí se puede medir** | **EDD**: resultado, set de evaluación y umbrales antes; el agente elige cómo |
-| Salida probabilística y la calidad **aún no se puede medir** | **No avanzar con EDD todavía.** Primero construir la verificación (por ejemplo un set etiquetado a mano; eso es SDD de la evaluación). Mientras, revisión humana de cada salida |
-| Producto con usuarios y valor incierto | **EDD con bucle de validación real**, con specs mínimas |
-| Código derivable de un contrato formal (por ejemplo OpenAPI) | **spec-as-source**, solo si el generador es maduro |
+| Uncertain, disposable value, or pure exploration | **Exploratory** (spike). When done it is discarded or promoted to another row |
+| Small, bounded task (fix, small function), bounded risk, fits in one session | **Organic ODD, short path:** straight in with tests; the decision stays in the commit |
+| Large task, several modules, contracts or data, does not fit in one session, or legacy code | **SDD** (spec-anchored if durable) or the **long path of ODD** with a single document and literal spec |
+| Clear, deterministic behavior, with contracts, data, security or long life | **Spec-anchored SDD**: short spec plus tests or contracts that enforce it |
+| Clear behavior, short-term or one-off | **Light spec-first SDD** |
+| Small, pure logic | **TDD** without a formal spec |
+| Probabilistic output (LLM, ML, ranking) and quality **can** be measured | **EDD**: result, evaluation set and thresholds first; the agent chooses how |
+| Probabilistic output and quality **cannot yet** be measured | **Do not proceed with EDD yet.** First build the verification (for example a hand-labelled set; that is SDD of the evaluation). Meanwhile, human review of each output |
+| Product with users and uncertain value | **EDD with a real validation loop**, with minimal specs |
+| Code derivable from a formal contract (for example OpenAPI) | **Spec-as-source**, only if the generator is mature |
 
-Principios que mandan sobre la tabla:
+Principles that override the table:
 
-- Usa el **mínimo rigor que elimina la ambigüedad**.
-- **Sea cual sea el método, mantén un paso de riesgo obligatorio** hecho por alguien distinto de quien escribió el código (revisión separada o humano) y **reglas de la casa comprobables** (lint, pruebas). Un agente que juzga su propio riesgo falla en lo mismo que su código. En la demostración que sirve de referencia, ambos métodos pasaron todas las pruebas y fallaron en el mismo error de concurrencia, porque las pruebas enviaban las solicitudes de a una.
-- **Pasar las pruebas no es lo mismo que estar bien.** Para ingesta y datos, incluye pruebas de concurrencia e idempotencia.
-- El **ODD orgánico depende de que el agente clasifique bien.** Escribe el criterio de "tarea grande" en el proyecto (por ejemplo: toca esquema, API pública, política legal o más de un módulo) en vez de dejarlo a su juicio.
-- **EDD no autoriza a dejar de leer el código** mientras la verificación sea débil.
-- **SDD no autoriza a especificar todo.** Una spec que parece pseudocódigo, o que nadie actualiza, es burocracia. Es mal ajuste para prototipos desechables, proyectos solitarios y cortos, exploración y CRUD simple. Más especificación tiene retornos decrecientes y no resuelve la incertidumbre sobre lo que el usuario quiere.
-- Si las decisiones solo viven en el commit, se pierden al cortarse una sesión. Para decisiones que importan, escribe un documento.
+- Use the **minimum rigor that removes ambiguity**.
+- **Whatever the method, keep a mandatory risk step** done by someone other than whoever wrote the code (separate review or a human) and **checkable house rules** (lint, tests). An agent judging its own risk fails at the same thing its code fails at. In the reference demonstration, both methods passed all tests and failed on the same concurrency error, because the tests sent requests one at a time.
+- **Passing tests is not the same as being right.** For ingestion and data, include concurrency and idempotency tests.
+- **Organic ODD depends on the agent classifying correctly.** Write the criterion for "large task" into the project (for example: touches the schema, the public API, legal policy or more than one module) instead of leaving it to its judgment.
+- **EDD does not authorize you to stop reading the code** while verification is weak.
+- **SDD does not authorize specifying everything.** A spec that looks like pseudocode, or that nobody updates, is bureaucracy. It is a poor fit for disposable prototypes, short solo projects, exploration and simple CRUD. More specification has diminishing returns and does not resolve uncertainty about what the user wants.
+- If decisions live only in the commit, they are lost when a session is cut. For decisions that matter, write a document.
 
-## Paso 4. Precondiciones y señales de alarma
+## Step 4. Preconditions and warning signs
 
-Para cada recomendación indica qué debe existir antes de empezar:
+For each recommendation state what must exist before starting:
 
-- EDD: ¿existe el set de evaluación y el umbral de "suficiente"? Si no, esa es la primera tarea.
-- SDD spec-anchored: ¿quién actualiza la spec cuando cambia el comportamiento y qué prueba detecta el desajuste?
-- ODD orgánico: ¿hay criterio escrito de tamaño de tarea y un paso de riesgo independiente?
-- Exploratoria: ¿qué decisión debe dejar tomada el spike y cuándo se termina?
-- Alarma: el agente cumple la spec pero el resultado no sirve; la spec crece más que el código; las pruebas pasan pero nadie sabe si el resultado es bueno; "Riesgo: ninguno" escrito por quien hizo el cambio.
+- EDD: do the evaluation set and the threshold for "good enough" exist? If not, that is the first task.
+- Spec-anchored SDD: who updates the spec when behavior changes and which test detects the mismatch?
+- Organic ODD: is there a written criterion for task size and an independent risk step?
+- Exploratory: what decision must the spike leave made and when does it end?
+- Warning: the agent meets the spec but the result is useless; the spec grows faster than the code; tests pass but nobody knows whether the result is good; "Risk: none" written by whoever made the change.
 
-## Paso 5. Entregable
+## Step 5. Deliverable
 
-1. Tabla: **componente o tipo de tarea · estrategia · por qué (señales) · precondición · artefacto mínimo**.
-2. Resumen de 2 o 3 líneas del híbrido resultante.
-3. **Qué podría estar mal en esta recomendación** (1 a 3 puntos, sin suavizar).
-4. Pregunta final: si quiere que arme el plan de implementación.
+1. Table: **component or task type · strategy · why (signals) · precondition · minimum artifact**.
+2. A 2 or 3 line summary of the resulting hybrid.
+3. **What could be wrong in this recommendation** (1 to 3 points, unsoftened).
+4. Final question: whether the user wants the implementation plan.
 
-## Referencias
+## References
 
-- `references/casos.md`: casos resueltos, empezando por NOW (News of World).
-- `references/fuentes.md`: de dónde salen las definiciones y qué dice cada fuente.
+- `references/casos.md`: solved cases, starting with NOW (News of World).
+- `references/fuentes.md`: where the definitions come from and what each source says.

@@ -1,18 +1,18 @@
-# Esquema del registro de fuentes
+# Source registry schema
 
-Archivo: `sources/sources.yaml`, lista `sources`. Validado en CI por `now.registry.SourceEntry`.
+File: `sources/sources.yaml`, list `sources`. Validated in CI by `now.registry.SourceEntry`.
 
-| Campo | Valores | Notas |
+| Field | Values | Notes |
 |---|---|---|
-| `id` | slug `[a-z0-9-]` único | |
-| `name`, `country`, `language` | texto; país ISO o `INT`; idioma ISO | |
+| `id` | unique slug `[a-z0-9-]` | |
+| `name`, `country`, `language` | text; ISO country or `INT`; ISO language | |
 | `type` | agency, state, public, private, partisan, tabloid, independent, specialized | |
-| `ownership` | texto | quién la posee o financia |
-| `editorial_line` | texto descriptivo | sin puntaje izquierda-derecha |
+| `ownership` | text | who owns or funds it |
+| `editorial_line` | descriptive text | no left-right score |
 | `quality` | high, medium, low | |
-| `provenance` | texto obligatorio | de dónde sale cada etiqueta |
+| `provenance` | required text | where each label comes from |
 | `access_policy` | link_only, reader_transient, reader_licensed | |
-| `feed_url` | URL del RSS o Atom | |
-| `license_url` | URL | obligatoria si `access_policy` es `reader_licensed` |
+| `feed_url` | RSS or Atom URL | |
+| `license_url` | URL | required if `access_policy` is `reader_licensed` |
 
-Reglas: se parte en `link_only`; subir a `reader_transient` solo tras revisar robots.txt y términos del sitio; `reader_licensed` solo con licencia abierta verificada una por una.
+Rules: start at `link_only`; move up to `reader_transient` only after reviewing the site's robots.txt and terms; `reader_licensed` only with an open license verified one by one.

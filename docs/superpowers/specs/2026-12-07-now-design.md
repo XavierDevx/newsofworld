@@ -1,141 +1,143 @@
-# NOW: News of World — Diseño
+# NOW: News of World — Design
 
-Fecha: 2026-12-07 · Estado: aprobado el 2026-12-08 · Siguiente paso: plan de implementación (no iniciado)
+Date: 2026-12-07 · Status: approved on 2026-12-08 · Next step: implementation plan (not started when this was written)
 
-## 1. Intención
+> English translation of the original Spanish design document. Attributed quotes were originally in Spanish.
 
-NOW no es solo un lector de noticias: es **un lugar para entender el contexto** de lo que pasa en el mundo. La unidad del producto no es el artículo sino la **historia** (un conjunto de artículos de muchas fuentes sobre el mismo hecho), con su contexto: qué pasó, qué había pasado antes, quién lo dice y desde qué línea editorial.
+## 1. Intent
 
-**Principio central (Javier, 2026-12-08):** una noticia no es solo lo que pasó hoy, sino **cómo llegamos a ella**: es una colección de eventos y hechos anteriores. NOW muestra, para cada historia, un camino acotado de **3 a 5 antecedentes** que explican cómo se llegó al tema. No es un bucle infinito: el camino tiene principio y fin, y basta para entender.
+NOW is not just a news reader: it is **a place to understand the context** of what is happening in the world. The unit of the product is not the article but the **story** (a set of articles from many sources about the same event), together with its context: what happened, what had happened before, who is saying it and from which editorial line.
 
-Es un proyecto de portafolio (no un producto) orientado a **ingeniería de datos, uso de APIs y backend**, desarrollado en colaboración con IA. Debe poder revisarse en vivo y leerse en el repositorio.
+**Core principle (Javier, 2026-12-08):** a piece of news is not only what happened today but **how we got here**: it is a collection of earlier events and facts. For each story, NOW shows a bounded path of **3 to 5 antecedents** that explain how the topic came about. It is not an infinite loop: the path has a beginning and an end, and it is enough to understand.
 
-Por qué existe (palabras de Javier): Google News prioriza fuentes de baja calidad; Feedly tiene buena interfaz pero IA de pago; Inoreader acumula fuentes que no se alcanzan a consumir; el formato AMP no gusta. Se quiere IA gratuita para resumir e interpretar, amplitud global sin sesgo ideológico pero entendiendo la visión editorial de cada fuente, y priorizar información que viene de agencias.
+It is a portfolio project (not a product) aimed at **data engineering, API usage and backend**, developed in collaboration with AI. It must be reviewable live and readable in the repository.
 
-## 2. Objetivos
+Why it exists (Javier's words): Google News prioritizes low-quality sources; Feedly has a good interface but paid AI; Inoreader accumulates sources that cannot all be consumed; the AMP format is disliked. The goal is free AI to summarize and interpret, global breadth without ideological bias but with an understanding of each source's editorial view, and priority for information coming from wire agencies.
 
-- G1. Agrupar artículos de múltiples fuentes y idiomas en **historias**.
-- G2. Definir "tendencia" de forma medible, resistente a la sindicación (20 medios republicando un cable cuentan como una fuente).
-- G3. Priorizar la **noticia primaria** (primera publicación y/o atribuida a agencia) y mostrar después análisis y otras fuentes.
-- G4. **Contexto por historia** generado con IA gratuita, con cada afirmación enlazada a un artículo fuente.
-- G5. **Grafo del tema** (entidades, eventos, relaciones) para ver antecedentes.
-- G6. **Perfil editorial descriptivo por fuente** (país, propiedad/financiamiento, tipo, línea editorial en texto), curado, con procedencia visible.
-- G7. Digest diario **finito** ("lo que importa hoy"), no scroll infinito.
-- G8. Ranking en dos capas: tendencia calculada + personalización aprendida, explicable ("por qué ves esto") y con métricas visibles.
-- G9. Multimedia: videos de YouTube (RSS de canales) y publicaciones de Bluesky/Mastodon relacionadas con la historia.
-- G10. Importar OPML (p. ej. de Inoreader) y puntuar esas fuentes junto con las globales.
-- G11. Lectura limpia (sin AMP) de la nota completa.
-- G12. Clima por geolocalización (widget menor).
-- G13. Interfaz fluida y moderna, PWA.
-- G14. **Analítica de consumo**: registrar localmente qué lee, descarta y cuánto tiempo (fuente, región, tema, línea editorial) y mostrar "tu dieta informativa"; esa señal alimenta el ranking. Se calcula en la base de datos, sin enviar datos personales a ningún LLM.
-- G15. **Proveedor de IA intercambiable** (Gemini o DeepSeek) detrás de una interfaz común. La IA se limita a resumir y a extraer entidades/relaciones para el grafo; no necesita ser un modelo potente.
-- G16. **"Cómo llegamos aquí"**: para cada historia, una cadena de 3 a 5 antecedentes (noticias o eventos previos reales y enlazados), ordenados cronológicamente hasta la noticia actual, cada uno con una línea que explica su relación con el siguiente (causa, antecedente, reacción, escalada). Es la función central del producto.
+## 2. Goals
 
-## 3. No objetivos y anti-objetivos
+- G1. Group articles from multiple sources and languages into **stories**.
+- G2. Define "trending" in a measurable way that resists syndication (20 outlets republishing one wire story count as one source).
+- G3. Prioritize the **primary news item** (first publication and/or attributed to an agency) and show analysis and other sources afterwards.
+- G4. **Context per story** generated with free AI, with every claim linked to a source article.
+- G5. **Topic graph** (entities, events, relations) to see antecedents.
+- G6. **Descriptive editorial profile per source** (country, ownership/funding, type, editorial line in text), curated, with visible provenance.
+- G7. A **finite** daily digest ("what matters today"), not infinite scroll.
+- G8. Two-layer ranking: computed trend plus learned personalization, explainable ("why you see this") and with visible metrics.
+- G9. Media: YouTube videos (channel RSS) and Bluesky/Mastodon posts related to the story.
+- G10. Import OPML (e.g. from Inoreader) and score those sources alongside the global ones.
+- G11. Clean reading (no AMP) of the full article.
+- G12. Weather by geolocation (minor widget).
+- G13. A fluid, modern interface, as a PWA.
+- G14. **Consumption analytics**: record locally what the reader reads, discards and for how long (source, region, topic, editorial line) and show "your information diet"; that signal feeds the ranking. It is computed in the database, without sending personal data to any LLM.
+- G15. **Interchangeable AI provider** (Gemini or DeepSeek) behind a common interface. The AI is limited to summarizing and extracting entities/relations for the graph; it does not need to be a powerful model.
+- G16. **"How we got here"**: for each story, a chain of 3 to 5 antecedents (real, linked earlier news or events), ordered chronologically up to the current news, each with a line explaining its relation to the next (cause, precedent, reaction, escalation). This is the product's central feature.
 
-No objetivos: cuentas de usuario, pagos, app nativa, uso comercial, X/Twitter (no tiene lectura gratuita), contenido tras paywall.
+## 3. Non-goals and anti-goals
 
-Anti-objetivos (se considera fallo aunque "funcione"):
-- Un único puntaje izquierda-derecha de las fuentes.
-- Ranking que premie clickbait o volumen de republicación.
-- Contexto de IA sin fuente enlazada (si no hay sustento, se muestra "sin fuente", no se inventa).
-- Scroll infinito.
-- Republicar texto completo de terceros de forma pública y persistente.
+Non-goals: user accounts, payments, native app, commercial use, X/Twitter (no free read access), paywalled content.
 
-## 4. Restricciones
+Anti-goals (a failure even if it "works"):
+- A single left-right score for sources.
+- Ranking that rewards clickbait or republication volume.
+- AI context without a linked source (if there is no support, show "sin fuente", do not invent).
+- Infinite scroll.
+- Publicly and persistently republishing third-party full text.
 
-- Costo cero o casi cero: Gemini free tier, Open-Meteo (sin key), RSS, GDELT, hosting gratuito.
-- Las agencias no ofrecen RSS directo utilizable: Reuters cerró los suyos en 2020 y los de AP dejaron de funcionar en lectores en 2024. Por tanto "agencia primero" se define por datos (ver 6.2), no por feed directo.
-- Legal/copyright: el texto completo se extrae **a demanda del lector, de forma transitoria y sin almacenarlo**; lo persistido son metadatos, embeddings, resúmenes con citas y enlaces. Esta restricción pesa sobre el diseño del modo lectura.
-- Uso de IA acotado por cuota: toda generación con el LLM (Gemini o DeepSeek) ocurre en el worker (por historia, cacheada por hash de contenido), nunca por visita.
+## 4. Constraints
 
-## 5. Enfoques considerados
+- Zero or near-zero cost: Gemini free tier, Open-Meteo (no key), RSS, GDELT, free hosting.
+- Wire agencies do not offer usable direct RSS: Reuters shut theirs in 2020 and AP's stopped working in readers in 2024. So "agency first" is defined from data (see 6.2), not from a direct feed.
+- Legal/copyright: full text is extracted **on demand by the reader, transiently and without storing it**; what is persisted is metadata, embeddings, cited summaries and links. This constraint weighs on the design of reader mode.
+- AI use is bounded by quota: every LLM generation (Gemini or DeepSeek) happens in the worker (per story, cached by content hash), never per visit.
 
-- **A. Python + FastAPI + Postgres, worker de ingesta separado de la API** (elegido). Cubre backend, APIs y datos con el stack que ya domina; permite capas raw/limpio/enriquecido, idempotencia, CI y tests.
-- B. Cloudflare Workers + D1 + Cron (TypeScript): barato y siempre activo, pero parece más app web que ingeniería de datos y el extractor de artículos es más limitado.
-- C. Estilo warehouse (DuckDB/Parquet + modelos tipo dbt + API): lo más fuerte en datos, pero el producto queda en segundo plano.
+## 5. Approaches considered
 
-Elegido por Javier: **A**.
+- **A. Python + FastAPI + Postgres, ingestion worker separate from the API** (chosen). Covers backend, APIs and data with the stack he already masters; allows raw/clean/enriched layers, idempotency, CI and tests.
+- B. Cloudflare Workers + D1 + Cron (TypeScript): cheap and always on, but looks more like a web app than data engineering and the article extractor is more limited.
+- C. Warehouse style (DuckDB/Parquet + dbt-like models + API): strongest on data, but the product ends up in the background.
 
-## 6. Diseño
+Chosen by Javier: **A**.
 
-### 6.1 Arquitectura
+## 6. Design
 
-1. **Ingesta** (worker programado): lee el registro de fuentes y OPML; descarga RSS; guarda crudo (capa raw) con ETag/If-Modified-Since, reintentos con backoff y límites de tasa por dominio. Idempotente por URL canónica (se quita AMP y parámetros de tracking).
-2. **Normalización**: artículo limpio (título, fecha, fuente, idioma, URL canónica, extracto), detección de sindicación y de atribución a agencia ("según AFP", "(Reuters)", "AP").
-3. **Agrupación en historias**: embeddings multilingües + clustering incremental; la historia hereda hora de primera publicación y artículo primario.
-4. **Enriquecimiento (LLM intercambiable, en el worker)**: resumen de la historia y contexto con citas a artículos; extracción de entidades y relaciones. Cache por hash del conjunto de artículos. Un adaptador común permite usar Gemini (free tier) o DeepSeek (muy barato) según configuración; solo se envía contenido público de noticias, nunca datos de lectura del usuario. Los embeddings se calculan con un modelo multilingüe local en el worker (no dependen del proveedor de LLM).
-5. **Grafo**: entidades, eventos y relaciones en Postgres (tablas de nodos y aristas); GDELT como enriquecimiento opcional/relleno histórico, no como dependencia.
-6. **Ranking**: capa 1 tendencia = f(fuentes independientes, velocidad, recencia, calidad de fuente); capa 2 personalización = modelo simple (regresión logística o bandit) entrenado con clics, descartes y tiempo de lectura; evaluación offline y panel de métricas.
-7. **API** (FastAPI): historias, digest, grafo, fuentes, clima, importación OPML.
-8. **Front**: React + TypeScript (Vite), PWA.
+### 6.1 Architecture
 
-### 6.2 Reglas de datos clave
+1. **Ingestion** (scheduled worker): reads the source registry and OPML; downloads RSS; stores the raw layer with ETag/If-Modified-Since, retries with backoff and per-domain rate limits. Idempotent by canonical URL (AMP and tracking parameters are removed).
+2. **Normalization**: clean article (title, date, source, language, canonical URL, extract), detection of syndication and of agency attribution ("according to AFP", "(Reuters)", "AP").
+3. **Grouping into stories**: multilingual embeddings plus incremental clustering; the story inherits the first-publication time and the primary article.
+4. **Enrichment (interchangeable LLM, in the worker)**: story summary and context with citations to articles; entity and relation extraction. Cached by hash of the set of articles. A common adapter allows Gemini (free tier) or DeepSeek (very cheap) depending on configuration; only public news content is sent, never the user's reading data. Embeddings are computed with a local multilingual model in the worker (independent of the LLM provider).
+5. **Graph**: entities, events and relations in Postgres (node and edge tables); GDELT as optional enrichment/historical backfill, not a dependency.
+6. **Ranking**: layer 1 trend = f(independent sources, velocity, recency, source quality); layer 2 personalization = simple model (logistic regression or bandit) trained on clicks, discards and reading time; offline evaluation and a metrics dashboard.
+7. **API** (FastAPI): stories, digest, graph, sources, weather, OPML import.
+8. **Front end**: React + TypeScript (Vite), PWA.
 
-- Una historia cuenta fuentes **independientes**: artículos que republican el mismo cable se colapsan.
-- "Noticia primaria": el artículo más temprano del clúster, con preferencia por atribución a agencia o por fuentes de agencia/medios públicos.
-- Registro de fuentes (YAML versionado, 60–100 al inicio): país, idioma, tipo (agencia, estatal, público, privado, partidista, tabloide), propiedad/financiamiento, línea editorial en texto, calidad, procedencia de cada etiqueta. Gemini puede ayudar a redactar; Javier revisa. No se usan ratings de terceros por dependencia de licencias.
-- Multimedia: RSS de canales de YouTube y feeds de Bluesky/Mastodon, asociados a la historia por entidades y similitud.
+### 6.2 Key data rules
 
-### 6.2a Cómo se construye "Cómo llegamos aquí" (propuesta del diseñador)
+- A story counts **independent** sources: articles that republish the same wire story collapse into one.
+- "Primary news item": the earliest article of the cluster, preferring agency attribution or agency/public-media sources.
+- Source registry (versioned YAML, 60–100 to start): country, language, type (agency, state, public, private, partisan, tabloid), ownership/funding, editorial line in text, quality, provenance of each label. Gemini may help draft; Javier reviews. Third-party ratings are not used because of license dependencies.
+- Media: YouTube channel RSS and Bluesky/Mastodon feeds, associated with the story by entities and similarity.
 
-1. **Candidatos (sin IA):** para la historia actual, buscar artículos y eventos anteriores por entidades compartidas, cercanía temporal y similitud de embeddings, en la base propia y en archivos externos.
-2. **Selección (IA acotada):** el LLM recibe solo los candidatos recuperados y elige 3–5 que forman la cadena, con una línea por enlace y un tipo de relación. **No puede añadir nada que no esté entre los candidatos**; cada nodo apunta a un artículo o evento real.
-3. **Tope y final:** máximo 5 nodos; la interfaz muestra "fin del camino". Profundizar es una acción explícita del lector, no un scroll automático.
-4. **Honestidad:** las relaciones causales son inferidas por IA; se muestran etiquetadas como tales, con los artículos fuente a la vista. Si no hay antecedentes con sustento suficiente, se muestran menos nodos o ninguno.
-5. **Arranque en frío:** al iniciar, la base propia no tiene historia. Los antecedentes de semanas o meses atrás dependen de archivos externos (Guardian y NYT para archivo, GDELT, y a evaluar un portal de eventos tipo Wikipedia) y de un relleno inicial; las APIs gratuitas de noticias solo alcanzan entre 48 horas y un mes de historia.
-6. **Evaluación:** conjunto pequeño de historias etiquetadas a mano (¿la cadena propuesta es razonable?) y métricas de cobertura (porcentaje de historias con cadena sustentada).
+### 6.2a How "How we got here" is built (designer's proposal)
 
-### 6.2b APIs de noticias a integrar (revisión del 2026-12-07)
+1. **Candidates (no AI):** for the current story, look up earlier articles and events by shared entities, temporal proximity and embedding similarity, in the project's own database and in external archives.
+2. **Selection (bounded AI):** the LLM receives only the retrieved candidates and picks 3–5 that form the chain, with one line per link and a relation type. **It cannot add anything that is not among the candidates**; every node points to a real article or event.
+3. **Cap and end:** at most 5 nodes; the interface shows "end of the road". Going deeper is an explicit action by the reader, not an automatic scroll.
+4. **Honesty:** causal relations are inferred by AI; they are shown labelled as such, with the source articles in view. If there are no sufficiently supported antecedents, fewer nodes or none are shown.
+5. **Cold start:** at launch the project's own database has no history. Antecedents from weeks or months back depend on external archives (Guardian and NYT for archive, GDELT, and a Wikipedia-style events portal to be evaluated) and on an initial backfill; free news APIs only reach between 48 hours and one month of history.
+6. **Evaluation:** a small set of hand-labelled stories (is the proposed chain reasonable?) and coverage metrics (percentage of stories with a supported chain).
 
-Principio: **RSS es la columna vertebral de la frescura**; las APIs gratuitas de noticias aportan archivo, texto completo y señal global, no tiempo real.
+### 6.2b News APIs to integrate (review of 2026-12-07)
 
-- Integrar: **Guardian Open Platform** (500 llamadas/día, archivo completo y texto, clave gratuita; uso no comercial) y **NYT** (500/día) para contexto histórico y fuentes primarias de análisis; **GDELT** (sin clave) para señal global multilingüe y apoyo al grafo.
-- Opcionales: NewsData.io (200 créditos/día, 12 h de retraso, 48 h de historia) y GNews (100 solicitudes/día, 12 h de retraso, solo no comercial): sirven para descubrir cobertura, no para "ahora".
-- Descartadas: NewsAPI.org (el plan gratuito prohíbe staging y producción, incluso interno).
-- Limitación general: la mayoría de estas APIs devuelve solo titular y fragmento; el texto completo se obtiene a demanda desde la URL.
-- Cada integración queda detrás de un conector con la misma interfaz, con cuota y retraso declarados en configuración.
+Principle: **RSS is the backbone of freshness**; the free news APIs contribute archive, full text and global signal, not real time.
 
-### 6.3 Pantallas (borrador)
+- Integrate: **Guardian Open Platform** (500 calls/day, full archive and text, free key; noncommercial use) and **NYT** (500/day) for historical context and primary analysis sources; **GDELT** (no key) for multilingual global signal and graph support.
+- Optional: NewsData.io (200 credits/day, 12 h delay, 48 h of history) and GNews (100 requests/day, 12 h delay, noncommercial only): useful to discover coverage, not for "now".
+- Discarded: NewsAPI.org (the free plan forbids staging and production, even internal).
+- General limitation: most of these APIs return only a headline and a snippet; the full text is obtained on demand from the URL.
+- Each integration sits behind a connector with the same interface, with quota and delay declared in configuration.
 
-- **Hoy**: digest finito con las historias del día y un final claro.
-- **Historia**: noticia primaria arriba; luego análisis y otras fuentes con su perfil editorial; línea de tiempo y grafo de contexto; videos y publicaciones relacionadas.
-- **Fuentes**: registro con perfiles y procedencia; importar OPML.
-- **Modo lectura**: texto limpio a demanda, sin AMP.
-- Widget de clima por geolocalización (Open-Meteo).
+### 6.3 Screens (draft)
 
-## 7. Fases
+- **Today**: finite digest with the day's stories and a clear end.
+- **Story**: primary news item on top; then analysis and other sources with their editorial profile; timeline and context graph; related videos and posts.
+- **Sources**: registry with profiles and provenance; import OPML.
+- **Reader mode**: clean text on demand, no AMP.
+- Weather widget by geolocation (Open-Meteo).
 
-1. Núcleo: ingesta, normalización, historias, tendencia, resumen con citas, digest, API y front básico, despliegue, README con arquitectura.
-2. Grafo de contexto y línea de tiempo.
-3. Multimedia (YouTube, Bluesky/Mastodon).
-4. Personalización con ML y panel de métricas.
+## 7. Phases
 
-## 8. Calls del diseñador (por validar)
+1. Core: ingestion, normalization, stories, trend, cited summary, digest, API and basic front end, deployment, README with architecture.
+2. Context graph and timeline.
+3. Media (YouTube, Bluesky/Mastodon).
+4. ML personalization and metrics dashboard.
 
-- Hosting: Fly.io o Render + Postgres en Neon.
-- Front en React + Vite + TypeScript; PWA.
-- Clima con Open-Meteo (sin key).
-- Las keys de IA (Gemini o DeepSeek) viven solo en el backend; opcionalmente el usuario puede poner la suya en el navegador para preguntas bajo demanda.
-- Embeddings con un modelo multilingüe local; el LLM solo resume y extrae entidades.
-- Analítica de consumo local y panel "tu dieta informativa" (idea mía, no pedida textualmente).
-- El nombre en la interfaz: "NOW" con subtítulo "News of World".
-- Personalización inicial con un perfil anónimo local; se documenta como limitación que con pocos usuarios el modelo es una demostración.
+## 8. Designer's calls (to validate)
 
-## 8b. Repositorio público, licencia, auditoría y política de fuentes (2026-12-08)
+- Hosting: Fly.io or Render + Postgres on Neon.
+- Front end in React + Vite + TypeScript; PWA.
+- Weather with Open-Meteo (no key).
+- AI keys (Gemini or DeepSeek) live only in the backend; optionally the user may put their own in the browser for on-demand questions.
+- Embeddings with a local multilingual model; the LLM only summarizes and extracts entities.
+- Local consumption analytics and a "your information diet" panel (my idea, not literally requested).
+- The name in the interface: "NOW" with the subtitle "News of World".
+- Initial personalization with a local anonymous profile; it is documented as a limitation that with few users the model is a demonstration.
 
-**Propósito del repo:** portafolio público, no producto. Otras personas pueden leerlo, aprender y proponer mejoras; Javier lo mantiene con el tiempo. Debe estar protegido contra uso para monetizar su trabajo.
+## 8b. Public repository, license, audit and source policy (2026-12-08)
 
-- **Licencia (confirmada por Javier el 2026-12-08):** código bajo PolyForm Noncommercial 1.0.0 (source-available, no aprobada por la OSI; permite cualquier uso no comercial, incluido personal, educativo y de organizaciones sin fines de lucro). Documentación y registro de fuentes bajo CC BY-NC-SA 4.0. README que diga "source-available", no "open source". Aportes con DCO para poder hacer valer la licencia. Alternativa más laxa: PolyForm Shield (solo prohíbe productos competidores). No es asesoría legal.
-- **El repo no contiene texto de artículos de terceros**; solo metadatos, resúmenes con cita y enlaces.
-- **Auditoría automatizada (puertas en CI):** Lighthouse (rendimiento, accesibilidad, SEO), axe-core o pa11y (accesibilidad), Playwright (pruebas de extremo a extremo y capturas), escaneo de secretos (gitleaks) antes de publicar y en cada commit, auditoría de dependencias y de licencias compatibles con la elegida, linting y tipos. Una revisión de código asistida por IA como complemento, no como sustituto.
-- **Diseño no genérico:** se usa la skill de diseño frontend ya disponible más una guía "anti-genérico" a elegir; dirección de arte definida antes de escribir componentes (tipografía, color, densidad de lectura, movimiento).
-- **Política de acceso por fuente** en el registro (`access_policy`): `link_only` (solo enlace al sitio), `reader_transient` (modo lector a demanda, sin almacenar) o `reader_licensed` (fuentes con licencia abierta que permite republicar). Se respetan robots.txt y términos de cada sitio, y el README publica un contacto para retirar una fuente. Prioridad de fuentes: agencias y medios públicos, medios alternativos e independientes, blogs y publicaciones especializadas; las licencias abiertas se verifican una por una antes de habilitar `reader_licensed`.
+**Purpose of the repo:** public portfolio, not a product. Other people can read it, learn and propose improvements; Javier maintains it over time. It must be protected against use to monetize his work.
 
-## 8c. Estrategia de desarrollo
+- **License (confirmed by Javier on 2026-12-08):** code under PolyForm Noncommercial 1.0.0 (source-available, not OSI-approved; allows any noncommercial use, including personal, educational and nonprofit organizations). Documentation and source registry under CC BY-NC-SA 4.0. The README says "source-available", not "open source". Contributions under the DCO so the license can be enforced. A more permissive alternative: PolyForm Shield (only forbids competing products). This is not legal advice.
+- **The repo contains no third-party article text**; only metadata, cited summaries and links.
+- **Automated audit (CI gates):** Lighthouse (performance, accessibility, SEO), axe-core or pa11y (accessibility), Playwright (end-to-end tests and screenshots), secret scanning (gitleaks) before publishing and on every commit, dependency audit and license compatibility with the chosen one, linting and types. An AI-assisted code review as a complement, not a replacement.
+- **Non-generic design:** the already available frontend design skill is used plus an "anti-generic" guide to be chosen; art direction defined before writing components (typography, color, reading density, motion).
+- **Per-source access policy** in the registry (`access_policy`): `link_only` (link to the site only), `reader_transient` (on-demand reader mode, not stored) or `reader_licensed` (sources with an open license that allows republishing). Each site's robots.txt and terms are respected, and the README publishes a contact to remove a source. Source priority: agencies and public media, alternative and independent media, blogs and specialized publications; open licenses are verified one by one before enabling `reader_licensed`.
 
-Decidida con la skill `elegir-estrategia-desarrollo` (ver `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`): híbrido. SDD ligero y spec-anchored para contratos, datos y política legal; EDD (verificación primero) para las partes probabilísticas, con un set de evaluación etiquetado a mano como precondición de "Cómo llegamos aquí"; ODD orgánico como modo de trabajo diario con criterio escrito de "tarea grande" y un paso de riesgo hecho por alguien distinto del autor del cambio; interfaz exploratoria guiada por `DESIGN.md`. Primeros artefactos antes de código de producto: contratos mínimos, set de evaluación y `DESIGN.md`.
+## 8c. Development strategy
 
-## 9. Pendiente para el constructor
+Decided with the `elegir-estrategia-desarrollo` skill (see `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`): hybrid. Light, spec-anchored SDD for contracts, data and legal policy; EDD (verification first) for the probabilistic parts, with a hand-labelled evaluation set as a precondition for "How we got here"; organic ODD as the daily working mode with a written criterion for a "large task" and a risk step done by someone other than the change's author; exploratory interface guided by `DESIGN.md`. First artifacts before product code: minimal contracts, evaluation set and `DESIGN.md`.
 
-Elección de modelo de embeddings multilingüe, algoritmo exacto de clustering incremental, esquema detallado de tablas, estructura del repo, y lista inicial de fuentes.
+## 9. Pending for the builder
+
+Choice of multilingual embedding model, exact incremental clustering algorithm, detailed table schema, repository structure, and the initial list of sources.

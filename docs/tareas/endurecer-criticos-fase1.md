@@ -1,22 +1,24 @@
-# Corregir los hallazgos críticos de la revisión de riesgo (F1, F2, F3)
+# Fix the critical findings of the risk review (F1, F2, F3)
 
-Tarea grande según `CLAUDE.md` (ingesta, API pública, política de fuentes). Fuente: `docs/revisiones/fase1-riesgo.md`.
+A large task according to `CLAUDE.md` (ingestion, public API, source policy). Source: `docs/revisiones/fase1-riesgo.md`.
 
-## Spec textual del usuario
+(Original wording of the user quotes below was Spanish; translated here.)
 
-> "Corrige los hallazgos críticos primero" (Javier, 2026-12-08), tras la revisión de riesgo independiente.
-> "XavierDevx" (Javier), respondiendo cuál es su handle de GitHub; corrige el contacto del `USER_AGENT` de `ingest.py`.
+## User's literal spec
 
-## Alcance
+> "Fix the critical findings first" (Javier, 2026-12-08), after the independent risk review.
+> "XavierDevx" (Javier), answering what his GitHub handle is; fixes the contact in `ingest.py`'s `USER_AGENT`.
 
-- **F1** Un ítem o cabecera de feed no puede detener el ciclo: URL inválida o demasiado larga, fechas absurdas, `Retry-After` no finito, error inesperado por fuente o por artículo.
-- **F2** SSRF: el worker no pide direcciones no públicas, ni directas, ni por redirección, ni en formas numéricas alternativas.
-- **F3** `POST /sources/opml` requiere token de administrador (desactivado si no hay token configurado) y tiene tope de feeds por petición.
+## Scope
 
-Fuera de alcance (importantes y menores, F4 a F18): quedan abiertos en el informe.
+- **F1** A feed item or header cannot stop the cycle: invalid or overlong URL, absurd dates, non-finite `Retry-After`, unexpected error per source or per article.
+- **F2** SSRF: the worker does not request non-public addresses, whether directly, through redirects, or in alternative numeric forms.
+- **F3** `POST /sources/opml` requires an admin token (disabled if no token is configured) and caps the number of feeds per request.
 
-## Ampliación (2026-12-09)
+Out of scope (important and minor, F4 to F18): left open in the report.
 
-> "Siempre corrige todo primero antes de encomendarte en una nueva tarea." (Javier)
+## Extension (2026-12-09)
 
-Alcance ampliado a todos los hallazgos abiertos: F4 a F18 y N1 a N5. Estado y límites aceptados en la sección "Estado de corrección" de `docs/revisiones/fase1-riesgo.md`.
+> "Always fix everything first before taking on a new task." (Javier)
+
+Scope extended to all open findings: F4 to F18 and N1 to N5. Status and accepted limits are in the "Estado de corrección" (fix status) section of `docs/revisiones/fase1-riesgo.md`.

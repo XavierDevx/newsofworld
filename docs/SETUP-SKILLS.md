@@ -1,67 +1,67 @@
-# Skills de diseño: instalación y revisión
+# Design skills: installation and review
 
-Objetivo: una interfaz limpia y no genérica. Se instalan **desde Claude Code**, después de revisarlas. Información verificada el 2026-12-08 en el README de cada repositorio.
+Goal: a clean, non-generic interface. These are installed **from Claude Code**, after reviewing them. Information verified on 2026-12-08 against each repository's README.
 
-## 0. Antes de instalar cualquier skill de terceros
+## 0. Before installing any third-party skill
 
-Una skill es texto que Claude seguirá, y algunas traen scripts que se ejecutan en tu máquina. La cantidad de estrellas no es garantía.
+A skill is text that Claude will follow, and some ship scripts that run on your machine. Star count is not a guarantee.
 
-- Lee el manifiesto del plugin (`.claude-plugin/`) y los `SKILL.md`.
-- Lee los scripts que se ejecutan (`scripts/`, `install.sh`).
-- Revisa la licencia (ambas son MIT).
-- Prefiere la instalación como plugin: se actualiza y se desinstala con el gestor de plugins.
-- Después de instalar o actualizar, **inicia una sesión nueva**: las skills se cargan al comenzar.
+- Read the plugin manifest (`.claude-plugin/`) and the `SKILL.md` files.
+- Read the scripts that run (`scripts/`, `install.sh`).
+- Check the license (both are MIT).
+- Prefer installing as a plugin: it updates and uninstalls through the plugin manager.
+- After installing or updating, **start a new session**: skills load at session start.
 
-## 1. taste-skill (dirección de arte y revisión en navegador)
+## 1. taste-skill (art direction and in-browser review)
 
-Repositorio: https://github.com/Leonxlnx/taste-skill · Licencia MIT.
+Repository: https://github.com/Leonxlnx/taste-skill · MIT license.
 
-Dentro de Claude Code:
+Inside Claude Code:
 
 ```
 /plugin marketplace add Leonxlnx/taste-skill
 /plugin install taste-skill@taste-skill
 ```
 
-- Actualizar: `/plugin update`.
-- Queda con el prefijo `taste-skill:`, por lo que no choca con otras skills.
-- Requisitos: **Node 22 o superior** y Chrome, Edge o Chromium (si el navegador está en otra ruta, define `CHROME_PATH`). ffmpeg es opcional.
-- No requiere API keys. Las fotos, íconos y fuentes extra necesitan red.
-- Alternativa no específica de Claude: `npx skills add https://github.com/Leonxlnx/taste-skill --skill "design-taste-frontend"`.
-- Desde un clon: `./install.sh` crea un enlace simbólico a Claude Code (y se actualiza con `git pull`).
+- Update: `/plugin update`.
+- It is namespaced with the `taste-skill:` prefix, so it does not collide with other skills.
+- Requirements: **Node 22 or later** and Chrome, Edge or Chromium (if the browser is at another path, set `CHROME_PATH`). ffmpeg is optional.
+- No API keys needed. Photos, icons and extra fonts need network access.
+- Alternative not specific to Claude: `npx skills add https://github.com/Leonxlnx/taste-skill --skill "design-taste-frontend"`.
+- From a clone: `./install.sh` creates a symlink into Claude Code (and updates with `git pull`).
 
-## 2. anti-slop (filtro contra UI y texto genéricos)
+## 2. anti-slop (filter against generic UI and copy)
 
-Repositorio: https://github.com/miqdadbadjuber/anti-slop · Licencia MIT.
+Repository: https://github.com/miqdadbadjuber/anti-slop · MIT license.
 
-Dentro de Claude Code:
+Inside Claude Code:
 
 ```
 /plugin marketplace add https://github.com/miqdadbadjuber/anti-slop
 /plugin install antislop@anti-slop
 ```
 
-- Alternativa recomendada por su README: `npx antislop-ai` (pregunta qué skills instalar y dónde).
-- **Ojo:** `npx antislop` (sin `-ai`) es **otro paquete**, no este proyecto.
-- Trae seis skills: `antislop` (núcleo, siempre cargada), `antislop-ui`, `antislop-copywriting`, `antislop-human`, `antislop-layoutmobile` y `antislop-code`.
-- Es un **filtro, no una guía de estilo**: para una interfaz que se va a publicar, necesita un `DESIGN.md` con la dirección. Por eso en este proyecto el `DESIGN.md` va antes de escribir componentes.
-- No se actualiza sola; los plugins se actualizan con su gestor.
+- Alternative recommended by its README: `npx antislop-ai` (asks which skills to install and where).
+- **Careful:** `npx antislop` (without `-ai`) is a **different package**, not this project.
+- It ships six skills: `antislop` (core, always loaded), `antislop-ui`, `antislop-copywriting`, `antislop-human`, `antislop-layoutmobile` and `antislop-code`.
+- It is a **filter, not a style guide**: for an interface that will be published it needs a `DESIGN.md` with the direction. That is why in this project `DESIGN.md` comes before writing components.
+- It does not update itself; plugins update through their manager.
 
-## 3. Ya disponible
+## 3. Already available
 
-- `frontend-design`: guía para decisiones visuales intencionales, no plantillas por defecto. Si no la tienes en Claude Code, instala el plugin correspondiente.
+- `frontend-design`: guidance for intentional visual decisions rather than default templates. If you do not have it in Claude Code, install the corresponding plugin.
 
-## 4. Opcional, para evaluar después
+## 4. Optional, to evaluate later
 
-- `plugin87/ux-ui-agent-skills` (https://github.com/plugin87/ux-ui-agent-skills, MIT): tokens de diseño y puertas de accesibilidad WCAG que hacen fallar el build. Sirve para la auditoría más que para el estilo.
+- `plugin87/ux-ui-agent-skills` (https://github.com/plugin87/ux-ui-agent-skills, MIT): design tokens and WCAG accessibility gates that fail the build. Useful for auditing more than for styling.
 
-## 5. Auditoría del sitio (herramientas estándar para el CI)
+## 5. Site audit (standard CI tools)
 
-No son skills; son herramientas que se corren en el pipeline:
+These are not skills; they are tools that run in the pipeline:
 
-- Lighthouse: rendimiento, accesibilidad, SEO.
-- axe-core o pa11y: accesibilidad.
-- Playwright: pruebas de extremo a extremo y capturas.
-- gitleaks: secretos, antes de publicar y en cada commit.
-- Auditoría de dependencias y de licencias compatibles con PolyForm Noncommercial.
-- Una revisión de código asistida por IA como complemento, no como sustituto.
+- Lighthouse: performance, accessibility, SEO.
+- axe-core or pa11y: accessibility.
+- Playwright: end-to-end tests and screenshots.
+- gitleaks: secrets, before publishing and on every commit.
+- Dependency audit and license compatibility with PolyForm Noncommercial.
+- An AI-assisted code review as a complement, not a replacement.

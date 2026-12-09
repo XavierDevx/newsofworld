@@ -1,8 +1,8 @@
-# Set de evaluación de agrupación
+# Clustering evaluation set
 
-1. Corre ingesta contra feeds reales y luego `python backend/scripts/export_candidates.py 100`.
-2. Abre `eval/candidates.csv` y llena `story_label` (mismo número = misma historia; deja vacío lo que no sirva). Se necesitan al menos 60 artículos etiquetados.
-3. Guarda el resultado como `eval/clustering_labeled.csv`.
-4. Corre `pytest -m eval` (usa el modelo multilingüe real; requiere acceso a Hugging Face).
+1. Run ingestion against real feeds, then `python backend/scripts/export_candidates.py 100`.
+2. Open `eval/candidates.csv` and fill in `story_label` (same number = same story; leave blank what is not useful). At least 60 labelled articles are needed.
+3. Save the result as `eval/clustering_labeled.csv`.
+4. Run `pytest -m eval` (uses the real multilingual model; needs access to Hugging Face).
 
-Los titulares y extractos de terceros en estos CSV son datos de evaluación: **no los publiques en el repo** (el CSV etiquetado está en `.gitignore`).
+The third-party headlines and extracts in these CSVs are evaluation data: **do not publish them in the repository** (the labelled CSV is in `.gitignore`).

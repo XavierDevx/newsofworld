@@ -1,39 +1,36 @@
-# Traspaso a Claude Code (2026-12-08)
+# Handoff (historical, written 2026-12-08; status updated 2026-12-09)
 
-Estado: **Tareas 1 a 7 del plan terminadas** en la rama `fase-1-nucleo` (8 commits sobre `main`). `make check` pasa (53 pruebas, 1 omitida, 1 deseleccionada). Falta desde la **Tarea 8** en adelante.
+> This note was written when Tasks 1 to 7 were done. Tasks 8 and 9 and the risk-review fixes have since been completed; see `CLAUDE.md` for the current status and `docs/revisiones/ledger-fase1.md` for per-task decisions.
 
-Plan: `docs/superpowers/plans/2026-12-08-now-fase1-nucleo.md`. Diseño: `docs/superpowers/specs/2026-12-07-now-design.md`. Registro de decisiones (rulings) por tarea: `docs/revisiones/ledger-fase1.md`. Léelo antes de seguir: las firmas reales difieren un poco del plan y están anotadas ahí.
+State then: **Tasks 1 to 7 of the plan finished** on branch `fase-1-nucleo`. Remaining: **Task 10** onwards.
 
-## Cómo retomar
+Plan: `docs/superpowers/plans/2026-12-08-now-fase1-nucleo.md`. Design: `docs/superpowers/specs/2026-12-07-now-design.md`. Per-task decision log (rulings): `docs/revisiones/ledger-fase1.md`. Read it before continuing: the real signatures differ a little from the plan and are noted there.
+
+## How to resume
 
 ```bash
 git checkout fase-1-nucleo
-docker compose up -d db                       # Postgres con pgvector (en esta sesión se usó Postgres 16 local)
-cd backend && uv venv .venv && uv pip install -e ".[dev,ml]"
-make -C .. check
+docker compose up -d db                       # Postgres with pgvector (a local Postgres 16 was used in the sandbox)
+cd backend && uv venv .venv && uv pip install -e ".[dev,ml]" && cd ..
+make check
 ```
 
-Pruebas que aquí no se pudieron correr (el sandbox no llega a Hugging Face): `pytest -m ml` (modelo multilingüe real) y `pytest -m eval` (necesita `eval/clustering_labeled.csv`).
+Tests that could not be run in the sandbox (it cannot reach Hugging Face): `pytest -m ml` (real multilingual model) and `pytest -m eval` (needs `eval/clustering_labeled.csv`).
 
-## Modo de trabajo (decidido por Javier)
+## Working mode (decided by Javier)
 
-- Ejecución nativa: Sonnet implementa todo en una sesión; Haiku para pruebas; **la revisión final de toda la rama la hace Opus** (usar `review-package` y pasar el "Review Focus" del plan).
-- TDD estricto (prueba que falla, luego código), un commit por tarea, ledger actualizado.
-- No armar planes ni soluciones no pedidas: preguntar.
+- Native execution: Sonnet implements everything in one session; Haiku for tests; **the final review of the whole branch is done by Opus**.
+- Strict TDD (failing test, then code), one commit per task, ledger updated.
+- Do not build plans or solutions that were not asked for: ask.
 
-## Pendiente
+## Pending
 
-1. **Tarea 8** API, modo lector y OPML. **Tarea 9** worker y ciclo e2e, más el paso de riesgo por un revisor distinto del autor.
-2. **Tarea 6, parte que falta (requiere a Javier):** etiquetar ≥ 60 artículos (`backend/scripts/export_candidates.py`, `eval/README.md`), ajustar el umbral 0.78 y correr `pytest -m ml` y `pytest -m eval` con el modelo real. `SentenceTransformerEmbedder` está escrito pero **nunca se ejecutó**.
-3. **Tarea 10** `DESIGN.md`: Javier elige la dirección de arte antes de cualquier componente. Skills de diseño: `docs/SETUP-SKILLS.md`.
-4. **Tareas 11 y 12:** front, CI de Playwright/axe/Lighthouse, despliegue (Fly.io o Render + Neon; cuentas las crea Javier).
+1. **Task 6, missing part (needs Javier):** label at least 60 articles (`backend/scripts/export_candidates.py`, `eval/README.md`), tune the 0.78 threshold and run `pytest -m ml` and `pytest -m eval` with the real model. `SentenceTransformerEmbedder` is written but **has never been run**.
+2. **Task 10** `DESIGN.md`: Javier chooses the art direction before any component. Design skills: `docs/SETUP-SKILLS.md`.
+3. **Tasks 11 and 12:** front end, Playwright/axe/Lighthouse CI, deployment (Fly.io or Render + Neon; Javier creates the accounts).
 
-## No verificado (tratar como riesgo)
+## Not verified (treat as risk)
 
-- Adaptadores de Gemini y DeepSeek: solo probados con respuestas simuladas; endpoints, modelos por defecto (`gemini-2.0-flash`, `deepseek-chat`) y formatos sin comprobar con llamadas reales.
-- 16 fuentes en `sources/sources.yaml`: URLs de feed sin verificar en vivo; todas `link_only`; no hay fuentes chilenas todavía (Javier debe curarlas).
-- Puerta de licencias en CI solo falla con AGPL; endurecer con lista de permitidas.
-
-## Primer mensaje sugerido para Claude Code
-
-> Lee `CLAUDE.md`, `docs/HANDOFF.md` y `docs/revisiones/ledger-fase1.md`. Las Tareas 1 a 7 del plan ya están hechas y commiteadas en la rama `fase-1-nucleo`; no las rehagas. Usa superpowers:executing-plans (ejecución nativa) para continuar desde la Tarea 8, con TDD, y deja la revisión final de la rama a Opus. Antes de empezar corre `make check` y dime el resultado.
+- Gemini and DeepSeek adapters: only tested with simulated responses; endpoints, default models (`gemini-2.0-flash`, `deepseek-chat`) and formats not checked with real calls.
+- 16 sources in `sources/sources.yaml`: feed URLs not verified live; all `link_only`; there are no Chilean sources yet (Javier must curate them).
+- The CI license gate only fails on AGPL; tighten it with an allow-list.
