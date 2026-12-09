@@ -1434,7 +1434,7 @@ test.describe("weather in the header", () => {
     for (const lang of ["English", "Español"]) {
       await page.goto("/settings");
       await page.locator("fieldset").first().getByLabel(lang).check();
-      for (const [width, wide] of [[1440, true], [1024, true], [800, true], [769, true], [768, false], [700, false], [577, false], [576, false], [390, false], [360, false]] as const) {
+      for (const [width, wide] of [[1920, true], [1440, true], [1280, true], [1024, true], [1023, false], [800, false], [768, false], [700, false], [577, false], [576, false], [390, false], [360, false]] as const) {
         await page.setViewportSize({ width, height: 700 });
         await page.goto("/digest");
         await expect(page.locator(".header .weather .range")).toHaveCount(1);
@@ -1448,9 +1448,13 @@ test.describe("weather in the header", () => {
         const box = await visible.boundingBox();
         expect(box!.height).toBeGreaterThanOrEqual(44);
         expect(box!.x + box!.width, `${width}px ${lang}: inside the window`).toBeLessThanOrEqual(width);
+        // the content stays inside the header's own width, which is the reading column's below 64 rem
+        const inner = await page.locator(".header-inner").boundingBox();
+        expect(box!.x + box!.width, `${width}px ${lang}: inside the header's own width`).toBeLessThanOrEqual(inner!.x + inner!.width);
         if (wide) {
           // the theme button is still at the right edge and nothing overlaps it
           const theme = await page.locator(".header .theme-button").boundingBox();
+          expect(theme!.x + theme!.width, `${width}px ${lang}: theme button inside the header`).toBeLessThanOrEqual(inner!.x + inner!.width);
           expect(box!.x + box!.width, `${width}px ${lang}: left of the theme button`).toBeLessThanOrEqual(theme!.x + 1);
           const nav = await page.locator(".header .nav").boundingBox();
           expect(nav!.x + nav!.width, `${width}px ${lang}: right of the links`).toBeLessThanOrEqual(box!.x + 1);

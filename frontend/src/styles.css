@@ -855,7 +855,7 @@ legend {
   text-overflow: ellipsis;
 }
 
-/* in the header the city gives way first: seven rem keeps one row from 48 rem in both languages */
+/* in the header the city gives way first (from 64 rem, where there is room for seven rem of it in both languages) */
 .at-header .city {
   max-width: 7rem;
 }
@@ -915,15 +915,24 @@ legend {
   background: var(--sunken);
 }
 
-/* the header holds the weather from 48 rem: below that the links, the logo and a city do not fit one row */
-@media (max-width: 48rem) {
+/* the header holds the weather from 64 rem: below that the header is the width of the reading column
+   (36 rem), where the logo, the links, a city and the theme button do not fit one row */
+@media (max-width: 63.99rem) {
   .at-header {
     display: none;
   }
 
+  /* the strip lines up with the page column under it: its icon where the text starts */
   .weather-strip {
     display: block;
-    padding: 0 0.75rem 0 0.5rem;
+    max-width: 36rem;
+    width: 100%;
+    margin: 0 auto;
+    padding: 0 1rem;
+  }
+
+  .weather-strip .weather {
+    margin-left: -0.625rem;
   }
 
 }
