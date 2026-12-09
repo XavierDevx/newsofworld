@@ -26,11 +26,11 @@ Tests that could not be run in the sandbox (it cannot reach Hugging Face): `pyte
 ## Pending
 
 1. **Task 6, missing part (needs Javier):** label at least 60 articles (`backend/scripts/export_candidates.py`, `eval/README.md`), tune the 0.78 threshold and run `pytest -m ml` and `pytest -m eval` with the real model. `SentenceTransformerEmbedder` is written but **has never been run**.
-2. **Task 10** `DESIGN.md`: Javier chooses the art direction before any component. Design skills: `docs/SETUP-SKILLS.md`.
+2. ~~**Task 10** `DESIGN.md`~~ **approved 2026-12-09.** Left over: the logo (SVG wordmark, constraints in DESIGN.md section 10); the language of summaries (Spanish news with Spanish summaries means the worker writing both: a large task, needs `docs/tasks/` first). Design skills: `docs/SETUP-SKILLS.md`.
 3. **Tasks 11 and 12:** front end, Playwright/axe/Lighthouse CI, deployment (Fly.io or Render + Neon; Javier creates the accounts).
 
 ## Not verified (treat as risk)
 
-- Gemini and DeepSeek adapters: only tested with simulated responses; endpoints, default models (`gemini-2.0-flash`, `deepseek-chat`) and formats not checked with real calls.
+- Gemini and DeepSeek adapters: only tested with simulated responses; endpoints, default model of DeepSeek (`deepseek-chat`; Gemini has no default, `NOW_LLM_MODEL` is required) and formats not checked with real calls.
 - 16 sources in `sources/sources.yaml`: feed URLs not verified live; all `link_only`; there are no Chilean sources yet (Javier must curate them).
 - The CI license gate only fails on AGPL; tighten it with an allow-list.

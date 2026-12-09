@@ -1,6 +1,6 @@
 # DESIGN.md: art direction for NOW
 
-**Status: proposal, pending Javier's approval.** Task 10 of the plan: no component is written until this file is approved. The decisions that come from Javier are marked **(Javier)**; everything else is a proposal built on them and can be changed.
+**Status: approved by Javier on 2026-12-09.** Task 10 of the plan is closed; Task 11 (the minimal front end) builds from this file. The decisions that come from Javier are marked **(Javier)**; the rest were proposed and approved by him. A change to this file is a deliberate act, recorded in its commit message.
 
 ## 1. Direction
 
@@ -18,7 +18,7 @@ Principles:
 
 ## 2. Colour **(Javier: two palettes, cream and grey)**
 
-Two palettes, switched by `prefers-color-scheme` with a manual override (system, light, dark). Tokens are named by role, never by colour, so a component never says "cream".
+Two palettes, chosen **only by the system setting** (`prefers-color-scheme`); there is no theme control in the interface **(Javier)**. Tokens are named by role, never by colour, so a component never says "cream".
 
 ### 2.1 Light: Crema
 
@@ -39,7 +39,7 @@ Two palettes, switched by `prefers-color-scheme` with a manual override (system,
 
 ### 2.2 Dark: Grises
 
-Neutral greys with no colour cast, and no pure black: black on a bright phone screen is harsher than the page it replaces.
+**(Javier: varied greys.)** The dark palette is a ladder of several greys, one per layer and role (`base`, `surface`, `sunken`, `border`, `border-strong` and three text tones), not one grey. Neutral greys with no colour cast, and no pure black: black on a bright phone screen is harsher than the page it replaces.
 
 | Token | Hex | Role |
 |---|---|---|
@@ -140,7 +140,7 @@ Story page:
 - Spacing on a 4 px base; the vertical rhythm between list items is 24 px, inside an item 8 px.
 - Tap targets 44 px at least; the list item is one target (the whole headline block).
 - No images in lists. A story has no thumbnail; the product reads text.
-- Header: Digest, Stories, Sources, and a theme control. Nothing else.
+- Header: Digest, Stories, Sources, Settings. Nothing else. Settings is a page, not a menu (section 9.1).
 
 ## 5. Components (the vocabulary the front end is allowed)
 
@@ -175,7 +175,7 @@ Not taken: heavy acrylic, reveal gradients that follow the pointer, depth shadow
 
 ## 7. Motion
 
-Only motion that answers a person's action: a menu opening, a row taking its pressed tone, the theme changing. 120 to 160 ms, easing `cubic-bezier(0.1, 0.9, 0.2, 1)` (Fluent's decelerate). No entrance animations, no scroll effects, no parallax. `prefers-reduced-motion` removes all of it.
+Only motion that answers a person's action: a menu opening, a row taking its pressed tone, the palette following a change of the system theme. 120 to 160 ms, easing `cubic-bezier(0.1, 0.9, 0.2, 1)` (Fluent's decelerate). No entrance animations, no scroll effects, no parallax. `prefers-reduced-motion` removes all of it.
 
 ## 8. Quality floor
 
@@ -189,6 +189,17 @@ Only motion that answers a person's action: a menu opening, a row taking its pre
 
 Sentence case, plain verbs, specific. Name things as people understand them ("sources", "stories", "digest"), not as the system builds them. An action keeps its name through the flow. No exclamation marks, no sales language, no arrows appended to links, no "WORD — fragment" labels, no meta strings joined with middle dots (use a comma: "5 independent sources, 2 hours ago").
 
+### 9.1 Language **(Javier)**
+
+Two independent settings, both on the Settings page, both stored on the device (no account):
+
+- **Interface language:** English or Spanish. It changes every label, message and date format, and nothing else.
+- **News languages:** English, Spanish, or both. It decides which articles and stories are shown, **whatever the interface language is**: someone can read the interface in Spanish and receive English news, or the reverse.
+
+Rules for the front end: every translated string comes from one catalogue per language (no copy inside components); each headline, summary and claim carries a `lang` attribute with the language of that text, so a screen reader pronounces it correctly and the browser picks hyphenation and a fallback face; the default interface language follows the browser, the default news languages are both. Spanish copy follows the same voice rules (sentence case, plain verbs). Source Serif 4 covers both languages; a headline in another script (for example Japanese or Arabic, which the clustering can bring into a story) falls back to the system face through its `lang`.
+
+**Consequence not decided here:** the summaries are written by the worker in English today, and what a person reads is never sent to an LLM, so Spanish summaries cannot be produced on request. Showing Spanish news with Spanish summaries means the worker writing both (more LLM calls, a schema and API change). That is a large task and needs its own document in `docs/tasks/` before it is built; until then a Spanish reader gets Spanish headlines and English summaries, and the interface says so.
+
 ## 10. Logo constraints (for the logo that follows this file)
 
 A wordmark first: **NOW** set in the reading serif or drawn to match it, single colour, so it works in `text` on cream and in `text` on grey with no variant. An optional small mark must hold up at 16 px (favicon). No gradient, no globe, no newspaper clichés. Delivered as SVG. Its licence is stated separately from the code and documentation licences.
@@ -201,12 +212,12 @@ A wordmark first: **NOW** set in the reading serif or drawn to match it, single 
 - A tracked all-caps label above every heading; numbered markers on content that is not a sequence.
 - Stock photography, illustration, emoji as icons.
 
-## 12. Open decisions for Javier
+## 12. Decisions (all approved by Javier, 2026-12-09)
 
-1. **Cream and grey as proposed?** The hex values are mine; the brief fixed only "cream" and "greys". Say if the cream should be warmer or paler, or the grey darker.
-2. **Accent colour:** slate blue (proposed), or a different single accent, or none (links only underlined, in `text`).
-3. **Reading serif:** Source Serif 4 (proposed). Instapaper itself leans on Georgia-like faces; a system serif would mean nothing to download but looks different per device.
-4. **Language of the interface:** English like the repository, or Spanish, or switchable. This changes copy and font coverage, not the design.
-5. **Manual theme control:** keep it in the header (proposed) or follow the system setting only.
+1. **Palettes:** cream for the light mode; varied greys for the dark mode.
+2. **Accent:** desaturated slate blue, the only colour.
+3. **Reading serif:** Source Serif 4, self-hosted.
+4. **Language:** interface language selectable (English or Spanish), independent of the news languages (English, Spanish, or both), section 9.1.
+5. **Theme:** follows the system; no manual control.
 
-When these are settled, the file moves to **Status: approved** and Task 11 (the minimal PWA front end) can start from it.
+Open, outside this file: the language of the summaries (end of section 9.1) needs a task document before any work on it.
