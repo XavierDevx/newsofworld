@@ -88,6 +88,7 @@ Configuration is read from the environment:
 | `NOW_LLM_MODEL` | override the provider's default model | provider default |
 | `NOW_EMBEDDER` | `minilm` (multilingual model, needs `.[ml]`) or `hash` (offline character trigrams, tests only, not cross-lingual) | `minilm` |
 | `NOW_ADMIN_TOKEN` | bearer token for `POST /sources/opml`; unset disables the endpoint | none |
+| `NOW_TRUSTED_PROXY_HOPS` | number of reverse proxies in front of the API; `X-Forwarded-For` is only trusted with a value above 0 | `0` |
 | `NOW_DOMAIN_INTERVAL_S` | minimum seconds between requests to one domain | `1.0` |
 | `NOW_ENRICH_LIMIT` | maximum stories summarized per cycle | `30` |
 
