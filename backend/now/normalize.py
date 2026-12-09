@@ -25,6 +25,10 @@ AGENCIES = (
     "Kyodo",
     "TASS",
     "Anadolu",
+    "Europa Press",  # Spain
+    "Prensa Latina",  # Cuba
+    "Lusa",  # Portugal
+    "Agência Brasil",  # Brazil
 )
 _NAMES = "|".join(AGENCIES + tuple(a.upper() for a in AGENCIES))  # names are case-sensitive
 CREDIT_WINDOW = 100  # a "según AFP" / "by AP" credit only counts at the head of the text

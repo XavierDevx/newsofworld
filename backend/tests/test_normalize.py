@@ -16,6 +16,13 @@ from tests.helpers import make_source
         ("LONDON (Reuters) - Prices rose.", "Reuters"),
         ("Fuerte sismo en la costa, según AFP", "AFP"),
         ("WASHINGTON (AP) — The senate voted.", "AP"),
+        ("MADRID, 9 (EUROPA PRESS).- El Gobierno aprobó el decreto.", "Europa Press"),
+        ("Brasília (Agência Brasil) - O governo anunciou", "Agência Brasil"),
+        ("LISBOA, 9 (LUSA) - O Governo aprovou", "Lusa"),
+        ("LA HABANA (Prensa Latina) - La isla recibió", "Prensa Latina"),
+        ("El presidente dijo, según Europa Press, que votará", "Europa Press"),
+        ("La Lusa es una playa de Galicia", None),  # a name in running text is not a credit
+        ("Prensa Latina fue fundada en 1959 en La Habana", None),
         ("texto sin agencia", None),
         ("The apple harvest was strong", None),
         ("Map of capital cities", None),
