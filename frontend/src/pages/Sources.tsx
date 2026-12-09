@@ -29,7 +29,7 @@ export function SourcesPage() {
       </div>
       <Show state={state} retry={reload}>
         {(data) => (
-          <div>
+          <div className="profiles">
             {data.sources.map((source) => (
               <section className="profile" key={source.id} aria-labelledby={`h-${source.id}`}>
                 <h2 id={source.id}>

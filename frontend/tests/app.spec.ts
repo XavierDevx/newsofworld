@@ -79,6 +79,65 @@ test("an empty section says so, and the row is in the interface language", async
   await expect(page.getByRole("link", { name: /Quake hits the coast/ }).first()).toBeVisible();
 });
 
+test.describe("screen width", () => {
+  const seven = { "/digest": () => ({ status: 200, body: { stories: [1, 2, 3, 4, 5, 6, 7].map((i) => card(i, false)), end: true } }) };
+  const boxes = (page: import("@playwright/test").Page, selector: string) =>
+    page.locator(selector).evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, right: r.right })));
+  const overflow = (page: import("@playwright/test").Page) =>
+    page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+  test("a phone keeps one column, a laptop two, a wide screen three", async ({ page }) => {
+    await mockApi(page, seven);
+    for (const [width, columns] of [[390, 1], [1280, 2], [1920, 3]] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      await expect(page.locator(".items > li")).toHaveCount(7);
+      const rows = await boxes(page, ".items > li");
+      expect(new Set(rows.map((r) => Math.round(r.x))).size, `${width}px`).toBe(columns);
+      expect(await overflow(page), `${width}px overflow`).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test("the story keeps its reading column and puts the sources beside it on a wide screen, in the same document order", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/story/1");
+    const claims = page.getByTestId("claims");
+    const panel = page.locator(".panel");
+    await expect(panel).toBeVisible();
+    const [c, p] = [await claims.boundingBox(), await panel.boundingBox()];
+    expect(p!.x).toBeGreaterThan(c!.x + c!.width); // beside, not below
+    expect(c!.width).toBeLessThanOrEqual(38 * 16 + 1); // the reading measure survives
+    const claimsFirst = await page.evaluate(() => {
+      const a = document.querySelector("[data-testid=claims]")!;
+      const b = document.querySelector(".panel")!;
+      return Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(claimsFirst).toBe(true); // screen readers still get the claims before their sources
+    await page.setViewportSize({ width: 390, height: 900 });
+    const [c2, p2] = [await claims.boundingBox(), await panel.boundingBox()];
+    expect(p2!.y).toBeGreaterThan(c2!.y + c2!.height - 1); // a phone stacks them
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("reading pages keep the measure on a wide screen", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 900 });
+    for (const path of ["/settings", "/read?url=https%3A%2F%2Fnews.example%2F3"]) {
+      await page.goto(path);
+      const box = await page.locator("main").boundingBox();
+      expect(box!.width, path).toBeLessThanOrEqual(36 * 16 + 1);
+    }
+  });
+
+  test("the sources are in columns on a wide screen", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/sources");
+    await expect(page.locator(".profile")).toHaveCount(4); // loaded before measuring
+    const rows = await boxes(page, ".profile");
+    expect(new Set(rows.map((r) => Math.round(r.x))).size).toBe(3);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+});
+
 test("every claim links to a source article or says no source", async ({ page }) => {
   await page.goto("/story/1");
   const claims = page.getByTestId("claims").locator("p.read");

@@ -222,6 +222,11 @@ a:hover {
   margin-top: 1.5rem;
 }
 
+/* the story header and its claims are one block: same flow inside as the page has */
+.story-top > * + * {
+  margin-top: 1.5rem;
+}
+
 /* spacing helpers: styles live in this sheet, not inline, so the CSP can stay strict about style-src */
 .gap-above {
   margin-top: 1rem;
@@ -499,5 +504,86 @@ legend {
   }
   .nav a {
     padding: 0 0.5rem;
+  }
+}
+
+/* A wide screen (DESIGN.md 4): lists in columns, the story's sources beside the claims. Reading
+   pages (the reader, settings) keep the measure. The order in the document does not change. */
+@media (min-width: 64rem) {
+  .header-inner[data-layout],
+  .page[data-layout] {
+    max-width: 72rem;
+  }
+
+  .page[data-layout="list"] .items {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 3rem;
+  }
+
+  /* a grid has no "next sibling" row: every item closes with its own hairline */
+  .page[data-layout="list"] .items > li + li {
+    border-top: 0;
+  }
+
+  .page[data-layout="list"] .items > li {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .page[data-layout="list"] .profiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem 3rem;
+  }
+
+  .page[data-layout="list"] .profile {
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+    margin-top: 0;
+  }
+
+  .page[data-layout="list"] .profile + .profile {
+    margin-top: 0;
+  }
+
+  .page[data-layout="list"] .end {
+    grid-column: 1 / -1;
+  }
+
+  .page[data-layout="story"] {
+    display: grid;
+    grid-template-columns: minmax(0, 38rem) minmax(16rem, 1fr);
+    column-gap: 3rem;
+    align-items: start;
+  }
+
+  .page[data-layout="story"] > .story-top {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .page[data-layout="story"] > .panel {
+    grid-column: 2;
+    grid-row: 1;
+    margin-top: 0;
+    position: sticky;
+    top: 5rem;
+  }
+
+  .page[data-layout="story"] > .section {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
+@media (min-width: 90rem) {
+  .header-inner[data-layout="list"],
+  .page[data-layout="list"] {
+    max-width: 86rem;
+  }
+
+  .page[data-layout="list"] .items,
+  .page[data-layout="list"] .profiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

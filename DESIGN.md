@@ -106,7 +106,12 @@ Scale (ratio about 1.2, in `rem`, so the reader's font-size setting is respected
 
 ## 4. Layout
 
-Mobile first (it ships as a PWA). The same single column from a phone to a desktop; on a wide screen the column stays centred at its measure and the rest is empty `base`. The emptiness is deliberate.
+Mobile first (it ships as a PWA). A phone has one column. **On a wide screen (amended 2026-12-09 at Javier's request: the single centred column left the desktop mostly empty; Javier to confirm the form):** the lists use the width and the reading pages keep their measure.
+
+- From 64 rem (1024 px): the page is up to 72 rem wide; the Digest and Stories lists and the Sources profiles are in two columns, with a hairline under every item; a story is its claims in a 38 rem reading column with the Sources panel beside it (sticky below the header). From 90 rem (1440 px): the lists and profiles are in three columns, up to 86 rem.
+- The reading measure is not given up: claims stay at 38 rem at most, and the reader and Settings stay at 36 rem, centred, at every width.
+- The order in the document never changes (claims, then their sources, then other coverage): only the placement does, so a screen reader and the keyboard order are the same as on a phone.
+- Lists read left to right, then down: the ranking is by row. There is no master-detail pane and no cards.
 
 ```
 ┌────────────────────────────────────────┐
@@ -227,5 +232,6 @@ A wordmark first: **NOW** set in the reading serif or drawn to match it, single 
 4. **Language:** interface language selectable (English or Spanish), independent of the news languages (English, Spanish, or both), section 9.1.
 5. **Theme:** follows the system; no manual control.
 6. **Section filter** (Task 13, 2026-12-09): the row of 5.8; Javier to confirm the form.
+7. **Wide screens** (2026-12-09, Javier's request): columns for lists and profiles, the story's sources beside its claims, reading pages keep the measure (section 4). This reverses the original "the emptiness is deliberate"; Javier to confirm the form.
 
 Open, outside this file: the language of the summaries (end of section 9.1) needs a task document before any work on it.

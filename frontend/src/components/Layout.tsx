@@ -19,16 +19,24 @@ function RouteChange() {
   return null;
 }
 
+/** Lists and the story use a wide screen (see DESIGN.md 4); reading and settings keep the reading measure. */
+function layoutOf(pathname: string): "list" | "story" | undefined {
+  if (pathname === "/" || pathname === "/stories" || pathname === "/sources") return "list";
+  if (pathname.startsWith("/story/")) return "story";
+  return undefined;
+}
+
 export function Layout() {
   const { t } = useI18n();
   const { pathname, search } = useLocation();
+  const layout = layoutOf(pathname);
   return (
     <>
       <a className="skip" href="#content">
         {t("skip")}
       </a>
       <header className="header">
-        <div className="header-inner">
+        <div className="header-inner" data-layout={layout}>
           <Link className="logo" to="/" aria-label="NOW">
             <Logo />
           </Link>
@@ -43,7 +51,7 @@ export function Layout() {
         </div>
       </header>
       <RouteChange />
-      <main id="content" className="page" tabIndex={-1}>
+      <main id="content" className="page" tabIndex={-1} data-layout={layout}>
         <ErrorBoundary key={pathname + search}>
           <Outlet />
         </ErrorBoundary>
