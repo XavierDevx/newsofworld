@@ -3,12 +3,13 @@
 # Feeds: 15 of the first 16 answered in the first worker run on GitHub Actions (2026-12-09; un-news
 # answered 404 there, 200 from a laptop); the 66 added in Task 13 answered HTTP 200 with a feed when Javier
 # checked them from his computer, and none of the 66 has been fetched from the runner yet (some hosts
-# may refuse GitHub's addresses: a routine, report-only failure).
+# may refuse GitHub's addresses: a routine, report-only failure). The 10 sports feeds of Task 14
+# (2026-12-09) were checked the same way (scripts/check_feeds.sh, HTTP 200, https, a feed).
 # Provenance: every profile is an agent draft from general knowledge, pending review by Javier.
 # Several outlets of one owner are separate entries on purpose (different brands and newsrooms), but a
 # second-language edition of an outlet already listed (BBC Mundo, France 24 en español, UN News en español,
-# Buenos Aires Times, the Perfil edition in English) is left out: a translation has different text, so
-# it would count as an independent origin. Brands of one owner that may share material (Euronews and
+# Buenos Aires Times, the Perfil edition in English, ESPN Deportes, a Spanish edition of ESPN) is left out:
+# a translation has different text, so it would count as an independent origin. Brands of one owner that may share material (Euronews and
 # Africanews; RFI and France 24) stay separate and count as separate origins: an accepted limit.
 sources:
 - id: bbc-world
@@ -915,3 +916,113 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.politico.eu/feed/
+- id: espn-us
+  name: ESPN
+  country: US
+  language: en
+  type: specialized
+  ownership: US sports media company (majority owner to be verified)
+  editorial_line: Sports news, results and analysis.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.espn.com/espn/rss/news
+- id: as-es
+  name: AS (Spain)
+  country: ES
+  language: es
+  type: specialized
+  ownership: Privately owned Spanish sports daily (PRISA group)
+  editorial_line: Sports news, football above all.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://as.com/rss/tags/ultimas_noticias.xml
+- id: marca
+  name: Marca
+  country: ES
+  language: es
+  type: specialized
+  ownership: Privately owned Spanish sports daily (Unidad Editorial group; parent company to be verified)
+  editorial_line: Sports news, football above all.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://e00-marca.uecdn.es/rss/portada.xml
+- id: mundo-deportivo
+  name: Mundo Deportivo
+  country: ES
+  language: es
+  type: specialized
+  ownership: Privately owned Spanish sports daily based in Barcelona (owner to be verified)
+  editorial_line: Sports news, football above all.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.mundodeportivo.com/rss/home.xml
+- id: ole
+  name: Olé
+  country: AR
+  language: es
+  type: specialized
+  ownership: Privately owned Argentine sports daily (Grupo Clarín; owner to be verified)
+  editorial_line: Sports news, football above all.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.ole.com.ar/rss/ultimas-noticias/
+- id: infobae-deportes
+  name: Infobae Deportes
+  country: AR
+  language: es
+  type: specialized
+  ownership: Sports section of Infobae, an Argentine digital outlet (ownership to be verified)
+  editorial_line: Sports news from a general-interest outlet.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.infobae.com/arc/outboundfeeds/rss/category/deportes/
+- id: globo-esporte
+  name: Globo Esporte
+  country: BR
+  language: pt
+  type: specialized
+  ownership: Privately owned (Grupo Globo, Brazil)
+  editorial_line: Sports news, football above all, from the largest Brazilian media group.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://ge.globo.com/rss/ge/
+- id: bbc-sport
+  name: BBC Sport
+  country: GB
+  language: en
+  type: public
+  ownership: Public broadcaster funded by the licence fee
+  editorial_line: Sports news and results; bound by an institutional impartiality charter.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://feeds.bbci.co.uk/sport/rss.xml
+- id: guardian-sport
+  name: The Guardian (Sport)
+  country: GB
+  language: en
+  type: private
+  ownership: Owned by Guardian Media Group, controlled by the Scott Trust
+  editorial_line: Sports news and analysis; funded by readers and donations.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.theguardian.com/sport/rss
+- id: sky-sports
+  name: Sky Sports
+  country: GB
+  language: en
+  type: specialized
+  ownership: Sports news site of the pay-TV broadcaster Sky (owner to be verified)
+  editorial_line: Sports news and results.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.skysports.com/rss/12040
