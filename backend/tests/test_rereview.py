@@ -443,7 +443,7 @@ def test_reading_stops_at_the_end_of_the_stream_instead_of_buffering_trailing_by
 
     start = time.monotonic()
     assert read_body(chunks(), "gzip", 10_000, start + 5) == b"hello"
-    assert consumed == 0 and time.monotonic() - start < 1.0
+    assert consumed <= 1 and time.monotonic() - start < 1.0  # one chunk is peeked for a next member
 
 
 @pytest.mark.parametrize(
@@ -535,3 +535,144 @@ def test_similarity_search_matches_comparing_every_pair() -> None:
                 )
             )
         assert trend.independent_source_count(rows) == naive(rows), trial
+
+
+# ---- fourth verification round (W1-W4) ----
+
+
+def _members(*bodies: bytes) -> list[bytes]:
+    import gzip
+
+    return [gzip.compress(b) for b in bodies]
+
+
+def test_gzip_members_split_at_chunk_boundaries_are_all_read() -> None:
+    from now.netguard import read_body
+
+    deadline = time.monotonic() + 5
+    two = _members(b"AAAA", b"BBBB")
+    assert read_body(iter(two), "gzip", 1000, deadline) == b"AAAABBBB"
+    joined = b"".join(two)
+    assert read_body(iter([joined]), "gzip", 1000, deadline) == b"AAAABBBB"
+    for cut in range(1, len(joined)):  # every possible split of the two-member body
+        assert read_body(iter([joined[:cut], joined[cut:]]), "gzip", 1000, deadline) == b"AAAABBBB"
+    byte_by_byte = [joined[i : i + 1] for i in range(len(joined))]
+    assert read_body(iter(byte_by_byte), "gzip", 1000, deadline) == b"AAAABBBB"
+
+
+def test_gzip_trailing_junk_after_last_member_is_ignored() -> None:
+    from now.netguard import read_body
+
+    deadline = time.monotonic() + 5
+    one = _members(b"AAAA")[0]
+    assert read_body(iter([one, b"junk" * 10]), "gzip", 1000, deadline) == b"AAAA"
+    assert read_body(iter([one + b"\x1f"]), "gzip", 1000, deadline) == b"AAAA"
+    assert read_body(iter([one, b"\x1f", b"zz"]), "gzip", 1000, deadline) == b"AAAA"
+
+
+def test_truncated_second_gzip_member_is_rejected() -> None:
+    from now.netguard import BodyUndecodable, read_body
+
+    first, second = _members(b"AAAA", b"B" * 500)
+    with pytest.raises(BodyUndecodable):
+        read_body(iter([first, second[:-5]]), "gzip", 10_000, time.monotonic() + 5)
+
+
+def test_many_empty_gzip_members_are_refused() -> None:
+    from now.netguard import BodyUndecodable, read_body
+
+    empties = _members(b"")[0] * 500
+    with pytest.raises(BodyUndecodable, match="members"):
+        read_body(iter([empties]), "gzip", 1000, time.monotonic() + 5)
+
+
+def test_only_empty_chunks_hit_the_deadline() -> None:
+    from now.netguard import BodyTimeout, read_body
+
+    def empties():  # type: ignore[no-untyped-def]
+        while True:
+            yield b""
+
+    for enc in ("gzip", "deflate", ""):
+        with pytest.raises(BodyTimeout):
+            read_body(empties(), enc, 1000, time.monotonic() + 0.3)
+
+
+@pytest.mark.parametrize(
+    "text,agency",
+    [
+        ("Washington (AFP) - El presidente dijo", "AFP"),
+        ("París (AFP) - El gobierno", "AFP"),
+        ("Berlin (dpa) - Die Regierung", "DPA"),
+        ("Berlín (dpa) - El gobierno", "DPA"),
+        ("Berlin/Washington (dpa) - Die", "DPA"),
+        ("PARÍS, 8 dic 2026 (AFP) - El", "AFP"),
+        ("PARIS, Dec 8, 2026 (AFP) - The", "AFP"),
+        ("Madrid, 8 de diciembre (EFE).- El", "EFE"),
+        ("Bogotá, 8 dic. (EFE).- El", "EFE"),
+        ("MADRID, lunes 8 dic (EFE).- El", "EFE"),
+        ("MADRID, 8 (EFE).- El", "EFE"),
+        ("Nueva York, EE.UU., 8 dic (EFE).- El", "EFE"),
+        ("São Paulo, 8 dic (EFE).- El", "EFE"),
+        ("SÃO PAULO (AP) — El", "AP"),
+        ("ZÜRICH, Dec 8 (Reuters) - The", "Reuters"),
+        ("WASHINGTON/NEW YORK, Dec 8 (Reuters) - The", "Reuters"),
+        ("NEW YORK/LONDON (Reuters) - The", "Reuters"),
+        ("Dec 8 (Reuters) - The", "Reuters"),
+        ("BANGKOK, Thailand (AP) — The", "AP"),
+        ("MOSCOW, December 8. /TASS/. Russian", "TASS"),
+        ("MOSCOW, December 8 /TASS/. Russian", "TASS"),
+        ("Ankara, Türkiye (AA) - Turkish", "Anadolu"),
+        ("MADRID (EFE) .- El", "EFE"),
+        ("ST. LOUIS (AP) — The", "AP"),
+    ],
+)
+def test_real_datelines_of_the_fourth_round_are_detected(text: str, agency: str) -> None:
+    from now.normalize import detect_agency
+
+    assert detect_agency(text) == agency
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Advanced Placement (AP) - exam dates",
+        "Alcoholics Anonymous (AA): weekly meeting",
+        "The Automobile Association (AA) - Britain",
+        "Revenue rose (TASS)",
+        "Cuenta (AA)",
+        "Sources say that Reuters (AP) - maybe",
+    ],
+)
+def test_mixed_case_multiword_phrases_are_still_not_datelines(text: str) -> None:
+    from now.normalize import detect_agency
+
+    assert detect_agency(text) is None
+
+
+@pytest.mark.parametrize("filler", [" ", "A ", "A.", "A,", "(", "(AP", "/", "A/", "é", "\n"])
+def test_dateline_has_no_redos(filler: str) -> None:
+    from now.normalize import detect_agency
+
+    for prefix in ("WASHINGTON", "City, 12", "Dec 8", ""):
+        start = time.perf_counter()
+        detect_agency(prefix + filler * 100_000)
+        assert time.perf_counter() - start < 1.0
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '[x](javascript:alert(1) "t")',
+        "[x](javascript:alert((1)))",
+        "[" + "a" * 201 + "](javascript:alert(1))",
+        "[x](" + "a" * 501 + ")",
+        "[x [y]](javascript:alert(1))",
+        "[x](data:text/html;base64,AAAA)",
+    ],
+)
+def test_claim_text_never_keeps_a_markdown_link_or_script_scheme(text: str) -> None:
+    from now.llm import _claim_text
+
+    out = _claim_text(text).lower()
+    assert "](" not in out and "javascript:" not in out and "data:" not in out

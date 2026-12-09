@@ -110,6 +110,7 @@ _URL = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
 
 _TAG = re.compile(r"</?[A-Za-z!][^<>]*>")
 _MD_LINK = re.compile(r"\[([^\]\[]{0,200})\]\((?:[^()\s]|\([^()\s]*\)){0,500}\)")
+_SCHEME = re.compile(r"(?:javascript|vbscript|data)\s*:", re.IGNORECASE)
 _CLAIM_SCAN_MAX = 4 * MAX_CLAIM_CHARS  # regexes only ever see a bounded prefix
 
 
@@ -118,6 +119,8 @@ def _claim_text(text: str) -> str:
     repeating an extract could carry markup into a client that renders it; the front end must
     still escape, this is a second layer. Input is cut first so every pattern is cheap."""
     text = _MD_LINK.sub(r"\1", text[:_CLAIM_SCAN_MAX])
+    # a link too long for the bounded pattern must not survive as a link: no "](" and no script scheme
+    text = _SCHEME.sub("", text.replace("](", " "))
     text = _TAG.sub(" ", _URL.sub("", text)).replace("<", "").replace(">", "")
     return " ".join(text.split())[:MAX_CLAIM_CHARS].strip()
 

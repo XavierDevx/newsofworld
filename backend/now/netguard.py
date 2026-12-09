@@ -96,18 +96,25 @@ def _decoder_for(enc: str, head: bytes) -> "zlib._Decompress | None":
     raise BodyUndecodable("unsupported content-encoding")
 
 
-def _regroup_head(raw_chunks: Iterable[bytes], need: int) -> Iterator[bytes]:
+def _regroup_head(raw_chunks: Iterable[bytes], need: int, deadline_at: float) -> Iterator[bytes]:
     """Merge the first chunks until `need` bytes are available (or the body ends), so the
-    deflate flavour is decided on real bytes even if the server sent them one at a time."""
+    deflate flavour is decided on real bytes even if the server sent them one at a time.
+    The deadline is checked on every chunk, empty ones included."""
     buffered = b""
     it = iter(raw_chunks)
     for chunk in it:
+        if time.monotonic() > deadline_at:
+            raise BodyTimeout
         buffered += chunk
         if len(buffered) >= need:
             break
     if buffered:
         yield buffered
     yield from it
+
+
+MAX_GZIP_MEMBERS = 100  # a feed is one member; many empty members would only burn CPU
+_GZIP_MAGIC = b"\x1f\x8b"
 
 
 def read_body(
@@ -122,24 +129,41 @@ def read_body(
     is bounded by the per-read timeout, so the worst overshoot is one read timeout.
 
     A compressed body that ends before its stream does is rejected (truncated). gzip members
-    are concatenated; when a stream ends, reading stops unless the next bytes are another
-    gzip member (so trailing junk is never buffered). The `deflate` flavour (zlib-wrapped or
+    are concatenated, also when a member ends exactly at a chunk boundary: the next bytes
+    decide whether another member follows. When a stream ends and nothing continues it,
+    reading stops, so trailing junk is never buffered. The `deflate` flavour (zlib-wrapped or
     raw) is chosen from the first two bytes; there is no retry path."""
     enc = encoding.strip().lower()
     if enc not in ("", "identity", "gzip", "x-gzip", "deflate"):
         raise BodyUndecodable("unsupported content-encoding")
+    multi = enc in ("gzip", "x-gzip")
     out: list[bytes] = []
     total = 0
     decoder: zlib._Decompress | None = None
     chosen = False
     got_input = False
     stream_done = False
-    for raw in _regroup_head(raw_chunks, 2 if enc == "deflate" else 1):
+    between = False  # a gzip member just ended: the next two bytes decide if another starts
+    lead = b""
+    members = 1
+    for raw in _regroup_head(raw_chunks, 2 if enc == "deflate" else 1, deadline_at):
         pending = raw
         while pending:
             if time.monotonic() > deadline_at:
                 raise BodyTimeout
             got_input = True
+            if between:
+                pending, lead = lead + pending, b""
+                if len(pending) < 2 and pending == _GZIP_MAGIC[: len(pending)]:
+                    lead, pending = pending, b""  # possibly half a magic number: wait
+                    break
+                if pending[:2] != _GZIP_MAGIC:
+                    pending, stream_done = b"", True
+                    break
+                members += 1
+                if members > MAX_GZIP_MEMBERS:
+                    raise BodyUndecodable("too many gzip members")
+                decoder, between = _decoder_for(enc, pending), False
             if not chosen:
                 decoder, chosen = _decoder_for(enc, pending), True
             if decoder is None:
@@ -150,9 +174,8 @@ def read_body(
                 except zlib.error as exc:
                     raise BodyUndecodable("corrupt body") from exc
                 if decoder.eof:
-                    rest = decoder.unused_data
-                    if enc != "deflate" and rest[:2] == b"\x1f\x8b":
-                        pending, decoder = rest, _decoder_for(enc, rest)
+                    if multi:
+                        pending, between = decoder.unused_data, True
                     else:
                         pending, stream_done = b"", True
                 else:

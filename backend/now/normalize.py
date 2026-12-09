@@ -33,17 +33,29 @@ AGENCIES = (
 _NAMES = "|".join(AGENCIES + tuple(a.upper() for a in AGENCIES))  # names are case-sensitive
 CREDIT_WINDOW = 100  # a "según AFP" / "by AP" credit only counts at the head of the text
 # Datelines open the text: "LONDON (Reuters) - ...", "MADRID (EFE).- ...", "Berlín, 8 dic (dpa) - ...",
-# "NEW YORK (AP) _ ...", "MOSCOW, December 8 /TASS/. ...", or a bare "(Reuters) - ...". The place is
-# ALL CAPS or "City, <date>", so a sentence such as "Advanced Placement (AP) - exam" or an acronym
-# ending a headline is not a credit. Agency names are case-insensitive here only ("dpa").
+# "NEW YORK (AP) _ ...", "MOSCOW, December 8. /TASS/. ...", "Washington (AFP) - ..." or a bare
+# "(Reuters) - ...". The place is ALL CAPS, a single capitalised word, or "City[, Country], <date>", so
+# a sentence such as "Advanced Placement (AP) - exam" or an acronym ending a headline is not a credit.
+# Agency names are case-insensitive here only ("dpa"). Every part is bounded and the match is anchored.
+_UP = "A-ZÀ-ÖØ-Þ"
+_LET = "A-Za-zÀ-ÖØ-öø-ÿ"
+_WORD = rf"[{_UP}][{_LET}'’-]{{1,30}}"
+_COUNTRY = rf"[{_UP}][{_LET}.'’ -]{{1,30}}"
+_DAYNUM = r"\d{1,2}"
+_DATE = (
+    rf"(?:(?:[{_LET}]{{3,10}}\.?\s+)?{_DAYNUM}(?:\s+(?:de\s+)?[{_LET}]{{3,10}}\.?)?(?:,?\s+(?:de\s+)?\d{{4}})?"
+    rf"|[{_LET}]{{3,10}}\.?\s+{_DAYNUM}(?:,?\s+\d{{4}})?)"
+)
+_MONTH_DATE = rf"(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|ene|abr|ago|dic)[{_LET}]{{0,8}}\.?\s+{_DAYNUM}"
 _PLACE = (
-    r"(?:[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ .'’-]{1,40}"
-    r"|[A-Za-zÁÉÍÓÚÑáéíóúñ .'’-]{1,30},\s*(?:\d{1,2}\s+\w{3,10}|\w{3,10}\s+\d{1,2}))"
+    rf"(?:[{_UP}][{_LET} .'’/-]{{1,40}},\s*(?:{_COUNTRY},\s*)?{_DATE}"
+    rf"|(?:[{_UP}][{_UP} .'’/-]{{1,40}}|{_WORD}(?:/{_WORD})*)(?:,\s*{_COUNTRY})?"
+    rf"|{_MONTH_DATE})"
 )
 _DATELINE_NAMES = _NAMES + "|AA"  # AA (Anadolu) is only safe inside a full dateline
 _DATELINE = re.compile(
-    rf"^\s*(?:{_PLACE},?\s*)?\((?P<a>(?i:{_DATELINE_NAMES}))\)(?:\.?\s*[-–—_]|\s*:)"
-    rf"|^\s*(?:{_PLACE}\s*)?/(?P<b>(?i:{_DATELINE_NAMES}))/\s*[.:\-–—_]"
+    rf"^\s*(?:{_PLACE}[\s,]*)?\((?P<a>(?i:{_DATELINE_NAMES}))\)(?:[\s.]*[-–—_]|\s*:)"
+    rf"|^\s*(?:{_PLACE}[\s.]*)?/(?P<b>(?i:{_DATELINE_NAMES}))/\s*[.:\-–—_]"
 )
 _CREDIT = re.compile(
     rf"(?i:según|segun|via|by|source:|con información de)\s+(?P<a>{_NAMES})(?![A-Za-z])"
