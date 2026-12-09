@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from now.db import DEFAULT_URL
+from now.db import DEFAULT_URL, url_from_env
 
 MIN_ADMIN_TOKEN_CHARS = 16
 DEFAULT_SOURCES = Path(__file__).resolve().parents[2] / "sources" / "sources.yaml"
@@ -28,7 +28,7 @@ class Settings:
                 f"NOW_ADMIN_TOKEN must have at least {MIN_ADMIN_TOKEN_CHARS} characters"
             )
         return cls(
-            database_url=env.get("DATABASE_URL", DEFAULT_URL),
+            database_url=url_from_env(env) or DEFAULT_URL,
             sources_path=Path(env.get("NOW_SOURCES", str(DEFAULT_SOURCES))),
             domain_interval_s=float(env.get("NOW_DOMAIN_INTERVAL_S", "1.0")),
             enrich_limit=int(env.get("NOW_ENRICH_LIMIT", "30")),

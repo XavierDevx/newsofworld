@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from now.cluster import assign_pending, embed_pending
 from now.config import Settings, quiet_http_loggers
-from now.db import get_engine
+from now.db import get_engine, url_from_env
 from now.enrich import enrich_story
 from now.ingest import USER_AGENT, DomainLimiter, ingest_sources
 from now.llm import LLMProvider, provider_from_env
@@ -214,7 +214,7 @@ def main() -> int:
         print(str(exc), file=sys.stderr)
         return 2
     # no fallback to a local default here: an unset CI secret arrives as an empty string
-    if not os.environ.get("DATABASE_URL", "").strip():
+    if url_from_env(os.environ) is None:
         print("missing environment variable DATABASE_URL", file=sys.stderr)
         return 2
     try:
