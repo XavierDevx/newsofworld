@@ -1,11 +1,11 @@
-# Licencia de la documentación y los datos
+# License for documentation and data
 
-La documentación (`docs/`, `README.md`, `CONTRIBUTING.md`) y el registro de fuentes con sus perfiles editoriales están bajo **Creative Commons Atribución-NoComercial-CompartirIgual 4.0 Internacional (CC BY-NC-SA 4.0)**.
+The documentation (`docs/`, `README.md`, `CONTRIBUTING.md`) and the source registry with its editorial profiles are licensed under **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)**.
 
-Texto legal: https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+Legal text: https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
 
-Atribución sugerida: "NOW: News of World, por Javier Ignacio Pastén Salinas (https://github.com/XavaDevx), CC BY-NC-SA 4.0".
+Suggested attribution: "NOW: News of World, by Javier Ignacio Pastén Salinas (https://github.com/XavierDevx), CC BY-NC-SA 4.0".
 
-El **código** tiene una licencia distinta: ver `LICENSE` (PolyForm Noncommercial 1.0.0).
+The **code** is under a different license: see `LICENSE` (PolyForm Noncommercial 1.0.0).
 
-Los artículos, titulares y contenidos de terceros a los que enlaza el proyecto **no** están cubiertos por estas licencias y pertenecen a sus autores.
+Articles, headlines and third-party content that the project links to are **not** covered by these licenses and belong to their authors.

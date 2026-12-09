@@ -1,35 +1,152 @@
 # NOW: News of World
 
-Un lugar para entender el contexto de las noticias, no solo leerlas. Para cada historia, NOW muestra de 3 a 5 antecedentes que explican cómo se llegó a ella, con fuentes de agencias, medios públicos, medios alternativos y publicaciones especializadas, y con el perfil editorial de cada una a la vista.
+[![CI](https://github.com/XavierDevx/newsofworld/actions/workflows/ci.yml/badge.svg)](https://github.com/XavierDevx/newsofworld/actions/workflows/ci.yml)
+[![License: PolyForm Noncommercial](https://img.shields.io/badge/code-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE)
+[![Docs: CC BY-NC-SA 4.0](https://img.shields.io/badge/docs%20%26%20data-CC%20BY--NC--SA%204.0-lightgrey)](LICENSE-DOCS.md)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](backend/pyproject.toml)
+[![Status](https://img.shields.io/badge/status-phase%201%20in%20progress-orange)](#status-and-roadmap)
 
-**Estado:** diseño aprobado (2026-12-08). Sin código todavía. Falta el plan de implementación.
+**A place to understand the context of the news, not just read it.**
 
-Proyecto de portafolio, no un producto. Orientado a ingeniería de datos, uso de APIs y backend, desarrollado con IA.
+NOW groups articles from many outlets and languages into *stories*, ranks them by how many **independent** sources report them, and summarizes each story with an LLM where **every claim links to a real article**, or is shown as "unsupported". Each source carries a descriptive editorial profile (ownership, type, editorial line) with its provenance, and there is never a single left-right score.
 
-## Qué hay en esta carpeta
+The guiding idea: a piece of news is not only what happened today but **how we got here**. For each story NOW will show a bounded path of 3 to 5 real, linked antecedents, with an explicit "end of the road" instead of an infinite scroll.
 
-| Ruta | Contenido |
-|---|---|
-| `docs/superpowers/specs/2026-12-07-now-design.md` | Diseño completo (objetivos, arquitectura, fases, decisiones) |
-| `docs/SETUP-SKILLS.md` | Cómo instalar las skills de diseño no genérico y revisarlas antes |
-| `.claude/skills/elegir-estrategia-desarrollo/` | Skill que decide entre SDD, ODD orgánico, EDD, TDD o exploratoria; incluye el caso NOW |
-| `CLAUDE.md` | Contexto e invariantes para Claude Code |
-| `LICENSE`, `LICENSE-DOCS.md`, `CONTRIBUTING.md` | Licencia y reglas de aportes |
+> NOW is a **portfolio project, not a product**, aimed at data engineering, API integration and backend work, built in collaboration with AI. It is *source-available*, not open source: see [License](#license).
 
-## Licencia
+## About
 
-Código bajo **PolyForm Noncommercial 1.0.0**: se puede usar, estudiar, modificar y compartir para fines no comerciales. **Es source-available, no open source** en el sentido de la OSI. Documentación y registro de fuentes bajo CC BY-NC-SA 4.0 (ver `LICENSE-DOCS.md`). Esto no es asesoría legal.
+Existing news tools each miss something. Google News ranks low-quality sources highly, Feedly has a good interface but charges for AI, Inoreader accumulates more feeds than anyone can read, and AMP pages get in the way. NOW is an attempt at the opposite: free AI to summarize and interpret, global reach without ideological bias but with the editorial stance of each source in plain view, and priority for wire-agency reporting.
 
-## Contenido de terceros
+What the backend does today (Phase 1):
 
-Este repositorio no contiene el texto de artículos de terceros. Solo guarda metadatos, resúmenes con cita y enlaces. El modo lector extrae el texto a demanda y no lo almacena. Si eres responsable de una fuente y quieres que la retiremos, abre un issue.
+- **Ingests RSS/Atom** from a curated, versioned source registry, idempotently by canonical URL, with ETag / `If-Modified-Since`, retry with backoff, per-domain rate limits and per-source failure isolation.
+- **Normalizes** articles: language detection, AMP and tracking-parameter stripping, wire-agency attribution (`(Reuters)`, `according to AFP`) and syndication fingerprints.
+- **Clusters** articles into stories with multilingual embeddings (`paraphrase-multilingual-MiniLM-L12-v2`, local) and incremental clustering on pgvector.
+- **Counts independent sources**: twenty outlets republishing one wire story count as one source.
+- **Scores trend** with a documented formula (independent sources, velocity, recency, source quality).
+- **Summarizes with cited claims** through an interchangeable LLM adapter (Gemini or DeepSeek). The model can only cite articles it was shown; anything uncited or citing something else is labelled "sin fuente" (no source). Summaries are cached by content hash, and the LLM is only ever called by the worker.
+- **Serves a read API**: a finite daily digest with an explicit end marker, story detail with source profiles, the source registry, OPML import and an on-demand reader mode.
 
-## Desarrollo local
+## Architecture
 
-```bash
-docker compose up -d db                      # Postgres con pgvector
-cd backend && uv venv .venv && uv pip install -e ".[dev]"
-make -C .. check                             # ruff, mypy, pytest, pip-audit, licencias
+```mermaid
+flowchart LR
+    R[(Source registry<br/>YAML)] --> W
+    F[RSS / Atom feeds] -->|guarded fetch| W[Worker cycle]
+    W --> N[Normalize] --> E[Embed] --> C[Cluster] --> S[Summarize<br/>cited, cached]
+    W <--> DB[(PostgreSQL<br/>+ pgvector)]
+    S -->|only the worker<br/>calls the LLM| L{{Gemini / DeepSeek}}
+    DB --> A[FastAPI<br/>read API]
+    A --> U[Digest · Story · Sources · Reader]
+    A -.->|on demand,<br/>never stored| P[Publisher page]
 ```
 
-Las pruebas usan `DATABASE_URL` (por defecto `postgresql+psycopg://now:now@localhost:5432/now_test`).
+- The **worker** (`python -m now.worker`) runs one full cycle and is separate from the **API**, which only reads. A PostgreSQL advisory lock allows one cycle at a time and is checked between stages.
+- The **source registry** (`sources/sources.yaml`) holds each source's country, type, ownership, editorial line, quality and `access_policy`: `link_only` (default), `reader_transient` (reader mode on demand, never stored) or `reader_licensed` (verified open license).
+- **Reader mode** extracts the article text on demand from the publisher's site, only for sources that allow it, honouring `robots.txt` (RFC 9309), and never stores or sends it to an LLM.
+
+## Design principles
+
+These are enforced by tests and reviewed in [`docs/revisiones/`](docs/revisiones/):
+
+1. The repository contains **no third-party article text**: only metadata, short extracts (300 characters), cited summaries and links.
+2. Every AI-generated claim cites a real article of the story, or is shown as unsupported. Nothing is invented.
+3. A story counts **independent** sources; republished wire copy counts once.
+4. No single left-right score: editorial profiles are descriptive and carry provenance.
+5. AI keys live only in the backend; what the reader reads is never sent to an LLM. The provider is swappable behind one interface.
+6. Ingestion is idempotent and tested under concurrency.
+7. Outbound fetching is hardened: an SSRF guard checks every redirect hop, response size and total time are bounded, and one bad feed or item never stops a cycle.
+
+## Quick start
+
+Requirements: Python 3.12, [uv](https://docs.astral.sh/uv/), Docker (for Postgres with pgvector).
+
+```bash
+docker compose up -d db                                   # PostgreSQL 16 + pgvector
+docker compose exec db createdb -U now now_test           # database used by the tests
+cd backend && uv venv .venv && uv pip install -e ".[dev,ml]" && cd ..
+make check                                                # ruff, mypy, pytest, pip-audit, licenses
+```
+
+Run it (from `backend/`, with the virtualenv active):
+
+```bash
+alembic upgrade head                                      # create the schema
+GEMINI_API_KEY=... python -m now.worker                   # one ingestion cycle, prints a JSON report
+uvicorn now.api:create_app_from_env --factory             # read API on :8000
+```
+
+Configuration is read from the environment:
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `DATABASE_URL` | SQLAlchemy URL | `postgresql+psycopg://now:now@localhost:5432/now` |
+| `NOW_SOURCES` | path to the source registry | `sources/sources.yaml` |
+| `NOW_LLM_PROVIDER` | `gemini` or `deepseek` | `gemini` |
+| `GEMINI_API_KEY` / `DEEPSEEK_API_KEY` | key for the chosen provider (backend only) | none |
+| `NOW_LLM_MODEL` | override the provider's default model | provider default |
+| `NOW_EMBEDDER` | `minilm` (multilingual model, needs `.[ml]`) or `hash` (offline character trigrams, tests only, not cross-lingual) | `minilm` |
+| `NOW_ADMIN_TOKEN` | bearer token for `POST /sources/opml`; unset disables the endpoint | none |
+| `NOW_DOMAIN_INTERVAL_S` | minimum seconds between requests to one domain | `1.0` |
+| `NOW_ENRICH_LIMIT` | maximum stories summarized per cycle | `30` |
+
+## API
+
+| Endpoint | Description |
+|---|---|
+| `GET /digest` | Today's stories (last 24 h, at most 20) ranked by trend, ending with `"end": true` |
+| `GET /stories?section=CL` | Stories of the last 7 days (at most 50) ranked by trend; `section` filters by source country, `world` or none for all |
+| `GET /stories/{id}` | One story: primary article, all articles with editorial profiles, cited summary |
+| `GET /sources` | Source registry (paginated); imported feeds expose only their host |
+| `POST /sources/opml` | Import an OPML file (admin bearer token; 1 MB and 200 feeds max) |
+| `GET /read?url=` | Reader mode for a stored article, only if its source allows it; `no-store` |
+
+Interactive docs are available at `/docs` when the API is running.
+
+## Quality gates
+
+`make check` runs, and CI repeats on every push:
+
+- `ruff` lint and format, `mypy --strict`
+- `pytest` (about 170 tests: unit, API, an end-to-end data cycle from feed fixtures to a cited summary, and regression tests for every security finding)
+- `pip-audit` (known vulnerabilities) and a dependency license gate
+- `gitleaks` secret scanning on the full history
+
+The pipeline was reviewed by an independent reviewer, with the findings, fixes and accepted limits recorded in [`docs/revisiones/`](docs/revisiones/).
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `backend/now/` | the application: `ingest`, `normalize`, `cluster`, `trend`, `llm`, `enrich`, `worker`, `api`, `reader`, `opml`, `netguard` |
+| `backend/tests/` | test suite with feed fixtures |
+| `backend/alembic/` | database migrations |
+| `sources/` | source registry and its schema |
+| `docs/` | [design](docs/superpowers/specs/2026-12-07-now-design.md), [implementation plan](docs/superpowers/plans/2026-12-08-now-fase1-nucleo.md), reviews and task notes |
+| `.claude/skills/` | development-strategy skill used while building the project |
+
+## Status and roadmap
+
+**Phase 1 (core)** is in progress: ingestion, normalization, stories, trend, cited summaries, digest and API are done and reviewed. Still to do: art direction (`DESIGN.md`), the web front end (React + Vite + TypeScript PWA), deployment, and validating clustering quality against a hand-labelled set with the real multilingual model.
+
+| Phase | Scope |
+|---|---|
+| 1. Core | ingestion, stories, trend, cited summaries, digest, API, basic front end, deployment |
+| 2. Context | "How we got here" antecedent chains, topic graph and timeline |
+| 3. Media | related YouTube videos and Bluesky/Mastodon posts |
+| 4. Personalization | explainable ranking from local reading signals, metrics dashboard |
+
+Known limits are documented rather than hidden: the Gemini and DeepSeek adapters have only been tested against recorded responses, the 16 curated feed URLs have not all been verified live, and cross-lingual clustering quality is unmeasured until the labelled evaluation set exists (see [`eval/README.md`](eval/README.md)).
+
+## License
+
+The **code** is licensed under [PolyForm Noncommercial 1.0.0](LICENSE): you can use, study, modify and share it for any noncommercial purpose. It is **source-available, not open source** in the OSI sense. The **documentation and the source registry** are licensed under [CC BY-NC-SA 4.0](LICENSE-DOCS.md). This is not legal advice.
+
+## Third-party content
+
+This repository does not contain the text of third-party articles. Articles, headlines and content that NOW links to belong to their authors. If you are responsible for a source and want it removed from the registry, please [open an issue](https://github.com/XavierDevx/newsofworld/issues).
+
+## Contributing and security
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability, see [SECURITY.md](SECURITY.md).
