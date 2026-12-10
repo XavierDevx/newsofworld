@@ -298,3 +298,86 @@ def test_enrich_stores_both_languages_and_a_prompt_change_rebuilds_them(
     assert row.summary_json["translations"]["es"]["claims"][0]["text"].startswith("Un sismo")
     assert not enrich_story(session, provider, sid, trusted_sources=trusted)  # cached now
     assert provider.calls == 1
+
+
+# ------------------------------------------------ Task 23: pauses on 429 and 503
+
+
+def _sequence(*answers: httpx.Response) -> tuple[httpx.Client, list[httpx.Request]]:
+    seen: list[httpx.Request] = []
+    queue = list(answers)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return queue.pop(0) if len(queue) > 1 else queue[0]
+
+    return httpx.Client(transport=httpx.MockTransport(handler)), seen
+
+
+GEMINI_OK = httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "hi"}]}}]})
+DEEPSEEK_OK = httpx.Response(200, json={"choices": [{"message": {"content": "hi"}}]})
+
+
+def test_a_429_is_asked_again_after_a_pause_and_the_answer_is_used() -> None:
+    client, seen = _sequence(httpx.Response(429), httpx.Response(503), GEMINI_OK)
+    paused: list[float] = []
+    provider = GeminiProvider("k", "m", client=client, sleep=paused.append)
+    assert provider.generate("p") == "hi"
+    assert paused == [5.0, 15.0] and len(seen) == 3
+
+
+def test_deepseek_is_asked_again_too() -> None:
+    client, _ = _sequence(httpx.Response(429), DEEPSEEK_OK)
+    paused: list[float] = []
+    assert DeepSeekProvider("k", client=client, sleep=paused.append).generate("p") == "hi"
+    assert paused == [5.0]
+
+
+def test_the_servers_retry_after_is_used_when_it_is_sensible() -> None:
+    client, _ = _sequence(httpx.Response(429, headers={"Retry-After": "7"}), GEMINI_OK)
+    paused: list[float] = []
+    GeminiProvider("k", "m", client=client, sleep=paused.append).generate("p")
+    assert paused == [7.0]
+
+
+def test_a_retry_after_that_is_too_long_is_not_waited_for() -> None:
+    client, seen = _sequence(httpx.Response(429, headers={"Retry-After": "120"}), GEMINI_OK)
+    paused: list[float] = []
+    with pytest.raises(httpx.HTTPStatusError):
+        GeminiProvider("k", "m", client=client, sleep=paused.append).generate("p")
+    assert paused == [] and len(seen) == 1
+
+
+def test_after_three_pauses_the_failure_is_reported() -> None:
+    client, seen = _sequence(httpx.Response(429))
+    paused: list[float] = []
+    with pytest.raises(httpx.HTTPStatusError):
+        GeminiProvider("k", "m", client=client, sleep=paused.append).generate("p")
+    assert paused == [5.0, 15.0, 45.0] and len(seen) == 4
+
+
+def test_other_errors_are_not_retried() -> None:
+    client, seen = _sequence(httpx.Response(400))
+    paused: list[float] = []
+    with pytest.raises(httpx.HTTPStatusError):
+        GeminiProvider("k", "m", client=client, sleep=paused.append).generate("p")
+    assert paused == [] and len(seen) == 1
+
+
+def test_a_provider_stops_pausing_when_its_budget_is_spent() -> None:
+    """With the day's quota gone every call gets 429: after RETRY_BUDGET_S of pauses it fails fast."""
+    client, seen = _sequence(httpx.Response(429))
+    paused: list[float] = []
+    provider = GeminiProvider("k", "m", client=client, sleep=paused.append)
+    failures = 0
+    for _ in range(10):
+        try:
+            provider.generate("p")
+        except httpx.HTTPStatusError:
+            failures += 1
+    assert failures == 10
+    assert sum(paused) <= 300.0
+    before = len(seen)
+    with pytest.raises(httpx.HTTPStatusError):
+        provider.generate("p")
+    assert len(seen) == before + 1  # no pause left: one try, no retries

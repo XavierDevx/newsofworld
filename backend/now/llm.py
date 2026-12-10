@@ -2,8 +2,10 @@
 
 import hashlib
 import json
+import logging
 import re
-from collections.abc import Mapping
+import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -13,9 +15,19 @@ from now.trend import ArticleRow
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 DEEPSEEK_URL = "https://api.deepseek.com/chat/completions"
+DEFAULT_DEEPSEEK_MODEL = "deepseek-chat"
 MAX_ARTICLES = 12
 MAX_CLAIMS = 8
 MAX_CLAIM_CHARS = 400
+# A provider that answers 429 (too many requests per minute) or 503 (overloaded) is asked again
+# after a pause. A burst of ~30 summaries in a minute is what trips the free tier's per-minute limit.
+RETRY_STATUSES = frozenset({429, 503})
+RETRY_PAUSES_S = (5.0, 15.0, 45.0)  # three retries after the first try
+RETRY_AFTER_MAX_S = 60.0  # a Retry-After above this is not waited for
+# Total pause a provider may spend in one run: if the quota for the day is gone every call would
+# otherwise wait the full 65 s and a summary stage would sleep for half an hour.
+RETRY_BUDGET_S = 300.0
+log = logging.getLogger("now.llm")
 
 
 class LLMError(ValueError):
@@ -26,19 +38,56 @@ class LLMProvider(Protocol):
     def generate(self, prompt: str) -> str: ...
 
 
-class GeminiProvider:
-    def __init__(self, api_key: str, model: str, client: httpx.Client | None = None) -> None:
+class _Retrying:
+    """POST with pauses on 429 and 503. The pause is the server's Retry-After when it sends a
+    sensible one, else the next of RETRY_PAUSES_S; the total pause per provider is capped."""
+
+    _client: httpx.Client
+    _sleep: Callable[[float], None]
+    _budget_s: float
+
+    def _post(self, url: str, headers: dict[str, str], body: dict[str, object]) -> httpx.Response:
+        for attempt in range(len(RETRY_PAUSES_S) + 1):
+            resp = self._client.post(url, headers=headers, json=body)
+            if resp.status_code not in RETRY_STATUSES or attempt == len(RETRY_PAUSES_S):
+                return resp
+            pause = _retry_after(resp) or RETRY_PAUSES_S[attempt]
+            if pause > RETRY_AFTER_MAX_S or pause > self._budget_s:
+                return resp  # not worth waiting for: let the caller count a failure
+            log.warning("LLM answered %d: waiting %.0f s", resp.status_code, pause)
+            self._budget_s -= pause
+            self._sleep(pause)
+        raise AssertionError("unreachable")  # pragma: no cover
+
+
+def _retry_after(resp: httpx.Response) -> float | None:
+    try:
+        seconds = float(resp.headers.get("Retry-After", ""))
+    except ValueError:
+        return None
+    return seconds if 0 < seconds < float("inf") else None
+
+
+class GeminiProvider(_Retrying):
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        client: httpx.Client | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
         self._key, self._model, self._client = api_key, model, client or httpx.Client(timeout=60)
+        self._sleep, self._budget_s = sleep, RETRY_BUDGET_S
 
     @property
     def model_id(self) -> str:
         return f"gemini:{self._model}"
 
     def generate(self, prompt: str) -> str:
-        resp = self._client.post(
+        resp = self._post(
             GEMINI_URL.format(model=self._model),
-            headers={"x-goog-api-key": self._key},
-            json={"contents": [{"parts": [{"text": prompt}]}]},
+            {"x-goog-api-key": self._key},
+            {"contents": [{"parts": [{"text": prompt}]}]},
         )
         resp.raise_for_status()
         try:
@@ -51,21 +100,26 @@ class GeminiProvider:
             raise LLMError(f"empty or blocked response ({reason or 'no candidates'})") from exc
 
 
-class DeepSeekProvider:
+class DeepSeekProvider(_Retrying):
     def __init__(
-        self, api_key: str, model: str = "deepseek-chat", client: httpx.Client | None = None
+        self,
+        api_key: str,
+        model: str = DEFAULT_DEEPSEEK_MODEL,
+        client: httpx.Client | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self._key, self._model, self._client = api_key, model, client or httpx.Client(timeout=60)
+        self._sleep, self._budget_s = sleep, RETRY_BUDGET_S
 
     @property
     def model_id(self) -> str:
         return f"deepseek:{self._model}"
 
     def generate(self, prompt: str) -> str:
-        resp = self._client.post(
+        resp = self._post(
             DEEPSEEK_URL,
-            headers={"Authorization": f"Bearer {self._key}"},
-            json={"model": self._model, "messages": [{"role": "user", "content": prompt}]},
+            {"Authorization": f"Bearer {self._key}"},
+            {"model": self._model, "messages": [{"role": "user", "content": prompt}]},
         )
         resp.raise_for_status()
         try:
@@ -98,7 +152,7 @@ def provider_from_env(env: Mapping[str, str], client: httpx.Client | None = None
         return GeminiProvider(_key(env, "GEMINI_API_KEY"), model, client=client)
     if name == "deepseek":
         return DeepSeekProvider(
-            _key(env, "DEEPSEEK_API_KEY"), **({"model": model} if model else {}), client=client
+            _key(env, "DEEPSEEK_API_KEY"), model or DEFAULT_DEEPSEEK_MODEL, client=client
         )
     raise ValueError(f"unknown NOW_LLM_PROVIDER: {name}")
 
