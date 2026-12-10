@@ -1,26 +1,32 @@
-# Task 26: antecedents from outside archives (not started: waiting for the terms)
+# Task 26: antecedents from outside archives (terms read; Guardian and NYT out as sources for the chain)
 
 > Javier (2026-12-10), to my note that the database only holds what entered since the 8-day cut: "Los antecedentes de semanas atrás tendrían que venir de archivos externos: Guardian Open Platform y NYT … y GDELT … Hagamoslo."
 
 Design source: `docs/superpowers/specs/2026-12-07-now-design.md` 6.2a and 6.2b. A story's antecedents are retrieved without AI (shared entities, time, embedding similarity) from the own database and from external archives; the LLM only chooses 3 to 5 among the retrieved candidates; every node links a real article; fewer or none when there is no support.
 
-## Blocked on: the terms of use
+## What the terms say (Javier pasted both on 2026-12-10)
 
-I could not read them (the sandbox cannot reach the Guardian or NYT hosts). What searches found, second-hand and **not verified**:
+**Guardian Open Platform**
+- 4(b): **500 requests per key per day** (the figure in the design document is right).
+- 5: all content must be replaced or deleted **at least every 24 hours**: "you must not keep any OP Content for longer than 24 hours". An archive cannot be stored.
+- 6(g): no use of the API or its content "for any machine learning … or artificial intelligence-related purposes", "for any text and data aggregation, analysis or mining purposes", nor "with any machine learning and/or artificial intelligence technologies to generate any data or content or to synthesise or combine with any other data or content". Sending Guardian headlines to Gemini to choose a chain is that.
+- 6(c)(i), 6(b): content cannot be edited or altered; headline, byline and copyright notice stay; a link to the original and a "Powered by The Guardian" logo must be on the same page.
 
-- NYT: the site terms forbid copying or storing content beyond personal use without written permission; a commentary says newer terms also forbid using the content to build AI systems.
-- Guardian: a developer-forum user reports a clause against machine learning and text mining of the content; the "500 calls a day" in the design document is not confirmed.
+**NYT APIs**
+- 1(e)(i), (ii): no commercial purpose (a non-commercial portfolio passes), and no use of the APIs or any content "to develop a software product or train a machine learning or artificial intelligence (AI) system". The first half is ambiguous for an app that is itself a non-commercial software product; the second is clear.
+- The free Gemini tier may use what it receives to improve Google's products: sending NYT text to it could be read as feeding an AI system. 1(e)(iii): no handing archived or cached datasets to anyone else. The site terms (incorporated) forbid storing for other than personal use. The rate limit is not in the terms (the API FAQ).
 
-The design has two steps these could forbid: **storing** archive results, and **sending them to the LLM** to choose the chain. Javier reads the terms of each API (Guardian: `theguardian.com/open-platform/terms-and-conditions`; NYT: `developer.nytimes.com/terms`) and pastes what they say about storing or caching content, AI / machine learning / text mining, attribution and non-commercial use. Then:
+## Consequence
 
-- If both allow it: store title, link, date and outlet only (never the text), attribute as required, and let the LLM choose among them.
-- If either forbids the LLM or storage: that archive is only searched on request and shown as a link to the reader (no storage, no LLM); the chain is chosen from the own database and GDELT.
+For both, the two steps the design needed are out: **storing** results (Guardian: not beyond 24 h; NYT: doubtful) and **sending them to the LLM** (Guardian: forbidden; NYT: forbidden or at best doubtful with the free tier). What is left of them is a link-out on request: search at the moment a reader opens a story, show headline, date and link with the required attribution, keep nothing, no LLM. That is not a chain with a relation line per link, so it does not replace the antecedents of the design.
 
-## What Javier needs to create (only after the terms are read)
+Antecedents come instead from (1) the **own database**, which now keeps stories covered by several outlets for 90 days (Task 24) and has titles and extracts already used with the LLM; (2) **GDELT** (no key; from memory, not read: free for any use with citation, article titles and links up to about three months back; to verify before building). The design document's section 6.2b (which lists the Guardian and the NYT as integrations) is superseded by this.
 
-A Guardian developer key (`open-platform.theguardian.com/access/`) and a NYT developer key (`developer.nytimes.com`, an app with the Article Search API enabled). They go into GitHub as **secrets** of the `production` environment (`GUARDIAN_API_KEY`, `NYT_API_KEY`); never in the chat. GDELT needs no key.
+## Not decided: the link-out
 
-## Order of work once unblocked
+Whether to also offer the Guardian and NYT link-outs (two keys, attribution rules, a request per story opened against 500 a day) is Javier's call. No keys should be created until it is.
+
+## Order of work (changed by the above: own database and GDELT, no Guardian or NYT in the chain)
 
 1. A connector per source behind one interface with its quota declared in settings (spec 6.2b), tested against recorded fixtures (the build machine cannot call them).
 2. Candidate retrieval for a story: own database first (embedding similarity and time, without AI), then archives.
