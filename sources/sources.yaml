@@ -10,10 +10,13 @@
 # Omicrono (404), El Androide Libre (HTTP 200 but not a feed), VentureBeat (429), Kotaku (403), CBC World (curl
 # failed), The Hindu (404); Fotech could not be identified. Pisapapeles has no known country: marked INT.
 # Task 27 (2026-12-10): `outlet` marks a feed that is a section of another feed's outlet (BBC Science is
-# BBC News, Guardian Health is the Guardian); sections of one outlet count as one outlet and one distinct
+# BBC News, El País Salud is El País); sections of one outlet count as one outlet and one distinct
 # source. Brands of one group and editions of one brand in different countries stay separate. space-com and
 # live-science (Task 22) are out: the worker refuses their redirect from https to http, so they never
 # delivered an item; add them back when an https address that does not downgrade is found.
+# Task 28 (2026-12-10, Javier): The Guardian (8 feeds counting its sections) and The New York Times are out. Their
+# API terms forbid keeping the content and using it with AI, and their RSS terms were never read; the feeds
+# delivered extracts that were stored and sent to Gemini. Do not add them back without reading those terms.
 # Provenance: every profile is an agent draft from general knowledge, pending review by Javier.
 # Several outlets of one owner are separate entries on purpose (different brands and newsrooms), but a
 # second-language edition of an outlet already listed (BBC Mundo, France 24 en español, UN News en español,
@@ -88,17 +91,6 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://www.france24.com/en/rss
-- id: guardian-world
-  name: The Guardian (World)
-  country: GB
-  language: en
-  type: private
-  ownership: Owned by Guardian Media Group, controlled by the Scott Trust
-  editorial_line: Liberal-progressive daily by its own editorial statement; funded by readers and donations.
-  quality: high
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
-  access_policy: link_only
-  feed_url: https://www.theguardian.com/world/rss
 - id: propublica
   name: ProPublica
   country: US
@@ -826,17 +818,6 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.euronews.com/rss
-- id: nyt-world
-  name: The New York Times (World)
-  country: US
-  language: en
-  type: private
-  ownership: Privately owned, publicly listed (The New York Times Company)
-  editorial_line: World section of a general-interest US newspaper.
-  quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
-  access_policy: link_only
-  feed_url: https://rss.nytimes.com/services/xml/rss/nyt/World.xml
 - id: scmp
   name: South China Morning Post
   country: HK
@@ -1015,18 +996,6 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.bbci.co.uk/sport/rss.xml
-- id: guardian-sport
-  outlet: guardian-world
-  name: The Guardian (Sport)
-  country: GB
-  language: en
-  type: private
-  ownership: Owned by Guardian Media Group, controlled by the Scott Trust
-  editorial_line: Sports news and analysis; funded by readers and donations.
-  quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
-  access_policy: link_only
-  feed_url: https://www.theguardian.com/sport/rss
 - id: sky-sports
   name: Sky Sports
   country: GB
@@ -1325,18 +1294,6 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://collider.com/feed/
-- id: guardian-culture
-  outlet: guardian-world
-  name: The Guardian (Culture)
-  country: GB
-  language: en
-  type: private
-  ownership: Owned by Guardian Media Group, controlled by the Scott Trust
-  editorial_line: Culture section (film, music, books, stage, art) of a daily with a liberal-progressive editorial line by its own statement. Same newsroom and owner as The Guardian (World), listed separately because it has its own feed, an accepted limit of the independent-source count.
-  quality: high
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
-  access_policy: link_only
-  feed_url: https://www.theguardian.com/culture/rss
 - id: motor1
   name: Motor1
   country: US
@@ -1470,18 +1427,6 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.bbci.co.uk/news/science_and_environment/rss.xml
-- id: guardian-science
-  outlet: guardian-world
-  name: The Guardian (Science)
-  country: GB
-  language: en
-  type: private
-  ownership: Owned by Guardian Media Group, controlled by the Scott Trust
-  editorial_line: Science section of a general-interest newspaper.
-  quality: high
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
-  access_policy: link_only
-  feed_url: https://www.theguardian.com/science/rss
 - id: npr-science
   outlet: npr-news
   name: NPR (Science)
@@ -1494,18 +1439,6 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.npr.org/1007/rss.xml
-- id: nyt-science
-  outlet: nyt-world
-  name: The New York Times (Science)
-  country: US
-  language: en
-  type: private
-  ownership: Privately owned, publicly listed (The New York Times Company)
-  editorial_line: Science section of a general-interest US newspaper.
-  quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
-  access_policy: link_only
-  feed_url: https://rss.nytimes.com/services/xml/rss/nyt/Science.xml
 - id: quanta
   name: Quanta Magazine
   country: US
@@ -1551,18 +1484,6 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.bbci.co.uk/news/health/rss.xml
-- id: guardian-health
-  outlet: guardian-world
-  name: The Guardian (Health)
-  country: GB
-  language: en
-  type: private
-  ownership: Owned by Guardian Media Group, controlled by the Scott Trust
-  editorial_line: Health section of a general-interest newspaper.
-  quality: high
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
-  access_policy: link_only
-  feed_url: https://www.theguardian.com/society/health/rss
 - id: npr-health
   outlet: npr-news
   name: NPR (Health)
@@ -1575,18 +1496,6 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.npr.org/1128/rss.xml
-- id: nyt-health
-  outlet: nyt-world
-  name: The New York Times (Health)
-  country: US
-  language: en
-  type: private
-  ownership: Privately owned, publicly listed (The New York Times Company)
-  editorial_line: Health section of a general-interest US newspaper.
-  quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
-  access_policy: link_only
-  feed_url: https://rss.nytimes.com/services/xml/rss/nyt/Health.xml
 - id: who-news
   name: World Health Organization
   country: INT

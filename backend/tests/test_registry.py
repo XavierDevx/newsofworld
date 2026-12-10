@@ -1,5 +1,6 @@
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import pytest
 from pydantic import ValidationError
@@ -90,9 +91,19 @@ def test_a_section_feed_must_name_the_main_feed_of_its_outlet(tmp_path: Path) ->
 def test_the_real_registry_marks_the_sections_of_one_outlet() -> None:
     by_id = {s.id: s for s in load_registry(ROOT / "sources" / "sources.yaml")}
     assert by_id["bbc-science"].outlet == "bbc-world"
-    assert by_id["guardian-health"].outlet == "guardian-world"
+    assert by_id["npr-science"].outlet == "npr-news"
     assert by_id["el-pais-salud"].outlet == "elpais"
     assert by_id["bbc-world"].outlet is None
     # the two editions of AS and the brands of one group are separate outlets on purpose
     assert by_id["as-chile"].outlet is None and by_id["as-es"].outlet is None
     assert "space-com" not in by_id and "live-science" not in by_id
+    assert sum(1 for s in by_id.values() if s.outlet) == 9
+
+
+def test_no_guardian_or_nyt_feed_is_in_the_registry() -> None:
+    """Task 28 (Javier, 2026-12-10): their API terms forbid storage and AI use and the RSS terms
+    were never read, so none of their feeds may come back by accident."""
+    for entry in load_registry(ROOT / "sources" / "sources.yaml"):
+        host = urlsplit(entry.feed_url).hostname or ""
+        assert not host.endswith(("theguardian.com", "guardian.co.uk", "nytimes.com")), entry.id
+        assert not entry.id.startswith(("guardian-", "nyt-")), entry.id
