@@ -94,6 +94,8 @@ Configuration is read from the environment:
 | `NOW_TRUSTED_PROXY_HOPS` | number of reverse proxies in front of the API; `X-Forwarded-For` is only trusted with a value above 0, so set it only if the API is reachable exclusively through that many proxies | `0` |
 | `NOW_DOMAIN_INTERVAL_S` | minimum seconds between requests to one domain | `1.0` |
 | `NOW_FETCH_WORKERS` | feeds fetched at the same time | `8` |
+| `NOW_RETENTION` | days a story is kept by number of outlets, `outlets:days,...` | `1:8,2:30,3:90` |
+| `NOW_PRUNE` | `report` counts what retention would delete, `delete` deletes it, `off` skips it | `report` |
 | `NOW_ENRICH_LIMIT` | maximum stories summarized per cycle | `30` |
 
 Front end (from `frontend/`, Node 22+; the API must be running on :8000):

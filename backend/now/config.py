@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from now.db import DEFAULT_URL, url_from_env
+from now.retention import DEFAULT_RULES, Rule, parse_rules
 
 MIN_ADMIN_TOKEN_CHARS = 16
 DEFAULT_SOURCES = Path(__file__).resolve().parents[2] / "sources" / "sources.yaml"
@@ -21,6 +22,10 @@ class Settings:
     # the workflow kills the job at 45 minutes (setup included) and a killed cycle prints no report: past this
     # many seconds since the cycle began nothing new is started and the report says what was left
     cycle_deadline_s: float = 38 * 60.0
+    # how long stories are kept by number of outlets, and what the worker does about it: "report"
+    # (default) only counts what would be deleted, "delete" deletes it, "off" does nothing
+    retention_rules: tuple[Rule, ...] = DEFAULT_RULES
+    prune_mode: str = "report"
     admin_token: str | None = field(default=None, repr=False)
     trusted_proxy_hops: int = 0
 
@@ -34,6 +39,10 @@ class Settings:
         deadline = float(env.get("NOW_CYCLE_DEADLINE_S", str(38 * 60)))
         if deadline <= 0:
             raise ValueError("NOW_CYCLE_DEADLINE_S must be a positive number of seconds")
+        retention = (env.get("NOW_RETENTION") or "").strip()
+        prune_mode = (env.get("NOW_PRUNE") or "report").strip().lower()
+        if prune_mode not in ("off", "report", "delete"):
+            raise ValueError("NOW_PRUNE must be off, report or delete")
         return cls(
             database_url=url_from_env(env) or DEFAULT_URL,
             sources_path=Path(env.get("NOW_SOURCES", str(DEFAULT_SOURCES))),
@@ -41,6 +50,8 @@ class Settings:
             fetch_workers=max(1, int(env.get("NOW_FETCH_WORKERS", "8"))),
             enrich_limit=int(env.get("NOW_ENRICH_LIMIT", "30")),
             cycle_deadline_s=deadline,
+            retention_rules=parse_rules(retention) if retention else DEFAULT_RULES,
+            prune_mode=prune_mode,
             admin_token=token,
             trusted_proxy_hops=max(0, int(env.get("NOW_TRUSTED_PROXY_HOPS", "0"))),
         )

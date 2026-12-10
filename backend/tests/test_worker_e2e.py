@@ -17,7 +17,7 @@ from now.registry import SourceEntry
 from now.trend import ArticleRow, independent_source_count
 from now.worker import CYCLE_LOCK_KEY, exit_code, run_cycle
 from tests.conftest import TEST_URL
-from tests.helpers import feed_bytes, freeze_app_clock, make_source
+from tests.helpers import FIXTURE_NOW, feed_bytes, freeze_app_clock, make_source
 
 
 class ConceptEmbedder:
@@ -203,7 +203,15 @@ def test_the_report_says_how_long_each_stage_took(
     tmp_path: Path, engine: Engine, session: Session
 ) -> None:
     report = run_cycle(settings_for(tmp_path, three_sources()), Web().client(), FakeProvider())
-    assert list(report.timings) == ["ingest", "normalize", "embed", "cluster", "topics", "enrich"]
+    assert list(report.timings) == [
+        "ingest",
+        "normalize",
+        "embed",
+        "cluster",
+        "topics",
+        "enrich",
+        "retention",
+    ]
     assert all(isinstance(v, float) and v >= 0 for v in report.timings.values())
     assert report.skipped == []
     assert json.loads(json.dumps(asdict(report)))["timings"].keys() == report.timings.keys()
@@ -224,6 +232,7 @@ def test_a_cycle_past_its_deadline_reports_what_it_left_and_the_next_one_finishe
         "cluster: 3 articles left for the next cycle",
         "topics: deadline passed, not started",
         "enrich: deadline passed, not started",
+        "retention: deadline passed, not started",
     ]
     assert report.errors == [] and exit_code(report) == 0  # running late is not a failure
     assert list(report.timings) == ["ingest", "normalize", "embed", "cluster"]
@@ -257,7 +266,10 @@ def test_the_deadline_stops_the_summaries_between_two_stories(
     report = run_cycle(settings, web.client(), provider, clock=clock)
     assert (report.new_stories, report.enrich_attempted, report.enriched) == (2, 2, 1)
     assert provider.calls == 1  # the second story was not tried
-    assert report.skipped == ["enrich: 1 of 2 stories not tried"]
+    assert report.skipped == [
+        "enrich: 1 of 2 stories not tried",
+        "retention: deadline passed, not started",
+    ]
     assert report.errors == [] and exit_code(report) == 0
     done = run_cycle(
         settings, web.client(), provider
@@ -286,3 +298,89 @@ def test_the_clustering_stops_before_the_deadline_to_leave_time_for_the_summarie
     assert worker.CLUSTER_RESERVE_S > 100
     assert report.new_stories == 0
     assert report.skipped[0] == "cluster: 3 articles left for the next cycle"
+
+
+# ---------------------------------------------------------------- Task 24: retention stage
+
+
+def _old_story(session: Session) -> int:
+    from datetime import timedelta
+
+    from now.ingest import ensure_source
+    from now.models import Article, Story
+
+    ensure_source(session, three_sources()[0])
+    st = Story(
+        article_count=1,
+        last_published_at=FIXTURE_NOW - timedelta(days=20),
+        first_published_at=FIXTURE_NOW - timedelta(days=20),
+    )
+    session.add(st)
+    session.flush()
+    session.add(
+        Article(
+            source_id="a",
+            canonical_url="https://old.example/1",
+            title="old",
+            extract="",
+            published_at=FIXTURE_NOW - timedelta(days=20),
+            story_id=st.id,
+        )
+    )
+    session.commit()
+    return st.id
+
+
+def test_the_retention_stage_only_counts_by_default(
+    tmp_path: Path, engine: Engine, session: Session
+) -> None:
+    from now.models import Story
+
+    old = _old_story(session)
+    report = run_cycle(settings_for(tmp_path, three_sources()), Web().client(), FakeProvider())
+    assert report.errors == [] and "retention" in report.timings
+    assert report.retention == {"stories": 1, "articles": 1, "raw_items": 0}
+    assert session.get(Story, old) is not None  # counted, not deleted
+
+
+def test_the_retention_stage_deletes_when_asked(
+    tmp_path: Path, engine: Engine, session: Session
+) -> None:
+    from dataclasses import replace
+
+    from now.models import Story
+
+    old = _old_story(session)
+    settings = replace(settings_for(tmp_path, three_sources()), prune_mode="delete")
+    report = run_cycle(settings, Web().client(), FakeProvider())
+    assert report.errors == [] and report.retention["stories"] == 1
+    session.expire_all()
+    assert session.get(Story, old) is None
+
+
+def test_the_retention_stage_can_be_turned_off(
+    tmp_path: Path, engine: Engine, session: Session
+) -> None:
+    from dataclasses import replace
+
+    old = _old_story(session)
+    settings = replace(settings_for(tmp_path, three_sources()), prune_mode="off")
+    report = run_cycle(settings, Web().client(), FakeProvider())
+    assert "retention" not in report.timings and report.retention == {}
+    from now.models import Story
+
+    assert session.get(Story, old) is not None
+
+
+def test_the_retention_stage_is_skipped_once_the_deadline_has_passed(
+    tmp_path: Path, engine: Engine, session: Session
+) -> None:
+    from dataclasses import replace
+
+    _old_story(session)
+    settings = replace(
+        settings_for(tmp_path, three_sources()), prune_mode="delete", cycle_deadline_s=1000.0
+    )
+    report = run_cycle(settings, Web().client(), FakeProvider(), clock=Tick(step=100.0))
+    assert "retention" not in report.timings
+    assert any(s.startswith("retention:") for s in report.skipped) or report.retention == {}

@@ -1,0 +1,185 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from now.ingest import ensure_source
+from now.models import Article, RawItem, Story, StorySummary
+from now.retention import DEFAULT_RULES, days_to_keep, parse_rules, prune
+from tests.helpers import make_source
+
+NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+
+
+def story(session: Session, name: str, outlets: int, age_days: float, articles: int = 1) -> int:
+    """A story whose newest article is `age_days` old, written by `outlets` different outlets."""
+    for k in range(outlets):
+        ensure_source(session, make_source(f"src-{k}", f"https://s{k}.example/rss.xml"))
+    st = Story(
+        article_count=articles,
+        last_published_at=NOW - timedelta(days=age_days),
+        first_published_at=NOW - timedelta(days=age_days),
+    )
+    session.add(st)
+    session.flush()
+    for n in range(max(articles, outlets)):
+        session.add(
+            Article(
+                source_id=f"src-{n % outlets}",
+                canonical_url=f"https://a.example/{name}/{n}",
+                title=f"{name} {n}",
+                extract="",
+                published_at=NOW - timedelta(days=age_days),
+                story_id=st.id,
+            )
+        )
+    session.commit()
+    return st.id
+
+
+def alive(session: Session, story_id: int) -> bool:
+    return session.get(Story, story_id) is not None
+
+
+def run(session: Session, *, delete_rows: bool = True) -> object:
+    return prune(session, NOW, DEFAULT_RULES, delete_rows=delete_rows)
+
+
+def test_the_default_rules_keep_a_story_longer_the_more_outlets_wrote_it() -> None:
+    assert [days_to_keep(n, DEFAULT_RULES) for n in (1, 2, 3, 10)] == [8, 30, 90, 90]
+
+
+@pytest.mark.parametrize(
+    ("outlets", "age", "kept"),
+    [
+        (1, 7, True),
+        (1, 8, True),
+        (2, 30, True),
+        (3, 90, True),
+        (1, 9, False),
+        (2, 29, True),
+        (2, 31, False),
+        (3, 89, True),
+        (3, 91, False),
+        (6, 89, True),
+    ],
+)
+def test_a_story_goes_when_it_is_older_than_its_keep_time(
+    session: Session, outlets: int, age: float, kept: bool
+) -> None:
+    sid = story(session, "s", outlets, age)
+    run(session)
+    assert alive(session, sid) is kept
+
+
+def test_outlets_count_not_articles(session: Session) -> None:
+    """Five articles from one outlet are still one outlet: kept 8 days, not 90."""
+    sid = story(session, "wire", outlets=1, age_days=20, articles=5)
+    run(session)
+    assert not alive(session, sid)
+
+
+def test_deleting_a_story_takes_its_articles_and_summaries_and_nothing_else(
+    session: Session,
+) -> None:
+    old = story(session, "old", 1, 20, articles=2)
+    fresh = story(session, "fresh", 1, 1)
+    session.add(StorySummary(story_id=old, content_hash="h", summary_json={}))
+    session.add(StorySummary(story_id=fresh, content_hash="h", summary_json={}))
+    session.commit()
+    result = run(session)
+    assert (result.stories, result.articles) == (1, 2)  # type: ignore[attr-defined]
+    assert session.scalar(select(func.count()).select_from(Article)) == 1
+    assert session.scalars(select(StorySummary.story_id)).all() == [fresh]
+    assert alive(session, fresh)
+
+
+def test_a_report_run_counts_and_deletes_nothing(session: Session) -> None:
+    sid = story(session, "old", 1, 20, articles=2)
+    result = run(session, delete_rows=False)
+    assert (result.stories, result.articles) == (1, 2)  # type: ignore[attr-defined]
+    assert alive(session, sid) and session.scalar(select(func.count()).select_from(Article)) == 2
+
+
+def test_articles_that_never_joined_a_story_go_with_the_shortest_keep_time(
+    session: Session,
+) -> None:
+    ensure_source(session, make_source())
+    for name, age in (("old", 9), ("new", 2)):
+        session.add(
+            Article(
+                source_id="src-a",
+                canonical_url=f"https://a.example/{name}",
+                title=name,
+                extract="",
+                published_at=NOW - timedelta(days=age),
+            )
+        )
+    session.commit()
+    run(session)
+    assert session.scalars(select(Article.title)).all() == ["new"]
+
+
+def test_the_raw_layer_goes_with_the_shortest_keep_time(session: Session) -> None:
+    ensure_source(session, make_source())
+    for guid, age in (("old", 9), ("new", 2)):
+        session.add(
+            RawItem(source_id="src-a", guid=guid, payload={}, fetched_at=NOW - timedelta(days=age))
+        )
+    session.commit()
+    run(session)
+    assert session.scalars(select(RawItem.guid)).all() == ["new"]
+
+
+def test_a_batch_limit_spreads_a_backlog_over_cycles(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("now.retention.PRUNE_BATCH", 2)
+    ids = [story(session, f"s{k}", 1, 20 + k) for k in range(5)]
+    run(session)
+    assert sum(alive(session, i) for i in ids) == 3  # two per cycle, the oldest first
+    assert not alive(session, ids[4]) and not alive(session, ids[3])
+    run(session)
+    run(session)
+    assert not any(alive(session, i) for i in ids)
+
+
+def test_a_story_with_no_articles_left_is_handled_as_one_outlet(session: Session) -> None:
+    st = Story(article_count=0, last_published_at=NOW - timedelta(days=20))
+    session.add(st)
+    session.commit()
+    sid = st.id
+    run(session)
+    assert session.get(Story, sid) is None
+
+
+# ---------------------------------------------------------------- the setting
+
+
+def test_the_rules_are_parsed_and_checked() -> None:
+    assert parse_rules("1:8,2:30,3:90") == ((1, 8), (2, 30), (3, 90))
+    assert parse_rules("1:10") == ((1, 10),)
+    for bad in ("", "x", "2:30", "1:8,1:30", "1:8,2:7", "1:7", "1:8,3:30,2:60"):
+        with pytest.raises(ValueError):
+            parse_rules(bad)
+
+
+def test_the_shortest_keep_time_cannot_be_below_the_age_ingestion_drops() -> None:
+    """Otherwise an article deleted at 6 days would be fetched again while its feed still lists it."""
+    from now.ingest import MAX_ITEM_AGE_DAYS
+
+    with pytest.raises(ValueError):
+        parse_rules(f"1:{MAX_ITEM_AGE_DAYS - 1}")
+
+
+def test_settings_read_the_rules_and_the_mode() -> None:
+    from now.config import Settings
+
+    base = Settings.from_env({})
+    assert base.retention_rules == DEFAULT_RULES and base.prune_mode == "report"
+    got = Settings.from_env({"NOW_RETENTION": "1:10,2:40", "NOW_PRUNE": "DELETE"})
+    assert got.retention_rules == ((1, 10), (2, 40)) and got.prune_mode == "delete"
+    for env in ({"NOW_PRUNE": "yes"}, {"NOW_RETENTION": "1:3"}):
+        with pytest.raises(ValueError):
+            Settings.from_env(env)

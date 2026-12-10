@@ -22,6 +22,7 @@ from now.llm import LLMProvider, provider_from_env
 from now.models import Article, Source, Story
 from now.normalize import normalize_pending
 from now.registry import SourceEntry, load_registry
+from now.retention import prune
 from now.topics import classify_recent
 
 log = logging.getLogger("now.worker")
@@ -51,6 +52,8 @@ class CycleReport:
     # work left for the next cycle because the deadline came first: not an error (nothing is lost,
     # it stays pending) but the report says it, so a cycle that never finishes does not pass unseen
     skipped: list[str] = field(default_factory=list)
+    # what the retention rules deleted ("delete" mode) or would delete ("report" mode)
+    retention: dict[str, int] = field(default_factory=dict)
 
 
 def _db_only_sources(session: Session, known: set[str]) -> list[SourceEntry]:
@@ -217,9 +220,21 @@ def _cycle(
     def topics() -> None:
         classify_recent(session)
 
+    def retain() -> None:
+        result = prune(
+            session,
+            datetime.now(UTC),
+            settings.retention_rules,
+            delete_rows=settings.prune_mode == "delete",
+        )
+        report.retention = result.as_dict()
+        log.info("retention (%s): %s", settings.prune_mode, report.retention)
+
     stage("cluster", cluster)
     stage("topics", topics, skip_when_late=True)
     stage("enrich", enrich, skip_when_late=True)
+    if settings.prune_mode != "off":
+        stage("retention", retain, skip_when_late=True)
 
 
 def run_cycle(

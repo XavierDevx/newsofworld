@@ -1,26 +1,27 @@
-"""Export recent articles to eval/candidates.csv for hand labeling.
+"""Export articles to eval/candidates.csv for hand labeling.
 
 Usage: python scripts/export_candidates.py [N=100]
-Then fill the `story_label` column (same integer = same story) and save the
-file as eval/clustering_labeled.csv.
+The sample holds articles the clustering grouped and the nearest other story to each, plus the
+newest articles (see now/evalset.py). Fill the `story_label` column (same integer = same event;
+leave blank what is not useful) and save the file as eval/clustering_labeled.csv.
 """
 
 import csv
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from now.db import get_engine
-from now.models import Article
+from now.evalset import select_candidates
 
 OUT = Path(__file__).resolve().parents[2] / "eval" / "candidates.csv"
 
 
 def main(n: int) -> None:
     with Session(get_engine()) as s:
-        rows = s.scalars(select(Article).order_by(Article.published_at.desc()).limit(n)).all()
+        rows = select_candidates(s, n, datetime.now(UTC))
         OUT.parent.mkdir(exist_ok=True)
         with OUT.open("w", encoding="utf-8", newline="") as f:
             w = csv.writer(f)
