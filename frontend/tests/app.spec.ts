@@ -25,7 +25,7 @@ test("the section row filters the list through the address and the API", async (
   });
   await page.goto("/digest");
   const row = page.getByRole("navigation", { name: "Sections" });
-  await expect(row.getByRole("link")).toHaveText(["World", "Chile", "Business", "Technology", "Health", "Film & TV", "Sports"]);
+  await expect(row.getByRole("link")).toHaveText(["World", "Chile", "Business", "Technology", "Health & Science", "Film & TV", "Sports"]);
   await expect(row.getByRole("link", { name: "World" })).toHaveAttribute("aria-current", "page");
   expect(asked).toEqual([""]); // the default is asked as before the sections existed
 
@@ -235,8 +235,8 @@ test("an empty section says so, and the row is in the interface language", async
   await page.locator("fieldset").first().getByLabel("Español").check();
   await page.goto("/digest?s=health");
   const row = page.getByRole("navigation", { name: "Secciones" });
-  await expect(row.getByRole("link")).toHaveText(["Mundo", "Chile", "Negocios", "Tecnología", "Salud", "Cine y TV", "Deportes"]);
-  await expect(page.getByText("No hay historias en Salud para este periodo.")).toBeVisible();
+  await expect(row.getByRole("link")).toHaveText(["Mundo", "Chile", "Negocios", "Tecnología", "Salud y ciencia", "Cine y TV", "Deportes"]);
+  await expect(page.getByText("No hay historias en Salud y ciencia para este periodo.")).toBeVisible();
   await row.getByRole("link", { name: "Mundo" }).click();
   await expect(page.getByRole("link", { name: /Quake hits the coast/ }).first()).toBeVisible();
 });

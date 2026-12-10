@@ -23,7 +23,9 @@ WINDOW_HOURS = 24 * 7  # the window of /stories: a story that can be listed can 
 MIN_SCORE = 0.25
 
 # class -> descriptions. Every class has four, so no class wins just by having more chances. The
-# classes without a topic keep politics, war, crime, weather, science or lifestyle out of the topics.
+# classes without a topic keep politics, war, crime, weather or lifestyle out of the topics.
+# Science has its own class (so health and science descriptions do not split each other's votes) but
+# is shown in the Health section, "Health & Science" (Task 22): see _SECTION_OF.
 _DESCRIPTIONS: dict[str, tuple[str, ...]] = {
     "business": (
         "Business and economy: companies, markets, stocks, inflation, interest rates, trade and jobs",
@@ -99,6 +101,10 @@ _DESCRIPTIONS: dict[str, tuple[str, ...]] = {
     ),
 }
 
+# A class whose stories are listed under another section. Stories are re-classified every cycle, so
+# giving science its own section later is a change here and nothing in the database.
+_SECTION_OF = {"science": "health"}
+
 # The second contest (Chile or not). Used only with the share of Chilean outlets in the API: a
 # Chilean outlet that covers a foreign story must not put it in the Chile section.
 _CHILE = (
@@ -117,7 +123,7 @@ _ABROAD = (
 
 @dataclass(frozen=True)
 class Result:
-    topic: str | None  # one of TOPICS, or None
+    topic: str | None  # one of TOPICS (the section it is listed under), or None
     score: float  # the best class score (the winning class, topic or not)
     chile: bool  # the story reads as Chilean news rather than as news from abroad
 
@@ -140,7 +146,8 @@ def classify(centroids: np.ndarray) -> list[Result]:
             per_class[cls] = max(per_class[cls], row[col])
         best = int(per_class.argmax())
         score = float(per_class[best])
-        topic = names[best] if names[best] in TOPICS and score >= MIN_SCORE else None
+        section = _SECTION_OF.get(names[best], names[best])
+        topic = section if section in TOPICS and score >= MIN_SCORE else None
         chile = bool(row[n_topic : n_topic + n_chile].max() > row[n_topic + n_chile :].max())
         out.append(Result(topic, score, chile))
     return out

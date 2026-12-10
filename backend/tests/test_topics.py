@@ -37,11 +37,34 @@ def test_a_description_is_classified_as_its_own_topic() -> None:
 
 
 def test_a_non_topic_class_gives_no_topic() -> None:
-    """Politics, war, sport, science or lifestyle win their own description: no topic."""
-    for cls in set(topics._DESCRIPTIONS) - set(topics.TOPICS):
+    """Politics, war, crime, weather or lifestyle win their own description: no topic. (Sport and
+    science have their own classes too, but are listed under a section: see the next test.)"""
+    for cls in set(topics._DESCRIPTIONS) - set(topics.TOPICS) - set(topics._SECTION_OF):
         for description in topics._DESCRIPTIONS[cls]:
             result = _one(description)
             assert result.topic is None and result.score > 0.99, cls
+
+
+def test_science_is_listed_under_health_and_stays_its_own_class() -> None:
+    """Task 22: a science story is in the Health section ("Health & Science"), and the two classes
+    still compete separately, so a health description is not taken by science or the other way round."""
+    assert "science" in topics._DESCRIPTIONS and "science" not in topics.TOPICS
+    assert topics._SECTION_OF == {"science": "health"}
+    for description in topics._DESCRIPTIONS["science"]:
+        result = _one(description)
+        assert result.topic == "health" and result.score > 0.99
+    for description in topics._DESCRIPTIONS["health"]:
+        assert _one(description).topic == "health"
+    # and under the minimum it is still no topic at all
+    text = topics._DESCRIPTIONS["science"][0] + " plus a few unrelated words zzz qqq"
+    result = _one(text)
+    assert result.topic == "health"
+    original = topics.MIN_SCORE
+    try:
+        topics.MIN_SCORE = result.score + 0.01
+        assert _one(text).topic is None
+    finally:
+        topics.MIN_SCORE = original
 
 
 def test_the_minimum_is_the_boundary_between_a_topic_and_none(

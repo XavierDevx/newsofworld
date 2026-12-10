@@ -113,7 +113,7 @@ Deploying (Fly.io + Neon + Netlify + GitHub Actions): [`docs/deployment.md`](doc
 | Endpoint | Description |
 |---|---|
 | `GET /digest` | Today's stories (last 24 h, at most 20) ranked by trend, ending with `"end": true` |
-| `GET /stories?section=chile` | Stories of the last 7 days (at most 50) ranked by trend. `section` is one of `world` (default; every story except sport), `chile`, `business`, `tech`, `health`, `screen`, `sport`; anything else is a 422. `/digest` takes the same parameter. Both also take `sort`: `trend` (default) or `recent` (newest report first; Task 15). Every card carries `outlets` (first three), `outlet_count`, `countries` and `coverage` (the mini timeline marks) |
+| `GET /stories?section=chile` | Stories of the last 7 days (at most 50) ranked by trend. `section` is one of `world` (default; every story except sport), `chile`, `business`, `tech`, `health` (health and science: shown as "Health & Science", Task 22), `screen`, `sport`; anything else is a 422. `/digest` takes the same parameter. Both also take `sort`: `trend` (default) or `recent` (newest report first; Task 15). Every card carries `outlets` (first three), `outlet_count`, `countries` and `coverage` (the mini timeline marks) |
 | `GET /stories/{id}?lang=es` | One story: primary article, all articles with editorial profiles, cited summary. `lang` is `en` (default) or `es`; the summary says which language it is really in (Spanish when the worker wrote it, English otherwise; Task 16) |
 | `GET /sources` | Source registry (paginated); imported feeds expose only their host |
 | `POST /sources/opml` | Import an OPML file (admin bearer token; 1 MB and 200 feeds max) |

@@ -1,0 +1,37 @@
+# Candidate feeds for the Health & Science section (Task 22). URLs written from memory of how each
+# outlet publishes its RSS: NOT verified (the build machine cannot reach the outlets). A line enters
+# sources/sources.yaml only after scripts/check_feeds.sh shows "200  https  feed" for it from Javier's
+# computer:   backend/scripts/check_feeds.sh backend/scripts/candidates_task22.txt
+#
+# Already in the registry (not repeated here): new-scientist, sciencedaily, stat-news, kff-health, the-conversation.
+# Left out on purpose: second-language editions of an outlet already listed (BBC Mundo Ciencia: a translation
+# counts as an independent origin and inflates the count), and press-release wires (EurekAlert, Phys.org) next to
+# ScienceDaily, which already republishes press releases that other outlets also carry.
+#
+# --- English, science ---
+nature-news            https://www.nature.com/nature.rss
+science-news           https://www.sciencenews.org/feed
+space-com              https://www.space.com/feeds/all
+live-science           https://www.livescience.com/feeds/all
+nasa-news              https://www.nasa.gov/feed/
+bbc-science            https://feeds.bbci.co.uk/news/science_and_environment/rss.xml
+guardian-science       https://www.theguardian.com/science/rss
+npr-science            https://feeds.npr.org/1007/rss.xml
+nyt-science            https://rss.nytimes.com/services/xml/rss/nyt/Science.xml
+quanta                 https://www.quantamagazine.org/feed/
+scientific-american    https://www.scientificamerican.com/platform/syndication/rss/
+smithsonian-science    https://www.smithsonianmag.com/rss/science-nature/
+# --- English, health ---
+bbc-health             https://feeds.bbci.co.uk/news/health/rss.xml
+guardian-health        https://www.theguardian.com/society/health/rss
+npr-health             https://feeds.npr.org/1128/rss.xml
+nyt-health             https://rss.nytimes.com/services/xml/rss/nyt/Health.xml
+who-news               https://www.who.int/rss-feeds/news-english.xml
+medical-news-today     https://www.medicalnewstoday.com/rss
+the-lancet             https://www.thelancet.com/rssfeed/lancet_current.xml
+# --- Spanish ---
+xataka-ciencia         https://www.xatakaciencia.com/index.xml
+agencia-sinc           https://www.agenciasinc.es/rss/noticias
+muy-interesante        https://www.muyinteresante.com/feed
+el-pais-ciencia        https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/ciencia/portada
+el-pais-salud          https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/salud-y-bienestar/portada
