@@ -10,7 +10,7 @@
 
 **A place to understand the context of the news, not just read it.**
 
-NOW groups articles from many outlets and languages into *stories*, ranks them by how many **independent** sources report them, and summarizes each story with an LLM where **every claim links to a real article**, or is shown as "no source". Each source carries a descriptive editorial profile (ownership, type, editorial line) with its provenance, and there is never a single left-right score.
+NOW groups articles from many outlets and languages into *stories*, ranks them by how many **distinct** sources report them, and summarizes each story with an LLM where **every claim links to a real article**, or is shown as "no source". Each source carries a descriptive editorial profile (ownership, type, editorial line) with its provenance, and there is never a single left-right score.
 
 The guiding idea: a piece of news is not only what happened today but **how we got here**. For each story NOW will show a bounded path of 3 to 5 real, linked antecedents, with an explicit "end of the road" instead of an infinite scroll.
 
@@ -25,8 +25,8 @@ What the backend does today (Phase 1):
 - **Ingests RSS/Atom** from a curated, versioned source registry, idempotently by canonical URL, with ETag / `If-Modified-Since`, retry with backoff, per-domain rate limits and per-source failure isolation.
 - **Normalizes** articles: language detection, AMP and tracking-parameter stripping, wire-agency attribution (`(Reuters)`, `according to AFP`) and syndication fingerprints.
 - **Clusters** articles into stories with multilingual embeddings (`paraphrase-multilingual-MiniLM-L12-v2`, local) and incremental clustering on pgvector.
-- **Counts independent sources**: twenty outlets republishing one wire story count as one source.
-- **Scores trend** with a documented formula (independent sources, velocity, recency, source quality).
+- **Counts distinct sources**: twenty outlets republishing one wire story count as one source.
+- **Scores trend** with a documented formula (distinct sources, velocity, recency, source quality).
 - **Summarizes with cited claims** through an interchangeable LLM adapter (Gemini or DeepSeek). The model can only cite articles it was shown; anything uncited or citing something else is labelled "no source". Summaries are cached by content hash, and the LLM is only ever called by the worker.
 - **Serves a read API**: a finite daily digest with an explicit end marker, story detail with source profiles, the source registry, OPML import and an on-demand reader mode.
 
@@ -54,7 +54,7 @@ These are enforced by tests and reviewed in [`docs/reviews/`](docs/reviews/):
 
 1. The repository contains **no third-party article text**: only metadata, short extracts (300 characters), cited summaries and links.
 2. Every AI-generated claim cites a real article of the story, or is shown as unsupported. Nothing is invented.
-3. A story counts **independent** sources; republished wire copy counts once.
+3. A story counts **distinct** sources; republished wire copy counts once.
 4. No single left-right score: editorial profiles are descriptive and carry provenance.
 5. AI keys live only in the backend; what the reader reads is never sent to an LLM. The provider is swappable behind one interface.
 6. Ingestion is idempotent and tested under concurrency.

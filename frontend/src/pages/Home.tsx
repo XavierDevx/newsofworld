@@ -1,10 +1,14 @@
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { api } from "../api";
 import { Show } from "../components/Remote";
+import { StoryItem } from "../components/StoryItem";
 import { useI18n } from "../i18n";
 import { countryName, summarizeSources } from "../lib";
 import { useApi } from "../useApi";
 import { useTitle } from "../useTitle";
+
+/** How many stories the Home shows: a glance, the Digest has the rest. */
+const HOME_STORIES = 5;
 
 const MANIFESTO = ["manifesto1", "manifesto2", "manifesto3", "manifesto4", "manifesto5"] as const;
 
@@ -39,6 +43,33 @@ function SourcesSummary() {
   );
 }
 
+/** The most covered stories of the last 24 hours, the Digest's own first rows (DESIGN.md 5.14). */
+function TopStories() {
+  const { t } = useI18n();
+  const { state, reload } = useApi((signal) => api.list("today", "world", signal), "home-stories");
+  return (
+    <section className="home-stories" aria-labelledby="home-stories-h">
+      <h2 id="home-stories-h">{t("homeStoriesHeading")}</h2>
+      <Show state={state} retry={reload}>
+        {(data) =>
+          data.stories.length === 0 ? (
+            <p className="state">{t("empty")}</p>
+          ) : (
+            <ul className="items">
+              {data.stories.slice(0, HOME_STORIES).map((story) => (
+                <StoryItem key={story.id} story={story} section="world" heading="h3" />
+              ))}
+            </ul>
+          )
+        }
+      </Show>
+      <p>
+        <Link to="/digest">{t("homeStoriesAll")}</Link>
+      </p>
+    </section>
+  );
+}
+
 export function HomePage() {
   const { t } = useI18n();
   const { search } = useLocation();
@@ -58,6 +89,7 @@ export function HomePage() {
           {t("homeCta")}
         </Link>
       </p>
+      <TopStories />
       <SourcesSummary />
     </>
   );

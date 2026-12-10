@@ -8,7 +8,7 @@ import { citedSources, claimSources, relativeTime, safeHttpUrl } from "../lib";
 import type { Article, StoryDetail } from "../types";
 import { useApi } from "../useApi";
 import { useTitle } from "../useTitle";
-import { independentLabel } from "./StoryList";
+import { distinctLabel } from "../components/StoryItem";
 
 function Outlet({ article }: { article: Article }) {
   return <Link to={`/sources#${encodeURIComponent(article.source.id)}`}>{article.source.name}</Link>;
@@ -66,7 +66,7 @@ function StoryBody({ story }: { story: StoryDetail }) {
             {story.title}
           </h1>
           <p className="meta gap-small">
-            {independentLabel(t, story.independent_sources)},{" "}
+            {distinctLabel(t, story.independent_sources)},{" "}
             {t("storyUpdated", { time: relativeTime(story.last_published_at, new Date(), lang) })}
           </p>
         </div>
