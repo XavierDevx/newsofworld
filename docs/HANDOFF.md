@@ -31,7 +31,7 @@ Stack: Python 3.12, FastAPI, SQLAlchemy, Alembic (migrations 0001 to 0004), Reac
 
 ## 3. State on 2026-12-10
 
-`main` holds everything except **Task 27 (branch `task-27-review-fixes`, migration 0005), which waits for the API deploy before it is merged** (section 8). Before that branch: no other feature branch is open or unmerged (the status paragraph that `CLAUDE.md` used to carry, saying Tasks 13 to 19 were on branches, was stale and has been replaced). Counts at this date (on the Task 27 branch): 146 sources (15 of them sections of another feed's outlet), 498 backend tests, 61 Vitest tests, 107 Playwright tests (accessibility included), CI green on `main`.
+`main` holds everything, **Task 27 included** (merged 2026-12-10 after Javier deployed the API; migration 0005 applied, confirmed by `bbc-sport` showing `outlet: bbc-world` in `/sources`). No feature branch is open or unmerged. Counts at this date: 146 sources (15 of them sections of another feed's outlet), 498 backend tests, 61 Vitest tests, 107 Playwright tests (accessibility included), CI green on `main`.
 
 | Stage | What | Doc |
 |---|---|---|
@@ -114,7 +114,7 @@ Do not weaken these without asking Javier. The list is in `CLAUDE.md`; this is h
 ## 8. Pending
 
 **For Javier**
-0. **Task 27 first:** from a checkout of branch `task-27-review-fixes` run `fly deploy --ha=false` (the release command applies migration 0005, backward compatible), check `https://newsofworld-api.fly.dev/digest` still answers, then tell the assistant to merge. Only after that, step 1 and 2. Also decide SNT-2 (see below) and the unpinned actions of SNT-13.
+0. **Task 27: done** (deployed and merged). Still open for Javier: SNT-2 (see below) and the unpinned actions of SNT-13. Note for checks: `/sources` `total` counts DB rows that are not in the registry, so removed feeds (`space-com`, `live-science`) keep it at 148; look at `outlet` on a section feed instead.
 1. Read a cycle that includes the retention stage (the first one after the 2026-12-10 merge): in Actions → worker → job `cycle` → step `python -m now.worker`, look for `retention (report): {...}`. Note the database size in Neon. Then set the repository variable `NOW_PRUNE` to `delete` (Settings → Secrets and variables → Actions → Variables). Deletion is irreversible apart from Neon's plan-dependent restore window. Setting `report` switches it off again.
 2. Label at least 60 rows of the clustering sample: `python backend/scripts/export_candidates.py 100` with the direct Neon `DATABASE_URL`, fill `story_label`, save as `eval/clustering_labeled.csv`, then tell the assistant to run `pytest -m eval` and tune 0.78. `SentenceTransformerEmbedder` is exercised in production but its `pytest -m ml` has never been run in CI.
 3. Run `curl -sIL -A "NOW-NewsOfWorld/0.1" <feed> | grep -iE "^(HTTP|location)"` for `live-science` and `space-com`; find correct addresses for `medical-news-today` and `agencia-sinc` (404), `the-lancet` (403).
