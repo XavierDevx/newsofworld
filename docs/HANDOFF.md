@@ -1,6 +1,6 @@
 # Handoff: what NOW is today and how to work on it without breaking it
 
-Written 2026-12-10 for a new Claude session (or a new person) taking over. It replaces the handoff of 2026-12-08, which was written when Tasks 1 to 7 were done and had gone stale. Everything here was checked against the repository and the live runs on that date; what was **not** checked is in section 9. The repository is public: nothing here is a secret and nothing secret may be added.
+Written 2026-12-10 (rewritten at about 21:50 UTC, after Task 27 was merged and deployed and Task 28 was prepared) for a new Claude session (or a new person) taking over. It replaces the handoff of 2026-12-08, which was written when Tasks 1 to 7 were done and had gone stale. Everything here was checked against the repository and the live runs on that date; what was **not** checked is in section 9. The repository is public: nothing here is a secret and nothing secret may be added.
 
 Conversation with the owner (Javier) is in Spanish; the repository is in English.
 
@@ -16,7 +16,7 @@ NOW (News of World) groups articles from many outlets and languages into **stori
 | Front end | Netlify, https://now-newsofworld.netlify.app, deploys from `main` | `/api/*` rewrite to Fly |
 | LLM | Gemini `gemini-3.5-flash-lite` (free tier); DeepSeek is the alternative behind the same adapter | key only in the worker's secrets |
 
-Stack: Python 3.12, FastAPI, SQLAlchemy, Alembic (migrations 0001 to 0004), React 19 + TypeScript + Vite + react-router 7, Vitest, Playwright with axe. Licences: code PolyForm Noncommercial 1.0.0, docs and source registry CC BY-NC-SA 4.0.
+Stack: Python 3.12, FastAPI, SQLAlchemy, Alembic (migrations 0001 to 0005), React 19 + TypeScript + Vite + react-router 7, Vitest, Playwright with axe. Licences: code PolyForm Noncommercial 1.0.0, docs and source registry CC BY-NC-SA 4.0.
 
 ## 2. Read in this order
 
@@ -31,7 +31,9 @@ Stack: Python 3.12, FastAPI, SQLAlchemy, Alembic (migrations 0001 to 0004), Reac
 
 ## 3. State on 2026-12-10
 
-`main` holds everything, **Task 27 included** (merged 2026-12-10 after Javier deployed the API; migration 0005 applied, confirmed by `bbc-sport` showing `outlet: bbc-world` in `/sources`). No feature branch is open or unmerged. Counts at this date: 146 sources (15 of them sections of another feed's outlet), 498 backend tests, 61 Vitest tests, 107 Playwright tests (accessibility included), CI green on `main`.
+`main` holds Tasks 1 to 27 (Task 27 merged as `c30390e` after Javier deployed the API; migration 0005 applied, confirmed by `bbc-sport` showing `outlet: bbc-world` in `/sources`). **One branch is open: `remove-guardian-nyt` (Task 28), ready and not merged**: it removes the eight Guardian and NYT feeds and adds `scripts/purge_sources.py`; section 8 has the order. Counts on that branch: 138 sources (9 of them sections of another feed's outlet), 502 backend tests, 61 Vitest tests, 107 Playwright tests (accessibility included). On `main`: 146 sources, 499 backend tests. CI was green on `main` at the Task 27 merge.
+
+The first worker cycle with the Task 27 code was the one of **22:00 UTC on 2026-12-10** (run on `ed78466`): success in 3 m 1 s, 123 feeds fetched, 494 new articles, one routine error (`un-news` 404), `retention (report): stories 339, articles 345, raw_items 0`, nothing about `sources.outlet` or `deleted_urls`. The 21:00 cycle ran on the previous commit and was healthy ( 125 of 148 feeds fetched, 512 new articles, one routine error `france24-english: HTTP 403`, `enriched 3 of 30 attempted` is normal because 27 summaries were still current, `retention (report): stories 339, articles 345, raw_items 0`).
 
 | Stage | What | Doc |
 |---|---|---|
@@ -52,6 +54,7 @@ Stack: Python 3.12, FastAPI, SQLAlchemy, Alembic (migrations 0001 to 0004), Reac
 | 25 | Better clustering-evaluation sample | `task-25-eval-sample.md` |
 | 26 | **Document only**: where antecedents will come from | `task-26-antecedents-from-archives.md` |
 | 27 | Fixes from the independent review of Tasks 20 to 25 (migration 0005: `sources.outlet`, tombstones) | `task-27-review-fixes.md` |
+| 28 | Guardian and NYT feeds out (Javier: "Quita los ocho"); purge script for what was stored (**branch, not merged**) | `task-28-remove-guardian-nyt.md` |
 | Home update (2026-12-10) | Home shows the day's five most covered stories; the word "independent" became "distinct" in the interface | ledger, `DESIGN.md` 5.1, 5.2, 5.14 |
 
 Next on the roadmap: Phase 2 (information graph, antecedent chains), a language filter for the news, Task 6 labelling. Nothing in Phase 2 has a written implementation plan: ask before writing one.
@@ -60,7 +63,7 @@ Next on the roadmap: Phase 2 (information graph, antecedent chains), a language 
 
 `python -m now.worker` runs the stages in order, each logged with its duration: **ingest, normalize, embed, cluster, topics, enrich, retention**. Budgets: ingest 20 min (`INGEST_BUDGET_S`), cycle deadline 38 min (`NOW_CYCLE_DEADLINE_S`), 240 s reserved for clustering, workflow `timeout-minutes: 45`, concurrency group `worker`. A stage marked `skip_when_late` is skipped when the deadline is near, and `skipped` in the final JSON says so. The report JSON has `fetched`, `new_articles`, `new_stories`, `enriched`, `errors`, `timings`, `skipped`, `retention`. Exit code 1 on non-routine errors or when more than half of the enrichments fail; routine feed errors (a 404, a 403, a 429) are reported, not fatal.
 
-Typical hour (2026-12-10): 111 to 689 new articles, 3 to 6 minutes, `skipped` empty. Known recurring feed failures: `live-science` and `space-com` (redirect from https to http, refused by design), `un-news` 404, `times-of-israel` 403, `independent-world` and `rest-of-world` sometimes 429.
+Typical hour (2026-12-10): 111 to 689 new articles, 3 to 6 minutes, `skipped` empty. Known recurring feed failures (routine, not fatal): `un-news` 404, `times-of-israel` 403, `france24-english` 403, `scmp` and `independent-world` and `rest-of-world` sometimes 429, `colombia-reports` and `ojo-a-la-tele` connection timeouts. `live-science` and `space-com` left the registry in Task 27. The report numbers `enriched` against `enrich_attempted`: only summaries written anew count, so 3 of 30 is normal.
 
 ## 5. Design decisions that explain the code
 
@@ -82,7 +85,7 @@ Typical hour (2026-12-10): 111 to 689 new articles, 3 to 6 minutes, `skipped` em
 - Keep by number of distinct outlets, counted from the story's newest article: 1 outlet, 8 days (Javier's rule: reward information that more sites carry); 2 outlets, 30 days; 3 or more, 90 days (my choice, so antecedents can come from the own database). Deletes story, articles, summaries, loose articles and `raw_items` older than the shortest keep time; 2000 stories per cycle. `NOW_PRUNE` = `report` (default, counts only) / `delete` / `off`. The first keep time cannot be below 8 days. Chile has no exception.
 
 **Terms of use found (Task 26)**
-- The Guardian Open Platform (§5, §6(g)) and the NYT API terms forbid keeping the content and using it with AI or machine learning. **Neither may be a source for storage or for the LLM chain, and no keys are to be created for them.** Antecedents will come from the own database (90 days for stories with three or more outlets) and possibly GDELT (terms not yet read).
+- The Guardian Open Platform (§5, §6(g)) and the NYT API terms forbid keeping the content and using it with AI or machine learning. **Neither may be a source for storage or for the LLM chain, and no keys are to be created for them.** Javier decided on 2026-12-10 to remove all eight of their feeds (Task 28); do not add them back without reading their RSS terms (a test guards it). Antecedents will come from the own database (90 days for stories with three or more outlets) and possibly GDELT (terms not yet read).
 - The free Gemini tier may use inputs to improve Google products.
 
 **Front end** (all in `DESIGN.md`)
@@ -113,26 +116,35 @@ Do not weaken these without asking Javier. The list is in `CLAUDE.md`; this is h
 
 ## 8. Pending
 
-**For Javier**
-0. **Task 27: done** (deployed and merged). Still open for Javier: SNT-2 (see below) and the unpinned actions of SNT-13. Note for checks: `/sources` `total` counts DB rows that are not in the registry, so removed feeds (`space-com`, `live-science`) keep it at 148; look at `outlet` on a section feed instead.
-1. Read a cycle that includes the retention stage (the first one after the 2026-12-10 merge): in Actions → worker → job `cycle` → step `python -m now.worker`, look for `retention (report): {...}`. Note the database size in Neon. Then set the repository variable `NOW_PRUNE` to `delete` (Settings → Secrets and variables → Actions → Variables). Deletion is irreversible apart from Neon's plan-dependent restore window. Setting `report` switches it off again.
-2. Label at least 60 rows of the clustering sample: `python backend/scripts/export_candidates.py 100` with the direct Neon `DATABASE_URL`, fill `story_label`, save as `eval/clustering_labeled.csv`, then tell the assistant to run `pytest -m eval` and tune 0.78. `SentenceTransformerEmbedder` is exercised in production but its `pytest -m ml` has never been run in CI.
-3. Run `curl -sIL -A "NOW-NewsOfWorld/0.1" <feed> | grep -iE "^(HTTP|location)"` for `live-science` and `space-com`; find correct addresses for `medical-news-today` and `agencia-sinc` (404), `the-lancet` (403).
+**Reading a cycle** (the 22:00 UTC one is done, healthy): `gh run list --repo XavierDevx/newsofworld --workflow worker.yml --limit 3`, then `gh run view <id> --log`; `gh` works from the sandbox for this repository, not for `actions/*`. Look for success, errors only from routine feeds, and the `retention (report)` line. Do not switch retention to `delete`.
+
+**Task 28, order for Javier (it matters; details in `docs/tasks/task-28-remove-guardian-nyt.md`)**
+0. **Why the purge is not optional:** the worker also ingests every `sources` row that is not in the registry (`_db_only_sources`, for OPML imports), so after the merge the eight feeds are still downloaded and stored until the purge deletes their rows; only the Gemini path stops at the merge. This is also why the log says 148 sources (146 + the orphan rows of `space-com` and `live-science`).
+1. He tells the assistant to merge `remove-guardian-nyt` (not merged yet; the branch has been through the tests but no independent review, an accepted limit he can overturn).
+2. Wait for a worker cycle that started after the merge to end.
+3. From his computer, direct Neon URL as `DATABASE_URL` (never in the chat): `python backend/scripts/purge_sources.py guardian-world guardian-sport guardian-culture guardian-science guardian-health nyt-world nyt-science nyt-health space-com live-science` (dry run: counts only). If the counts look right, the same with `--apply` first. Irreversible apart from Neon's restore window.
+4. `fly deploy --ha=false` (no migration), then check `/sources?limit=200` has no `guardian-*` or `nyt-*` and `"total":138`.
+
+**For Javier, later**
+1. **Turn retention deletion on** (only after the 22:00 cycle is read and the `retention (report)` numbers under the new outlet rule look reasonable, and after the purge, so the purge does not compete with it). What it is: today the worker only counts what it would delete; with `NOW_PRUNE=delete` it really deletes stories, articles and raw items older than their keep time (1 outlet 8 days, 2 outlets 30, 3 or more 90). Irreversible apart from Neon's plan-dependent restore window. How: GitHub → repo `XavierDevx/newsofworld` → Settings → Secrets and variables → Actions → tab **Variables** → New repository variable, Name `NOW_PRUNE`, Value `delete`. To switch it off again set `report` or delete the variable. Note the database size in Neon before and a few days after.
+2. **Label the clustering sample** (he asked for the steps because he did not understand them). What it is for: articles are grouped into stories by a similarity threshold (0.78) that has never been checked against human judgement; only he can say which articles are about the same event. Steps: (a) on his computer, in the repo with its venv, set `DATABASE_URL` to the **direct** Neon URL (no `-pooler`; never paste it in the chat); (b) `python backend/scripts/export_candidates.py 100` writes `eval/candidates.csv` (columns source_id, published_at, title, extract, story_label; sorted by title so articles of one event sit together); (c) open it in a spreadsheet and put the same number in `story_label` for articles about the same event (all the "Eisenkot" ones 1, all the Nvidia ones 2…), leave blank what he cannot judge; at least 60 labelled rows; (d) save as `eval/clustering_labeled.csv` (it is in `.gitignore`, never committed); (e) tell the assistant, who runs `pytest -m eval` and reports whether 0.78 stays.
+3. Find correct addresses for `medical-news-today` and `agencia-sinc` (404), `the-lancet` (403) and an https address for `live-science` and `space-com` (`curl -sIL -A "NOW-NewsOfWorld/0.1" <feed> | grep -iE "^(HTTP|location)"`).
 4. Enable failure emails in cron-job.org and note the PAT's expiry.
 5. Review the agent-drafted source profiles (quality `medium` by default).
 6. Try the weather on the deployed site (never exercised against the real services).
-
-**Decisions waiting for Javier (from the review)**
-- SNT-2: eight Guardian and NYT feeds (`guardian-*`, `nyt-*`) are stored and their extracts are sent to Gemini, although the API terms forbid it (their RSS terms were not read). Options: keep and read the RSS terms; take the four science and health ones out (the cheapest); or exclude those feeds from the LLM path.
-- SNT-13: `worker.yml` pins actions by major tag and passes both LLM keys; pinning by hash needs someone who can look the hashes up.
+7. SNT-13: `worker.yml` and `ci.yml` pin actions by major tag (`actions/checkout@v7`, `setup-python@v7`, `setup-node@v7`, `cache@v6`) and the worker passes both LLM keys. Pinning by commit hash needs the hashes: this sandbox cannot look them up (no access to the `actions/*` repositories), so either Javier runs `gh api repos/actions/checkout/git/ref/tags/v7` (and the same for the other three), or he asks the assistant to request read access to those four public repositories.
 
 **For the assistant, only if asked**
-- An independent (Opus) review of `now/retention.py` before deletion is switched on: the code was written and mutation-tested by the author only. Tasks 21 to 25 have had no independent risk review, which `CLAUDE.md` requires for changes to ingestion, data or source policy.
+- An independent (Opus) review of `now/retention.py` and of `now/purge.py` before deletion is switched on and before `--apply`: both were written and mutation-tested by the author only. Tasks 21 to 25 and 28 have had no independent risk review of the kind `CLAUDE.md` requires for ingestion, data or source policy (Task 27 was the review of 20 to 25).
 - Pacing between LLM calls (the free tier gave 12 429s in one burst of 30 calls); the per-minute limit is unknown.
 - A Phase 2 implementation plan, with a decision on antecedent sources.
-- The Guardian and NYT **RSS** terms were not read, yet their feeds (`guardian-*`, `nyt-*`) are in the registry and their items reach Gemini. Flagged, undecided.
 - List scroll restore on Back; Fahrenheit or hide option for the weather.
 - An Instagram channel was discussed and **parked** (2026-12-10): it conflicts with the link-every-claim rule, copyright of outlet text, and it would amplify clustering errors that are not yet measured. If it comes back, only with a format built from our own data (the coverage timeline, countries, counts), no extracts, images or logos.
+
+**Facts learned while checking deployments (2026-12-10)**
+- `/sources` `total` counts the registry plus every database row not in the registry, so a feed removed from the registry keeps counting until its row is purged. It does not tell old code from new. Look at a field only the new code fills (`outlet` on `bbc-sport`). The Fly host and Netlify are blocked from the sandbox: only Javier can open them.
+- A 404 `{"detail":"Not Found"}` from the API is FastAPI's answer to a path that does not exist (the root `/`), not a failed deploy; the routes are `/digest`, `/stories`, `/sources`, `/read`.
+- `fly deploy` ships whatever is checked out locally: deploy from the branch that has the code, not from `main` before the merge.
 
 ## 9. Not verified (treat as risk)
 
@@ -141,7 +153,9 @@ Do not weaken these without asking Javier. The list is in `CLAUDE.md`; this is h
 - What Netlify forwards to Fly in `X-Forwarded-For` (the shared rate-limit bucket is assumed), and Netlify's proxy time limit against the reader's 30 s deadline.
 - Classifier accuracy of the Health & Science section and of the topics in general.
 - The CI licence gate only fails on AGPL; an allow-list would be tighter.
-- Profiles of the 148 outlets are drafts from general knowledge.
+- Profiles of the 138 outlets (146 on `main` until Task 28 is merged) are drafts from general knowledge.
+- `now/purge.py` has never run against real data: dry run first.
+- Whether the retention rule by outlet changes the report numbers: 339 / 345 at both 21:00 (old code) and 22:00 (new code); the line does not say which rule produced it.
 
 ## 10. Skills used, and what to use next time
 
