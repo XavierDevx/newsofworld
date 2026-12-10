@@ -1172,6 +1172,7 @@ legend {
   color: var(--base);
 }
 
+.home-stories > * + *,
 .home-sources > * + *,
 .home-sources .countries {
   margin-top: 0.75rem;

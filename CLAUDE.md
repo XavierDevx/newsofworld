@@ -16,7 +16,7 @@ A news story is a collection of earlier events. Each story shows 3 to 5 real, li
 - Every AI-generated context claim links to a real article. Without support: "no source", or fewer nodes. Never invent an antecedent.
 - Antecedents are chosen among retrieved candidates; the LLM cannot add anything that is not among them.
 - No single left-right score for sources: a descriptive editorial profile with provenance.
-- A story counts **independent** sources: what is republished from one wire counts once.
+- A story counts **distinct** sources: what is republished from one wire counts once.
 - AI keys live only in the backend. What the user reads is never sent to an LLM. The AI provider (Gemini or DeepSeek) is interchangeable behind an adapter.
 - Ingestion is idempotent and is also tested under concurrency (two processes on the same URL).
 - Code license: PolyForm Noncommercial 1.0.0. Documentation and source registry: CC BY-NC-SA 4.0.

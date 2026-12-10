@@ -10,7 +10,7 @@ test("today shows the stories and the end-of-digest marker", async ({ page }) =>
   await page.goto("/digest");
   await expect(page.getByRole("heading", { level: 1, name: "Digest" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Quake hits the coast/ }).first()).toBeVisible();
-  await expect(page.getByText("3 independent sources, 2 hours ago")).toBeVisible();
+  await expect(page.getByText("3 distinct sources, 2 hours ago")).toBeVisible();
   await expect(page.getByText("That is everything for the last 24 hours.")).toBeVisible();
   // a list shows the primary article's own extract, never a model claim without its marker
   await expect(page.getByText("Extract of article 1.").first()).toBeVisible();
@@ -70,7 +70,7 @@ test.describe("the view selector (Today, Latest, Week)", () => {
     await page.goto("/digest");
     await expect(views(page).getByRole("link")).toHaveText(["Today", "Latest", "Week"]);
     await expect(views(page).getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByText("ranked by how many independent sources report each story")).toBeVisible();
+    await expect(page.getByText("ranked by how many distinct sources report each story")).toBeVisible();
     await expect(page.getByText("That is everything for the last 24 hours.")).toBeVisible();
     await views(page).getByRole("link", { name: "Latest" }).click();
     await expect(page).toHaveURL(/\/digest\?v=latest$/);
@@ -139,7 +139,7 @@ test.describe("a list row says who covers the story", () => {
     await page.goto("/digest");
     const first = page.locator("a.item").first();
     await expect(first.locator(".outlets")).toHaveText("Covered by Wire One, Paper Two, Open Three, and 2 more");
-    await expect(first.locator(".meta")).toHaveText("3 independent sources, 2 hours ago, Business, 3 countries");
+    await expect(first.locator(".meta")).toHaveText("3 distinct sources, 2 hours ago, Business, 3 countries");
     const bar = first.locator(".mini");
     await expect(bar).toHaveAttribute("aria-hidden", "true");
     await expect(bar.locator(".dot")).toHaveCount(3);
@@ -147,14 +147,14 @@ test.describe("a list row says who covers the story", () => {
     // a single outlet and a single country: the name, and nothing to draw
     const second = page.locator("a.item").nth(1);
     await expect(second.locator(".outlets")).toHaveText("Covered by Paper Two");
-    await expect(second.locator(".meta")).toHaveText("1 independent source, 2 hours ago, Chile");
+    await expect(second.locator(".meta")).toHaveText("1 distinct source, 2 hours ago, Chile");
     await expect(second.locator(".mini")).toHaveCount(0);
   });
 
   test("the section is named only when the page is not that section already", async ({ page }) => {
     await mockApi(page, { "/digest": () => ({ status: 200, body: { stories: [card(1, false)], end: true } }) });
     await page.goto("/digest?s=business");
-    await expect(page.locator("a.item .meta")).toHaveText("3 independent sources, 2 hours ago, 3 countries");
+    await expect(page.locator("a.item .meta")).toHaveText("3 distinct sources, 2 hours ago, 3 countries");
     await page.goto("/digest?s=chile");
     await expect(page.locator("a.item .meta")).toContainText("Business");
   });
@@ -165,7 +165,7 @@ test.describe("a list row says who covers the story", () => {
     await page.goto("/digest");
     const first = page.locator("a.item").first();
     await expect(first.locator(".outlets")).toHaveText("Cubierta por Wire One, Paper Two, Open Three y 2 más");
-    await expect(first.locator(".meta")).toHaveText("3 fuentes independientes, hace 2 horas, Negocios, 3 países");
+    await expect(first.locator(".meta")).toHaveText("3 fuentes distintas, hace 2 horas, Negocios, 3 países");
   });
 
   test("an older API without the new fields still renders the row", async ({ page }) => {
@@ -177,7 +177,7 @@ test.describe("a list row says who covers the story", () => {
       },
     });
     await page.goto("/digest");
-    await expect(page.locator("a.item .meta")).toHaveText("3 independent sources, 2 hours ago");
+    await expect(page.locator("a.item .meta")).toHaveText("3 distinct sources, 2 hours ago");
     await expect(page.locator("a.item .outlets, a.item .mini")).toHaveCount(0);
   });
 
@@ -600,7 +600,7 @@ test("an unexpected payload shows the error state, not a blank page", async ({ p
 test("an unreadable date does not crash the page", async ({ page }) => {
   await mockApi(page, { "/digest": () => ({ status: 200, body: { stories: [{ ...detail, independent_sources: 1, last_published_at: "garbage" }], end: true } }) });
   await page.goto("/digest");
-  await expect(page.getByText("1 independent source")).toBeVisible();
+  await expect(page.getByText("1 distinct source")).toBeVisible();
 });
 
 test("a render error shows the error state and navigation still works", async ({ page }) => {
@@ -650,7 +650,7 @@ test("the interface language is switchable and stored, and the lang attribute fo
   await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   await page.getByRole("link", { name: "Resumen" }).click();
-  await expect(page.getByText("3 fuentes independientes, hace 2 horas")).toBeVisible();
+  await expect(page.getByText("3 fuentes distintas, hace 2 horas")).toBeVisible();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "es"); // stored on the device
   await page.goto("/story/1");
@@ -1054,6 +1054,35 @@ test.describe("home, loading screen", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Digest" })).toBeVisible();
   });
 
+  test("the home shows the most covered stories of the day, capped, under their own heading", async ({ page }) => {
+    const many = Array.from({ length: 7 }, (_, i) => ({ ...card(i + 1, false), id: i + 1, title: `Story number ${i + 1}` }));
+    await mockApi(page, { ...withRegistry, "/digest": () => ({ status: 200, body: { stories: many, end: true } }) });
+    await page.goto("/");
+    const block = page.locator(".home-stories");
+    await expect(block.getByRole("heading", { level: 2, name: "Most covered today" })).toBeVisible();
+    // five, in the API's order; each title is a level-3 heading under the section's level-2 one
+    await expect(block.getByRole("heading", { level: 3 })).toHaveText(["Story number 1", "Story number 2", "Story number 3", "Story number 4", "Story number 5"]);
+    await expect(block.locator("a.item").first()).toHaveAttribute("href", "/story/1");
+    await expect(block.locator("a.item .meta").first()).toContainText("3 distinct sources");
+    await block.getByRole("link", { name: "All of today's stories" }).click();
+    await expect(page).toHaveURL(/\/digest$/);
+  });
+
+  test("a digest that fails to load does not take the rest of the home with it", async ({ page }) => {
+    await mockApi(page, { ...withRegistry, "/digest": () => ({ status: 500, body: { detail: "boom" } }) });
+    await page.goto("/");
+    await expect(page.locator(".home-stories").getByText("Could not load this page. Try again.")).toBeVisible();
+    await expect(page.locator(".manifesto p")).toHaveCount(5);
+    await expect(page.getByText("5 outlets in 3 countries, in 3 languages.")).toBeVisible();
+  });
+
+  test("with no stories the home says so", async ({ page }) => {
+    await mockApi(page, { ...withRegistry, "/digest": () => ({ status: 200, body: { stories: [], end: true } }) });
+    await page.goto("/");
+    await expect(page.locator(".home-stories .state")).toBeVisible();
+    await expect(page.locator(".home-stories a.item")).toHaveCount(0);
+  });
+
   test("the Sources tab is gone, but the page and its profiles are one link away", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Home", "Digest", "Settings"]);
@@ -1075,6 +1104,8 @@ test.describe("home, loading screen", () => {
     await expect(page.getByText("5 medios en 3 países, en 3 idiomas.")).toBeVisible();
     await expect(page.locator(".countries li")).toHaveText(["Chile 2", "Brasil 1", "Reino Unido 1"]);
     await expect(page.getByRole("link", { name: "Leer el resumen de hoy" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Lo más cubierto hoy" })).toBeVisible();
+    await expect(page.locator(".home-stories a.item .meta").first()).toContainText("3 fuentes distintas");
   });
 
   test("old addresses of the list still work", async ({ page }) => {
