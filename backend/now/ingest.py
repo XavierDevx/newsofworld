@@ -6,8 +6,9 @@ import math
 import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
@@ -20,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from now.models import Article, RawItem, Source
+from now.models import Article, DeletedUrl, RawItem, Source
 from now.netguard import (
     ACCEPT_ENCODING,
     BlockedAddress,
@@ -31,7 +32,7 @@ from now.netguard import (
     read_body,
 )
 from now.registry import SourceEntry
-from now.urls import canonicalize_url
+from now.urls import canonicalize_url, url_hash
 
 EXTRACT_MAX = 300
 EXTRACT_SCAN_MAX = 20_000
@@ -53,6 +54,11 @@ MAX_URL_BYTES = 2000
 # are never shown, so storing, embedding and clustering them is wasted work.
 MAX_ITEM_AGE_DAYS = 8
 MAX_REDIRECTS = 5
+# A fetch still running this long after it started is abandoned (httpx timeouts are per read, so
+# a server that trickles its headers could otherwise hold the whole ingest stage), and how often
+# the loop looks for one.
+HARD_FETCH_S = FEED_DEADLINE_S + 45.0
+POLL_S = 1.0
 log = logging.getLogger("now.ingest")
 BACKOFF_BASE_S = 300
 BACKOFF_MAX_S = 6 * 3600
@@ -100,6 +106,8 @@ class DomainLimiter:
         self._sleep = sleep
         self._last: dict[str, float] = {}
         self._lock = threading.Lock()
+        self._host_locks: dict[str, threading.Lock] = {}
+        self._finished: dict[str, float] = {}
 
     def wait(self, url: str) -> None:
         domain = urlsplit(url).hostname or ""
@@ -110,6 +118,24 @@ class DomainLimiter:
             self._last[domain] = slot
         if slot > now:
             self._sleep(slot - now)
+
+    @contextmanager
+    def slot(self, url: str) -> Iterator[None]:
+        """One request at a time to a host, the interval counted from the end of the previous one
+        (Task 27: `wait` only spaced the starts, so several feeds of one host overlapped)."""
+        domain = urlsplit(url).hostname or ""
+        with self._lock:
+            host_lock = self._host_locks.setdefault(domain, threading.Lock())
+        with host_lock:
+            finished = self._finished.get(domain)
+            if finished is not None:
+                pause = finished + self.min_interval - self._clock()
+                if pause > 0:
+                    self._sleep(pause)
+            try:
+                yield
+            finally:
+                self._finished[domain] = self._clock()
 
 
 def _parse_retry_after(value: str | None, now: datetime | None = None) -> float | None:
@@ -263,6 +289,7 @@ def ensure_source(session: Session, source: SourceEntry) -> None:
         "country": source.country,
         "language": source.language,
         "type": source.type,
+        "outlet": source.outlet,
     }
     stmt = insert(Source).values(**values)
     stmt = stmt.on_conflict_do_update(
@@ -362,6 +389,22 @@ def _insert_one(
     return True
 
 
+def _without_tombstones(
+    session: Session, ordered: list[tuple[str, FeedItem, datetime]]
+) -> list[tuple[str, FeedItem, datetime]]:
+    """Drop the items whose URL retention deleted before: an undated item takes the fetch time as
+    its date, so without this it would come back as today's news after every deletion."""
+    if not ordered:
+        return ordered
+    dead: set[bytes] = set()
+    for k in range(0, len(ordered), STORE_CHUNK):
+        hashes = [url_hash(c) for c, _, _ in ordered[k : k + STORE_CHUNK]]
+        dead |= set(
+            session.scalars(select(DeletedUrl.url_hash).where(DeletedUrl.url_hash.in_(hashes)))
+        )
+    return [row for row in ordered if url_hash(row[0]) not in dead] if dead else ordered
+
+
 def store_items(
     session: Session, source: SourceEntry, items: list[FeedItem], now: datetime | None = None
 ) -> int:
@@ -383,6 +426,7 @@ def store_items(
     # sorted by URL: every writer takes its row locks in the same order, so two writers that share
     # URLs wait for each other instead of deadlocking
     ordered = [(c, it, pub) for c, (it, pub) in sorted(unique.items())]
+    ordered = _without_tombstones(session, ordered)
     created = 0
     for k in range(0, len(ordered), STORE_CHUNK):
         chunk = ordered[k : k + STORE_CHUNK]
@@ -420,8 +464,8 @@ def _fetch(
 ) -> FetchResult:
     """Runs in a worker thread: network only, never the database session."""
     try:
-        limiter.wait(src.feed_url)
-        return fetch_feed(src, client, state)
+        with limiter.slot(src.feed_url):
+            return fetch_feed(src, client, state)
     except Exception as exc:  # noqa: BLE001 - containment boundary: one source must not stop the cycle
         # type only: the message may carry URLs, tokens or feed content
         return FetchResult("error", error=f"unexpected {type(exc).__name__}")
@@ -511,18 +555,36 @@ def ingest_sources(
                 return True
         return False
 
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+    pool = ThreadPoolExecutor(max_workers=max(1, workers))
+    started_at: dict[Future[FetchResult], float] = {}
+    abandoned = False
+    try:
         more = True
         while True:
             while more and len(flying) < max(1, workers):
+                before = set(flying)
                 more = start_next(pool)
+                for fut in set(flying) - before:
+                    started_at[fut] = time.monotonic()
             if not flying:
                 break
-            finished, _ = wait(flying, return_when=FIRST_COMPLETED)
+            finished, _ = wait(flying, timeout=POLL_S, return_when=FIRST_COMPLETED)
             for fut in finished:
                 src = flying.pop(fut)
+                started_at.pop(fut, None)
                 try:
                     _record(session, src, fut.result(), now, results)
                 except Exception as exc:  # noqa: BLE001 - containment boundary
                     _contain(session, src, exc, now, results)
+            # a fetch that never answers must not hold the stage: give it up and back it off
+            for fut in [f for f in flying if time.monotonic() - started_at[f] > HARD_FETCH_S]:
+                src = flying.pop(fut)
+                started_at.pop(fut, None)
+                fut.cancel()
+                abandoned = True
+                log.warning("source %s abandoned after %.0f s", src.id, HARD_FETCH_S)
+                _contain(session, src, TimeoutError(), now, results)
+    finally:
+        # waiting would hand the hung thread the whole cycle
+        pool.shutdown(wait=not abandoned, cancel_futures=True)
     return results

@@ -1,5 +1,6 @@
 """URL canonicalization: strip AMP markers, tracking parameters and fragments."""
 
+import hashlib
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 TRACKING_PARAMS = {
@@ -51,3 +52,9 @@ def canonicalize_url(url: str) -> str:
         if k.lower() not in TRACKING_PARAMS and not k.lower().startswith(TRACKING_PREFIXES)
     )
     return urlunsplit(("https", host, path, urlencode(query), ""))
+
+
+def url_hash(canonical_url: str) -> bytes:
+    """16 bytes that identify a canonical URL in the tombstone table (Task 27). Not a secret:
+    only a compact key, short enough to keep for weeks without costing the storage it saves."""
+    return hashlib.sha256(canonical_url.encode()).digest()[:16]

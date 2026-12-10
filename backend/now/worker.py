@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import sys
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
@@ -189,7 +190,6 @@ def _cycle(
     def enrich() -> None:
         cutoff = datetime.now(UTC) - timedelta(hours=ENRICH_WINDOW_HOURS)
         story_ids = enrich_candidates(session, cutoff, settings.enrich_limit)
-        report.enrich_attempted = len(story_ids)
         for n, story_id in enumerate(story_ids):
             if late():
                 report.skipped.append(
@@ -199,6 +199,7 @@ def _cycle(
                 break
             if n and n % 10 == 0:
                 log.info("enrich: %d of %d stories", n, len(story_ids))
+            report.enrich_attempted += 1
             try:
                 report.enriched += int(enrich_story(session, provider, story_id, trusted))
             except Exception as exc:  # noqa: BLE001 - provider errors come in many shapes
@@ -221,12 +222,20 @@ def _cycle(
         classify_recent(session)
 
     def retain() -> None:
+        # articles that never joined a story are only "loose" when embedding and clustering did
+        # their work this cycle; after a failure or a backlog they are waiting, not abandoned
+        clustered = not any(
+            e.startswith(("stage normalize", "stage embed", "stage cluster")) for e in report.errors
+        ) and not any(sk.startswith("cluster") for sk in report.skipped)
         result = prune(
             session,
             datetime.now(UTC),
             settings.retention_rules,
             delete_rows=settings.prune_mode == "delete",
+            delete_loose=clustered,
         )
+        if not clustered:
+            log.warning("retention: articles without a story kept, clustering did not finish")
         report.retention = result.as_dict()
         log.info("retention (%s): %s", settings.prune_mode, report.retention)
 
@@ -342,4 +351,11 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    code = main()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    if threading.active_count() > 1:
+        # a feed fetch that never answered was abandoned (Task 27): its thread would keep the
+        # process alive after the report is printed, so leave without waiting for it
+        os._exit(code)
+    raise SystemExit(code)

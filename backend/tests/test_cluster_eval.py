@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from now.cluster import assign_pending, embed_pending, pairwise_f1
+from now.evalset import csv_plain
 from now.ingest import ensure_source
 from now.models import Article
 from tests.helpers import make_source
@@ -33,8 +34,8 @@ def test_cluster_eval_pairwise_f1_at_least_0_80(
             art = Article(
                 source_id="src-a",
                 canonical_url=f"https://eval.example/{n}",
-                title=row["title"],
-                extract=row["extract"],
+                title=csv_plain(row["title"]),
+                extract=csv_plain(row["extract"]),
                 published_at=datetime.fromisoformat(row["published_at"]),
             )
             session.add(art)

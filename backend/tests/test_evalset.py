@@ -81,3 +81,13 @@ def test_the_sample_never_has_the_same_article_twice(session: Session) -> None:
     story(session, "grouped", 2, vec(0), hours=5)
     got = select_candidates(session, 50, NOW)
     assert len({a.id for a in got}) == len(got) == 2
+
+
+def test_a_title_that_looks_like_a_formula_is_exported_as_text_and_read_back() -> None:
+    """SNT-11: =HYPERLINK(...) in a feed title would run when the CSV is opened in a spreadsheet."""
+    from now.evalset import csv_plain, csv_safe
+
+    for bad in ("=1+1", "+cmd", "-2", "@SUM(A1)", "\tx", "\rx"):
+        assert csv_safe(bad).startswith("'") and csv_plain(csv_safe(bad)) == bad
+    for fine in ("Quake hits the coast", "", "'quoted' title", "It's -1"):
+        assert csv_safe(fine) == fine and csv_plain(fine) == fine

@@ -20,7 +20,7 @@ The 30 and 90 are my choice, not Javier's; they are one setting (`NOW_RETENTION=
 
 When a story goes, its articles and summary go with it. Also deleted: articles that never joined a story and are older than the shortest keep time, and the **raw layer** (`raw_items`) older than the shortest keep time (it only repeats the article's metadata).
 
-`parse_rules` rejects a first keep time below `MAX_ITEM_AGE_DAYS` (8): ingestion drops items older than that, so a deleted article cannot come back from a feed that still lists it.
+`parse_rules` rejects a first keep time below `MAX_ITEM_AGE_DAYS` (8): ingestion drops items older than that, so a deleted article with a real date does not come back from a feed that still lists it. **Correction (Task 27):** that protection does not cover items with no date or a date in the future, which take the fetch time as their date; they came back every 8 days. Retention now leaves a tombstone (a hash of the URL, 30 days) for every article it deletes and ingestion skips tombstoned URLs.
 
 ## How it runs
 
@@ -37,7 +37,7 @@ To switch it on: read the `retention` numbers of a few cycles, then set the repo
 - It does not look at the story's age by `published_at` of the first article, but by the newest: a story that keeps getting articles stays.
 - A story that only two outlets covered 31 days ago is deleted even if it would have been a good antecedent. That is the price of the storage limit; the rule is a setting.
 - Outlets are counted from the stories' articles when the story is checked; articles removed earlier do not lower a count that was already above the line.
-- Not independently reviewed. Deleting data is the change in this project that most deserves the other person's review before `NOW_PRUNE=delete` is set.
+- Independently reviewed 2026-12-10 (Opus, clean context; findings OPUS-1..7, fixed or accepted in `docs/tasks/task-27-review-fixes.md`). Deleting data is the change in this project that most deserves the other person's review before `NOW_PRUNE=delete` is set.
 
 ## Tests
 

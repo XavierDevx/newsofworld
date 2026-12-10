@@ -19,7 +19,7 @@ function SourcesSummary() {
   return (
     <section className="home-sources" aria-labelledby="home-sources-h">
       <h2 id="home-sources-h">{t("homeSourcesHeading")}</h2>
-      <Show state={state} retry={reload}>
+      <Show state={state} retry={reload} label={t("homeSourcesHeading")}>
         {(data) => {
           const sum = summarizeSources(data.sources);
           return (
@@ -50,7 +50,7 @@ function TopStories() {
   return (
     <section className="home-stories" aria-labelledby="home-stories-h">
       <h2 id="home-stories-h">{t("homeStoriesHeading")}</h2>
-      <Show state={state} retry={reload}>
+      <Show state={state} retry={reload} label={t("homeStoriesHeading")}>
         {(data) =>
           data.stories.length === 0 ? (
             <p className="state">{t("empty")}</p>

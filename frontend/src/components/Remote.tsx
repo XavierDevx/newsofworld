@@ -10,6 +10,7 @@ export function Show<T>({
   retry,
   notFound,
   heading,
+  label,
   children,
 }: {
   state: Remote<T>;
@@ -17,6 +18,8 @@ export function Show<T>({
   notFound?: string;
   /** The page has no title of its own while loading or failing: the message becomes its h1. */
   heading?: boolean;
+  /** Names the retry button when a page has several blocks that can fail ("Try again: Top stories"). */
+  label?: string;
   children: (data: T) => ReactNode;
 }) {
   const { t } = useI18n();
@@ -37,7 +40,7 @@ export function Show<T>({
           <p className="state error">{t("loadError")}</p>
         )}
         <p className="gap-above">
-          <button type="button" onClick={retry}>
+          <button type="button" onClick={retry} aria-label={label ? `${t("retry")}: ${label}` : undefined}>
             {t("retry")}
           </button>
         </p>

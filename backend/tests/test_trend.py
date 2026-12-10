@@ -29,6 +29,21 @@ def test_distinct_sources_and_repeat_articles() -> None:
     assert independent_source_count(arts) == 3
 
 
+def test_sections_of_one_outlet_are_one_source() -> None:
+    """Task 27: two different articles from BBC World and BBC Health are one newsroom."""
+    arts = [
+        ArticleRow(1, "bbc-world", "t1", "e", NOW, None, None, "bbc-world"),
+        ArticleRow(2, "bbc-health", "t2", "e", NOW, None, None, "bbc-world"),
+        ArticleRow(3, "other", "t3", "e", NOW, None, None, None),
+    ]
+    assert independent_source_count(arts) == 2
+    # without the outlet key the same articles read as three
+    plain = [
+        ArticleRow(a.id, a.source_id, a.title, a.extract, a.published_at, None, None) for a in arts
+    ]
+    assert independent_source_count(plain) == 3
+
+
 def stats(n: int, age_h: float) -> StoryStats:
     last = NOW - timedelta(hours=age_h)
     return StoryStats(

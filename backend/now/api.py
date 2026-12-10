@@ -264,6 +264,7 @@ def create_app(
                     a.published_at,
                     a.agency,
                     a.syndication_key,
+                    outlet_key(a.source_id, sources),
                 )
                 for a in arts
             ]
@@ -289,6 +290,15 @@ def create_app(
             scored.sort(key=lambda t: (-t[0], -t[1]["id"]))
         return [c for _, c in scored[:limit]]
 
+    def outlet_key(source_id: str, sources: dict[str, Source]) -> str:
+        """The outlet a feed belongs to: the id of its main feed when it is a section of one
+        (Task 27), else itself. The registry is the truth, the database row covers a feed that is
+        no longer in it."""
+        entry, row = entries.get(source_id), sources.get(source_id)
+        if entry is not None:
+            return entry.outlet or entry.id
+        return (row.outlet if row is not None and row.outlet else None) or source_id
+
     def outlets_and_countries(
         arts: list[Article], sources: dict[str, Source]
     ) -> tuple[list[dict[str, str]], list[str]]:
@@ -299,9 +309,14 @@ def create_app(
         per_country: dict[str, int] = {}
         for a in arts:
             entry, row = entries.get(a.source_id), sources.get(a.source_id)
-            if a.source_id not in outlets:
-                outlets[a.source_id] = (entry.name if entry else None) or (
-                    row.name if row else a.source_id
+            key = outlet_key(a.source_id, sources)
+            if key not in outlets:
+                main, main_row = entries.get(key), sources.get(key)
+                outlets[key] = (
+                    (main.name if main else None)
+                    or (main_row.name if main_row else None)
+                    or (entry.name if entry else None)
+                    or (row.name if row else a.source_id)
                 )
             country = entry.country if entry else (row.country if row else None)
             if country and country not in NO_COUNTRY:
@@ -399,7 +414,14 @@ def create_app(
         sources = {s.id: s for s in session.scalars(select(Source).where(Source.id.in_(needed)))}
         rows = [
             ArticleRow(
-                a.id, a.source_id, a.title, a.extract, a.published_at, a.agency, a.syndication_key
+                a.id,
+                a.source_id,
+                a.title,
+                a.extract,
+                a.published_at,
+                a.agency,
+                a.syndication_key,
+                outlet_key(a.source_id, sources),
             )
             for a in arts
         ]

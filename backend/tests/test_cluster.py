@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import numpy as np
 import pytest
-from sqlalchemy import delete, select, update
+from sqlalchemy import Engine, delete, select, update
 from sqlalchemy.orm import Session
 
 from now.cluster import (
@@ -261,3 +261,40 @@ def test_an_old_article_arriving_late_does_not_join_a_story_from_days_later(
     assert assign_pending(session) == 2
     story = lambda i: session.get(Article, i).story_id  # type: ignore[union-attr]
     assert story(near) == story(late) != story(far)
+
+
+def test_the_span_of_pending_articles_is_not_one_bind_parameter_per_article(
+    session: Session, engine: Engine
+) -> None:
+    """OPUS-5: an IN list of every pending id exceeds PostgreSQL's 65,535-parameter limit after a
+    long backlog, and clustering would fail every cycle."""
+    from sqlalchemy import event
+
+    from now.cluster import assign_pending
+
+    seen: list[tuple[str, object]] = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):  # type: ignore[no-untyped-def]
+        if "min(articles.published_at)" in statement:
+            seen.append((statement, parameters))
+
+    ensure_source(session, make_source())
+    for k in range(3):
+        session.add(
+            Article(
+                source_id="src-a",
+                canonical_url=f"https://a.example/{k}",
+                title=f"t{k}",
+                extract="",
+                published_at=datetime(2026, 12, 8, 12, k, tzinfo=UTC),
+                embedding=[1.0 if i == k else 0.0 for i in range(384)],
+            )
+        )
+    session.commit()
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        assert assign_pending(session) == 3
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+    assert len(seen) == 1
+    assert not seen[0][1]  # no parameters at all: the condition, not the ids

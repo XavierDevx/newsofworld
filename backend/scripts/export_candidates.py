@@ -14,7 +14,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from now.db import get_engine
-from now.evalset import select_candidates
+from now.evalset import csv_safe, select_candidates
 
 OUT = Path(__file__).resolve().parents[2] / "eval" / "candidates.csv"
 
@@ -27,7 +27,15 @@ def main(n: int) -> None:
             w = csv.writer(f)
             w.writerow(["source_id", "published_at", "title", "extract", "story_label"])
             for a in sorted(rows, key=lambda a: a.title.lower()):
-                w.writerow([a.source_id, a.published_at.isoformat(), a.title, a.extract, ""])
+                w.writerow(
+                    [
+                        a.source_id,
+                        a.published_at.isoformat(),
+                        csv_safe(a.title),
+                        csv_safe(a.extract),
+                        "",
+                    ]
+                )
     print(f"wrote {OUT} ({len(rows)} rows)")
 
 

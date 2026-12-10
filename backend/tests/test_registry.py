@@ -66,3 +66,33 @@ def test_duplicate_ids_rejected(tmp_path: Path) -> None:
 def test_registry_values_must_fit_the_database_columns(field: str, value: str) -> None:
     with pytest.raises(ValidationError):
         SourceEntry(**entry(**{field: value}))
+
+
+def test_a_section_feed_must_name_the_main_feed_of_its_outlet(tmp_path: Path) -> None:
+    """Task 27: `outlet` is the id of another feed that is its own outlet."""
+    import yaml
+
+    f = tmp_path / "s.yaml"
+    main = entry(id="main", feed_url="https://m.example/rss.xml")
+    ok = entry(id="main-sci", feed_url="https://m.example/sci.xml", outlet="main")
+    f.write_text(yaml.safe_dump({"sources": [main, ok]}))
+    assert [e.outlet for e in load_registry(f)] == [None, "main"]
+    for bad in (
+        entry(id="x", feed_url="https://x.example/rss.xml", outlet="nobody"),  # no such feed
+        entry(id="x", feed_url="https://x.example/rss.xml", outlet="x"),  # itself
+        entry(id="x", feed_url="https://x.example/rss.xml", outlet="main-sci"),  # a section
+    ):
+        f.write_text(yaml.safe_dump({"sources": [main, ok, bad]}))
+        with pytest.raises(ValueError, match="outlet"):
+            load_registry(f)
+
+
+def test_the_real_registry_marks_the_sections_of_one_outlet() -> None:
+    by_id = {s.id: s for s in load_registry(ROOT / "sources" / "sources.yaml")}
+    assert by_id["bbc-science"].outlet == "bbc-world"
+    assert by_id["guardian-health"].outlet == "guardian-world"
+    assert by_id["el-pais-salud"].outlet == "elpais"
+    assert by_id["bbc-world"].outlet is None
+    # the two editions of AS and the brands of one group are separate outlets on purpose
+    assert by_id["as-chile"].outlet is None and by_id["as-es"].outlet is None
+    assert "space-com" not in by_id and "live-science" not in by_id

@@ -208,6 +208,26 @@ def test_a_card_lists_at_most_three_outlets_but_counts_them_all(
     assert card["outlet_count"] == 5 and card["countries"] == ["CL", "GB"]
 
 
+def test_sections_of_one_outlet_are_one_outlet_in_the_card_and_the_count(
+    engine: Engine, session: Session
+) -> None:
+    """Task 27: BBC World and BBC Health on one story are one outlet, named as the main feed."""
+    reg = [
+        make_source(id="bbc-world", country="GB", name="BBC World"),
+        make_source(id="bbc-health", country="GB", name="BBC Health", outlet="bbc-world"),
+        make_source(id="other", country="CL"),
+    ]
+    for r in reg:
+        ensure_source(session, r)
+    session.commit()
+    client = TestClient(create_app(engine, reg, now=lambda: NOW))
+    seed_story(session, 3, ["bbc-world", "bbc-health", "other"])
+    card = client.get("/digest").json()["stories"][0]
+    assert [o["id"] for o in card["outlets"]] == ["bbc-world", "other"]
+    assert card["outlets"][0]["name"] == "BBC World"
+    assert card["outlet_count"] == 2 and card["independent_sources"] == 2
+
+
 def test_a_card_has_no_coverage_marks_when_there_is_nothing_to_draw(
     engine: Engine, session: Session
 ) -> None:

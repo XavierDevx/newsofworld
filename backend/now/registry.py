@@ -33,6 +33,10 @@ class SourceEntry(BaseModel):
     access_policy: AccessPolicy
     feed_url: str
     license_url: str | None = None
+    # Task 27: the id of the outlet's main feed when this feed is another section of the same
+    # outlet (El País science -> elpais). Sections of one outlet count as one outlet and one
+    # distinct source; unset means the feed is its own outlet.
+    outlet: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]*$", max_length=64)
     # hosts whose pages reader mode may fetch for this source (the host or any subdomain);
     # a feed can link to other sites, whose terms nobody reviewed
     reader_hosts: list[str] = Field(default_factory=list)
@@ -59,4 +63,18 @@ def load_registry(path: Path) -> list[SourceEntry]:
     dupes = {i for i in ids if ids.count(i) > 1}
     if dupes:
         raise ValueError(f"duplicate source ids: {sorted(dupes)}")
+    by_id = {e.id: e for e in entries}
+    for e in entries:
+        if e.outlet is None:
+            continue
+        main = by_id.get(e.outlet)
+        if main is None or main.outlet is not None or e.outlet == e.id:
+            raise ValueError(
+                f"{e.id}: outlet must be the id of another feed that is its own outlet, got {e.outlet!r}"
+            )
     return entries
+
+
+def outlet_of(entry: SourceEntry) -> str:
+    """The outlet this feed belongs to: its own id unless it is a section of another feed."""
+    return entry.outlet or entry.id

@@ -245,9 +245,11 @@ def assign_pending(
     )
     if not ids:
         return 0
+    # the same condition as the id query, not an IN list: with more than 65,535 pending articles a
+    # bind parameter per id exceeds PostgreSQL's limit and clustering would fail every cycle
     span = session.execute(
         select(func.min(Article.published_at), func.max(Article.published_at)).where(
-            Article.id.in_(ids)
+            Article.story_id.is_(None), Article.embedding.is_not(None)
         )
     ).one()
     margin = timedelta(hours=window_hours)

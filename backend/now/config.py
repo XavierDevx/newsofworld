@@ -1,6 +1,7 @@
 """Runtime settings, read from the environment. Secrets (LLM keys) are NOT kept here."""
 
 import logging
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -9,6 +10,9 @@ from now.db import DEFAULT_URL, url_from_env
 from now.retention import DEFAULT_RULES, Rule, parse_rules
 
 MIN_ADMIN_TOKEN_CHARS = 16
+# The clustering stage stops 240 s before the deadline (worker.CLUSTER_RESERVE_S): a deadline at or
+# below that would make clustering never run, with no error to say why.
+MIN_CYCLE_DEADLINE_S = 300.0
 DEFAULT_SOURCES = Path(__file__).resolve().parents[2] / "sources" / "sources.yaml"
 
 
@@ -37,8 +41,20 @@ class Settings:
                 f"NOW_ADMIN_TOKEN must have at least {MIN_ADMIN_TOKEN_CHARS} characters"
             )
         deadline = float(env.get("NOW_CYCLE_DEADLINE_S", str(38 * 60)))
-        if deadline <= 0:
-            raise ValueError("NOW_CYCLE_DEADLINE_S must be a positive number of seconds")
+        if not math.isfinite(deadline) or deadline < MIN_CYCLE_DEADLINE_S:
+            raise ValueError(
+                f"NOW_CYCLE_DEADLINE_S must be a finite number of at least {MIN_CYCLE_DEADLINE_S:.0f} seconds"
+            )
+        interval = float(env.get("NOW_DOMAIN_INTERVAL_S", "1.0"))
+        if not math.isfinite(interval) or interval < 0:
+            raise ValueError("NOW_DOMAIN_INTERVAL_S must be a finite number of seconds, 0 or more")
+        enrich_limit = int(env.get("NOW_ENRICH_LIMIT", "30"))
+        if enrich_limit < 0:
+            raise ValueError("NOW_ENRICH_LIMIT must be 0 or more")
+        workers = int(env.get("NOW_FETCH_WORKERS", "8"))
+        if workers < 1:  # never zero threads: one, and say so
+            logging.getLogger("now.config").warning("NOW_FETCH_WORKERS=%d raised to 1", workers)
+            workers = 1
         retention = (env.get("NOW_RETENTION") or "").strip()
         prune_mode = (env.get("NOW_PRUNE") or "report").strip().lower()
         if prune_mode not in ("off", "report", "delete"):
@@ -46,9 +62,9 @@ class Settings:
         return cls(
             database_url=url_from_env(env) or DEFAULT_URL,
             sources_path=Path(env.get("NOW_SOURCES", str(DEFAULT_SOURCES))),
-            domain_interval_s=float(env.get("NOW_DOMAIN_INTERVAL_S", "1.0")),
-            fetch_workers=max(1, int(env.get("NOW_FETCH_WORKERS", "8"))),
-            enrich_limit=int(env.get("NOW_ENRICH_LIMIT", "30")),
+            domain_interval_s=interval,
+            fetch_workers=workers,
+            enrich_limit=enrich_limit,
             cycle_deadline_s=deadline,
             retention_rules=parse_rules(retention) if retention else DEFAULT_RULES,
             prune_mode=prune_mode,

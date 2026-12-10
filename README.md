@@ -96,7 +96,10 @@ Configuration is read from the environment:
 | `NOW_FETCH_WORKERS` | feeds fetched at the same time | `8` |
 | `NOW_RETENTION` | days a story is kept by number of outlets, `outlets:days,...` | `1:8,2:30,3:90` |
 | `NOW_PRUNE` | `report` counts what retention would delete, `delete` deletes it, `off` skips it | `report` |
-| `NOW_ENRICH_LIMIT` | maximum stories summarized per cycle | `30` |
+| `NOW_ENRICH_LIMIT` | maximum stories summarized per cycle (0 or more) | `30` |
+| `NOW_CYCLE_DEADLINE_S` | seconds after which the worker starts nothing new (at least 300; a lower value would stop clustering from ever running) | `2280` (38 min) |
+| `NOW_EMBEDDER_REVISION` | commit hash that pins the embedding model on Hugging Face; empty means the head | none |
+| `DATABASE_URL_UNPOOLED` | direct (not pooled) connection; preferred over `DATABASE_URL` when set, which the worker and the migrations need on Neon | none |
 
 Front end (from `frontend/`, Node 22+; the API must be running on :8000):
 

@@ -19,6 +19,12 @@ class ArticleRow:
     published_at: datetime
     agency: str | None
     syndication_key: str | None
+    # the outlet's main feed when source_id is one of its sections (Task 27); None = source_id
+    outlet: str | None = None
+
+    @property
+    def outlet_key(self) -> str:
+        return self.outlet or self.source_id
 
 
 @dataclass
@@ -104,10 +110,10 @@ def independent_source_count(articles: list[ArticleRow]) -> int:
         agencies = {a.agency for a in group if a.agency}
         if agencies:
             origins |= {f"agency:{x}" for x in agencies}
-        elif len({a.source_id for a in group}) > 1:
+        elif len({a.outlet_key for a in group}) > 1:
             origins.add(f"syn:{min(a.id for a in group)}")
         else:
-            origins.add(f"src:{group[0].source_id}")
+            origins.add(f"src:{group[0].outlet_key}")
     return len(origins)
 
 

@@ -10,6 +10,8 @@ export interface SourceProfile {
   provenance?: string;
   access_policy: string;
   profile_available: boolean;
+  /** the id of the outlet's main feed when this feed is one of its sections (Task 27) */
+  outlet?: string | null;
 }
 
 export interface Article {

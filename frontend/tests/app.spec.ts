@@ -70,7 +70,7 @@ test.describe("the view selector (Today, Latest, Week)", () => {
     await page.goto("/digest");
     await expect(views(page).getByRole("link")).toHaveText(["Today", "Latest", "Week"]);
     await expect(views(page).getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByText("ranked by how many distinct sources report each story")).toBeVisible();
+    await expect(page.getByText("ranked by how widely and how recently each story is reported")).toBeVisible();
     await expect(page.getByText("That is everything for the last 24 hours.")).toBeVisible();
     await views(page).getByRole("link", { name: "Latest" }).click();
     await expect(page).toHaveURL(/\/digest\?v=latest$/);
@@ -1054,12 +1054,12 @@ test.describe("home, loading screen", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Digest" })).toBeVisible();
   });
 
-  test("the home shows the most covered stories of the day, capped, under their own heading", async ({ page }) => {
+  test("the home shows the top stories of the day, capped, under their own heading", async ({ page }) => {
     const many = Array.from({ length: 7 }, (_, i) => ({ ...card(i + 1, false), id: i + 1, title: `Story number ${i + 1}` }));
     await mockApi(page, { ...withRegistry, "/digest": () => ({ status: 200, body: { stories: many, end: true } }) });
     await page.goto("/");
     const block = page.locator(".home-stories");
-    await expect(block.getByRole("heading", { level: 2, name: "Most covered today" })).toBeVisible();
+    await expect(block.getByRole("heading", { level: 2, name: "Top stories today" })).toBeVisible();
     // five, in the API's order; each title is a level-3 heading under the section's level-2 one
     await expect(block.getByRole("heading", { level: 3 })).toHaveText(["Story number 1", "Story number 2", "Story number 3", "Story number 4", "Story number 5"]);
     await expect(block.locator("a.item").first()).toHaveAttribute("href", "/story/1");
@@ -1074,6 +1074,16 @@ test.describe("home, loading screen", () => {
     await expect(page.locator(".home-stories").getByText("Could not load this page. Try again.")).toBeVisible();
     await expect(page.locator(".manifesto p")).toHaveCount(5);
     await expect(page.getByText("5 outlets in 3 countries, in 3 languages.")).toBeVisible();
+  });
+
+  test("with both blocks failing the home names each retry button and has nothing for axe to complain about", async ({ page }) => {
+    await mockApi(page, { "/digest": () => ({ status: 500, body: {} }), "/sources": () => ({ status: 500, body: {} }) });
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Try again: Top stories today" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again: Where it comes from" })).toBeVisible();
+    await expect(page.locator(".manifesto p")).toHaveCount(5);
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+    expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
   });
 
   test("with no stories the home says so", async ({ page }) => {
@@ -1104,7 +1114,7 @@ test.describe("home, loading screen", () => {
     await expect(page.getByText("5 medios en 3 países, en 3 idiomas.")).toBeVisible();
     await expect(page.locator(".countries li")).toHaveText(["Chile 2", "Brasil 1", "Reino Unido 1"]);
     await expect(page.getByRole("link", { name: "Leer el resumen de hoy" })).toBeVisible();
-    await expect(page.getByRole("heading", { level: 2, name: "Lo más cubierto hoy" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Historias destacadas de hoy" })).toBeVisible();
     await expect(page.locator(".home-stories a.item .meta").first()).toContainText("3 fuentes distintas");
   });
 

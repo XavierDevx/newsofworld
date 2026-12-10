@@ -4,9 +4,10 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from now.ingest import ensure_source
-from now.models import Article, RawItem, Story, StorySummary
+from now.ingest import FeedItem, ensure_source, store_items
+from now.models import Article, DeletedUrl, RawItem, Story, StorySummary
 from now.retention import DEFAULT_RULES, days_to_keep, parse_rules, prune
+from now.urls import url_hash
 from tests.helpers import make_source
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
@@ -183,3 +184,126 @@ def test_settings_read_the_rules_and_the_mode() -> None:
     for env in ({"NOW_PRUNE": "yes"}, {"NOW_RETENTION": "1:3"}):
         with pytest.raises(ValueError):
             Settings.from_env(env)
+
+
+# ------------------------------------------------ Task 27: findings of the independent review
+
+
+def test_kept_stories_do_not_starve_the_ones_that_must_go(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """OPUS-1: the old query took the oldest candidates and filtered by outlets afterwards, so once
+    enough 30- and 90-day stories had piled up (they are always the oldest) no 1-outlet story was
+    ever reached and everything was kept 90 days."""
+    monkeypatch.setattr("now.retention.PRUNE_BATCH", 2)
+    kept = [story(session, f"wide{k}", 3, 20 + k) for k in range(10)]
+    lone = story(session, "lone", 1, 10)
+    run(session)
+    assert not alive(session, lone)
+    assert all(alive(session, k) for k in kept)
+
+
+def test_sections_of_one_outlet_are_one_outlet(session: Session) -> None:
+    """OPUS-4: El Pais science and El Pais health are not two outlets for the keep time."""
+    for sid, outlet in (("a", None), ("a-sci", "a"), ("b", None)):
+        ensure_source(session, make_source(sid, f"https://{sid}.example/rss.xml", outlet=outlet))
+    session.commit()
+
+    def two_source_story(name: str, first: str, second: str) -> int:
+        st = Story(article_count=2, last_published_at=NOW - timedelta(days=12))
+        session.add(st)
+        session.flush()
+        for n, src in enumerate((first, second)):
+            session.add(
+                Article(
+                    source_id=src,
+                    canonical_url=f"https://x.example/{name}/{n}",
+                    title=name,
+                    extract="",
+                    published_at=NOW - timedelta(days=12),
+                    story_id=st.id,
+                )
+            )
+        session.commit()
+        return st.id
+
+    one_outlet = two_source_story("sections", "a", "a-sci")
+    two_outlets = two_source_story("two", "a", "b")
+    run(session)
+    assert not alive(session, one_outlet)  # one outlet, 12 days > 8
+    assert alive(session, two_outlets)  # two outlets, 12 days < 30
+
+
+def test_a_deleted_article_leaves_a_tombstone_and_the_feed_cannot_bring_it_back(
+    session: Session,
+) -> None:
+    """OPUS-2: an undated item takes the fetch time as its date, so without a tombstone it came
+    back as today's news every time retention deleted it."""
+    src = make_source()
+    undated = FeedItem(
+        guid="g",
+        url="https://a.example/evergreen",
+        title="Evergreen",
+        published_at=None,
+        summary="",
+    )
+    assert store_items(session, src, [undated], now=NOW - timedelta(days=9)) == 1
+    st = Story(article_count=1, last_published_at=NOW - timedelta(days=9))
+    session.add(st)
+    session.flush()
+    session.execute(Article.__table__.update().values(story_id=st.id))
+    session.commit()
+    run(session)
+    assert session.scalar(select(func.count()).select_from(Article)) == 0
+    assert session.scalar(select(DeletedUrl.url_hash)) == url_hash("https://a.example/evergreen")
+    assert store_items(session, src, [undated], now=NOW) == 0  # still listed by the feed: ignored
+    assert session.scalar(select(func.count()).select_from(Article)) == 0
+    other = FeedItem(
+        guid="h", url="https://a.example/fresh", title="Fresh", published_at=NOW, summary=""
+    )
+    assert store_items(session, src, [undated, other], now=NOW) == 1  # the rest goes through
+
+
+def test_loose_articles_also_leave_a_tombstone_and_a_report_run_none(session: Session) -> None:
+    ensure_source(session, make_source())
+    session.add(
+        Article(
+            source_id="src-a",
+            canonical_url="https://a.example/loose",
+            title="loose",
+            extract="",
+            published_at=NOW - timedelta(days=9),
+        )
+    )
+    session.commit()
+    run(session, delete_rows=False)
+    assert session.scalar(select(func.count()).select_from(DeletedUrl)) == 0
+    run(session)
+    assert session.scalar(select(DeletedUrl.url_hash)) == url_hash("https://a.example/loose")
+
+
+def test_tombstones_are_forgotten_after_thirty_days(session: Session) -> None:
+    session.add(DeletedUrl(url_hash=b"old", deleted_at=NOW - timedelta(days=31)))
+    session.add(DeletedUrl(url_hash=b"new", deleted_at=NOW - timedelta(days=29)))
+    session.commit()
+    run(session)
+    assert session.scalars(select(DeletedUrl.url_hash)).all() == [b"new"]
+
+
+def test_loose_articles_wait_when_clustering_did_not_finish(session: Session) -> None:
+    """OPUS-3: after a failed embed or a clustering backlog they are waiting, not abandoned."""
+    ensure_source(session, make_source())
+    session.add(
+        Article(
+            source_id="src-a",
+            canonical_url="https://a.example/waiting",
+            title="waiting",
+            extract="",
+            published_at=NOW - timedelta(days=9),
+        )
+    )
+    session.commit()
+    result = prune(session, NOW, DEFAULT_RULES, delete_rows=True, delete_loose=False)
+    assert result.articles == 0
+    assert session.scalar(select(func.count()).select_from(Article)) == 1
+    assert session.scalar(select(func.count()).select_from(DeletedUrl)) == 0
