@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import numpy as np
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from now.cluster import (
@@ -147,3 +147,117 @@ def test_assign_pending_stops_when_asked_and_leaves_the_rest_for_next_time(
     assert assign_pending(session) == 2  # the next cycle takes the rest, nothing was lost
     assert session.scalars(select(Article.id).where(Article.story_id.is_(None))).all() == []
     assert len(session.scalars(select(Story)).all()) == 1  # and they joined the same story
+
+
+# ------------------------------------------------ in-memory clustering equals one-by-one assignment
+
+
+def _synthetic_corpus(session: Session, seed: int, size: int = 160) -> None:
+    """Articles around a dozen "events" with varied noise, spread over six days so that the
+    +-72 h window, near-threshold similarities and merges into old stories all come up."""
+    rng = np.random.default_rng(seed)
+    ensure_source(session, make_source())
+    centers = rng.normal(size=(12, 384))
+    centers /= np.linalg.norm(centers, axis=1, keepdims=True)
+    for n in range(size):
+        noise = rng.normal(size=384)
+        noise *= rng.uniform(0.15, 1.1) / np.linalg.norm(noise)
+        vec = centers[rng.integers(12)] + noise
+        session.add(
+            Article(
+                source_id="src-a",
+                canonical_url=f"https://a.example/{n}",
+                title=f"article {n}",
+                extract="",
+                published_at=T0 + timedelta(minutes=int(rng.integers(0, 6 * 24 * 60))),
+                embedding=(vec / np.linalg.norm(vec)).astype(np.float32),
+            )
+        )
+    session.commit()
+
+
+def _snapshot(session: Session) -> dict[frozenset[int], tuple[object, ...]]:
+    members: dict[int, set[int]] = {}
+    for art in session.scalars(select(Article)):
+        assert art.story_id is not None
+        members.setdefault(art.story_id, set()).add(art.id)
+    out: dict[frozenset[int], tuple[object, ...]] = {}
+    for story in session.scalars(select(Story)):
+        out[frozenset(members[story.id])] = (
+            story.article_count,
+            story.first_published_at,
+            story.last_published_at,
+            story.primary_article_id,
+            np.round(np.asarray(story.centroid, dtype=np.float32), 4).tobytes(),
+        )
+    return out
+
+
+def _reset(session: Session) -> None:
+    session.execute(update(Article).values(story_id=None))
+    session.execute(delete(Story))
+    session.commit()
+
+
+@pytest.mark.parametrize("chunk", [7, 500])
+def test_assign_pending_gives_the_stories_that_one_by_one_assignment_gives(
+    session: Session, monkeypatch: pytest.MonkeyPatch, chunk: int
+) -> None:
+    """The optimisation must not change what the clustering decides. The reference is the
+    per-article rule (`assign_story`); the batch run is cut in two cycles (and in small chunks)
+    so that stories written earlier are loaded again and merged into."""
+    monkeypatch.setattr("now.cluster.CLUSTER_CHUNK", chunk)
+    _synthetic_corpus(session, seed=11)
+    order = session.scalars(select(Article.id).order_by(Article.published_at, Article.id)).all()
+    for article_id in order:
+        assign_story(session, article_id)
+    expected = _snapshot(session)
+    assert 5 < len(expected) < 100 and any(v[0] != 1 for v in expected.values())  # not trivial
+
+    _reset(session)
+    calls = iter(range(70))
+    assert assign_pending(session, should_stop=lambda: next(calls, None) is None) == 70
+    assert assign_pending(session) == len(order) - 70
+    assert _snapshot(session) == expected
+
+
+def _unit_article(session: Session, n: int, at: datetime) -> int:
+    ensure_source(session, make_source())
+    vec = np.zeros(384, dtype=np.float32)
+    vec[0] = 1.0  # every article says the same thing: only the dates can keep them apart
+    art = Article(
+        source_id="src-a",
+        canonical_url=f"https://a.example/w{n}",
+        title=f"same {n}",
+        extract="",
+        published_at=at,
+        embedding=vec,
+    )
+    session.add(art)
+    session.commit()
+    return art.id
+
+
+def test_the_same_event_after_a_gap_of_more_than_72_hours_is_a_new_story(session: Session) -> None:
+    ids = [
+        _unit_article(session, 0, T0),
+        _unit_article(session, 1, T0 + timedelta(hours=70)),  # within 72 h of the last: joins
+        _unit_article(session, 2, T0 + timedelta(hours=70 + 73)),  # 73 h after the last: new
+    ]
+    assert assign_pending(session) == 3
+    stories = [session.get(Article, i).story_id for i in ids]  # type: ignore[union-attr]
+    assert stories[0] == stories[1] != stories[2]
+
+
+def test_an_old_article_arriving_late_does_not_join_a_story_from_days_later(
+    session: Session,
+) -> None:
+    """The window looks 72 h back and 72 h ahead: stories already stored from a later cycle count
+    only if they are within it."""
+    late = _unit_article(session, 0, T0 + timedelta(days=5))
+    assert assign_pending(session) == 1
+    near = _unit_article(session, 1, T0 + timedelta(days=5) - timedelta(hours=71))
+    far = _unit_article(session, 2, T0 + timedelta(days=5) - timedelta(hours=73))
+    assert assign_pending(session) == 2
+    story = lambda i: session.get(Article, i).story_id  # type: ignore[union-attr]
+    assert story(near) == story(late) != story(far)

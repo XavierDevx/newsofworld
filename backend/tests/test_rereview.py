@@ -264,7 +264,11 @@ def test_new_stories_is_reported_even_if_clustering_fails_late(
 ) -> None:
     from now import worker
     from now.worker import run_cycle
+    from tests.helpers import freeze_app_clock
 
+    freeze_app_clock(
+        monkeypatch
+    )  # the feed fixtures are dated 2026-12-08; items older than a week are dropped
     real = worker.assign_pending
 
     def create_then_fail(*a: object, **k: object) -> int:

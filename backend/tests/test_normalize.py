@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -8,6 +8,10 @@ from now.ingest import FeedItem, store_items
 from now.models import Article
 from now.normalize import detect_agency, normalize_pending, syndication_key
 from tests.helpers import make_source
+
+
+def RECENT() -> datetime:  # items older than a week are not stored: dated relative to now
+    return datetime.now(UTC) - timedelta(hours=1)
 
 
 @pytest.mark.parametrize(
@@ -110,7 +114,7 @@ def test_normalize_pending_fills_fields(session: Session) -> None:
                 "g",
                 "https://a.example/q",
                 "Quake",
-                datetime(2026, 12, 8, tzinfo=UTC),
+                RECENT(),
                 "LONDON (Reuters) - A strong earthquake struck the coast on Tuesday, officials said.",
             )
         ],
@@ -138,7 +142,7 @@ def test_an_agencys_own_feed_counts_as_that_agency(session: Session) -> None:
                 "a",
                 "https://a.example/1",
                 "Titular sin crédito",
-                datetime(2026, 12, 8, tzinfo=UTC),
+                RECENT(),
                 "El Gobierno aprobó hoy el decreto que regula las ayudas al alquiler en todo el país.",
             )
         ],
@@ -151,7 +155,7 @@ def test_an_agencys_own_feed_counts_as_that_agency(session: Session) -> None:
                 "b",
                 "https://b.example/1",
                 "Otro titular",
-                datetime(2026, 12, 8, tzinfo=UTC),
+                RECENT(),
                 "MADRID (EUROPA PRESS).- El Gobierno aprobó hoy el decreto que regula las ayudas al alquiler.",
             )
         ],

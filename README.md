@@ -93,6 +93,7 @@ Configuration is read from the environment:
 | `NOW_ADMIN_TOKEN` | bearer token for `POST /sources/opml` (at least 16 characters, shorter values stop the API at startup); unset disables the endpoint | none |
 | `NOW_TRUSTED_PROXY_HOPS` | number of reverse proxies in front of the API; `X-Forwarded-For` is only trusted with a value above 0, so set it only if the API is reachable exclusively through that many proxies | `0` |
 | `NOW_DOMAIN_INTERVAL_S` | minimum seconds between requests to one domain | `1.0` |
+| `NOW_FETCH_WORKERS` | feeds fetched at the same time | `8` |
 | `NOW_ENRICH_LIMIT` | maximum stories summarized per cycle | `30` |
 
 Front end (from `frontend/`, Node 22+; the API must be running on :8000):

@@ -119,3 +119,11 @@ def test_the_cycle_deadline_is_read_from_the_environment_and_must_be_positive() 
     for bad in ("0", "-5", "soon"):
         with pytest.raises(ValueError):
             Settings.from_env({"NOW_CYCLE_DEADLINE_S": bad})
+
+
+def test_the_number_of_feeds_fetched_at_once_is_read_from_the_environment() -> None:
+    from now.config import Settings
+
+    assert Settings.from_env({}).fetch_workers == 8
+    assert Settings.from_env({"NOW_FETCH_WORKERS": "3"}).fetch_workers == 3
+    assert Settings.from_env({"NOW_FETCH_WORKERS": "0"}).fetch_workers == 1  # never zero threads

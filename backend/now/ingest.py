@@ -4,8 +4,10 @@ import html
 import logging
 import math
 import re
+import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
@@ -41,8 +43,15 @@ FEED_DEADLINE_S = 60.0
 # FEED_DEADLINE_S each, past the 45-minute job limit. The sources left over wait for the next cycle.
 INGEST_BUDGET_S = 20 * 60.0
 INGEST_PROGRESS_EVERY = 25
+# Feeds fetched at the same time. The network wait dominates a fetch, and the per-domain limiter
+# still spaces requests to one host, so more threads only overlap different hosts.
+INGEST_WORKERS = 8
+# Articles per INSERT statement: 5 columns each stays far below the 65535-parameter limit.
+STORE_CHUNK = 500
 MAX_URL_BYTES = 2000
-MAX_ITEM_AGE_DAYS = 30
+# The oldest view is the week (7 days); a day of margin covers a late-published item. Older items
+# are never shown, so storing, embedding and clustering them is wasted work.
+MAX_ITEM_AGE_DAYS = 8
 MAX_REDIRECTS = 5
 log = logging.getLogger("now.ingest")
 BACKOFF_BASE_S = 300
@@ -76,7 +85,9 @@ class FetchResult:
 
 
 class DomainLimiter:
-    """Enforces a minimum interval between requests to the same domain."""
+    """Enforces a minimum interval between requests to the same domain. Safe to call from several
+    threads: each caller reserves the next free slot for its domain under a lock and sleeps outside
+    it, so callers for one host queue up one interval apart and other hosts are not held back."""
 
     def __init__(
         self,
@@ -88,15 +99,17 @@ class DomainLimiter:
         self._clock = clock
         self._sleep = sleep
         self._last: dict[str, float] = {}
+        self._lock = threading.Lock()
 
     def wait(self, url: str) -> None:
         domain = urlsplit(url).hostname or ""
-        last = self._last.get(domain)
-        if last is not None:
-            remaining = self.min_interval - (self._clock() - last)
-            if remaining > 0:
-                self._sleep(remaining)
-        self._last[domain] = self._clock()
+        with self._lock:
+            now = self._clock()
+            last = self._last.get(domain)
+            slot = now if last is None else max(now, last + self.min_interval)
+            self._last[domain] = slot
+        if slot > now:
+            self._sleep(slot - now)
 
 
 def _parse_retry_after(value: str | None, now: datetime | None = None) -> float | None:
@@ -284,55 +297,105 @@ def _effective_date(published_at: datetime | None, now: datetime) -> datetime | 
     return published_at
 
 
+def _article_values(
+    source: SourceEntry, canonical: str, it: FeedItem, published: datetime
+) -> dict[str, object]:
+    return {
+        "source_id": source.id,
+        "canonical_url": canonical,
+        "title": _clean(it.title)[:TITLE_MAX],
+        "published_at": published,
+        "extract": _extract(_clean(it.summary)),
+    }
+
+
+def _raw_values(source: SourceEntry, it: FeedItem) -> dict[str, object]:
+    guid = _clean(it.guid)[:GUID_MAX]
+    return {
+        "source_id": source.id,
+        "guid": guid,
+        "payload": {
+            "guid": guid,
+            "url": it.url[:MAX_URL_BYTES],
+            "title": _clean(it.title)[:TITLE_MAX],
+            "published_at": it.published_at.isoformat() if it.published_at else None,
+        },
+    }
+
+
+def _insert_chunk(
+    session: Session, source: SourceEntry, chunk: list[tuple[str, FeedItem, datetime]]
+) -> int:
+    """One INSERT for the articles and one for the raw items of the ones that were new.
+    ON CONFLICT DO NOTHING also absorbs a URL another writer holds uncommitted (it waits for it)."""
+    stmt = (
+        insert(Article)
+        .values([_article_values(source, c, it, pub) for c, it, pub in chunk])
+        .on_conflict_do_nothing(index_elements=["canonical_url"])
+        .returning(Article.canonical_url)
+    )
+    new = set(session.execute(stmt).scalars())
+    raw = [_raw_values(source, it) for c, it, _ in chunk if c in new]
+    if raw:
+        session.execute(insert(RawItem).values(raw))
+    return len(new)
+
+
+def _insert_one(
+    session: Session, source: SourceEntry, canonical: str, it: FeedItem, published: datetime
+) -> bool:
+    """The item-by-item path: a savepoint per item, so one bad item rolls back only itself."""
+    try:
+        with session.begin_nested():
+            stmt = (
+                insert(Article)
+                .values(**_article_values(source, canonical, it, published))
+                .on_conflict_do_nothing(index_elements=["canonical_url"])
+                .returning(Article.id)
+            )
+            if session.execute(stmt).scalar_one_or_none() is None:
+                return False
+            session.execute(insert(RawItem).values(**_raw_values(source, it)))
+    except Exception as exc:  # noqa: BLE001 - containment boundary: skip the item, keep going
+        log.warning("item skipped for %s: %s", source.id, type(exc).__name__)
+        return False
+    return True
+
+
 def store_items(
     session: Session, source: SourceEntry, items: list[FeedItem], now: datetime | None = None
 ) -> int:
     """Insert new articles idempotently (unique canonical_url). Returns rows created.
-    Items with an unusable URL or an ancient date are skipped, never fatal."""
+    Items with an unusable URL or an ancient date are skipped, never fatal.
+
+    The usual path is one statement per STORE_CHUNK items (a round trip to a remote database costs
+    far more than the insert). If a statement fails, that chunk is redone item by item so the one
+    item that cannot be stored is skipped and the others are kept."""
     ensure_source(session, source)
     now = now or datetime.now(UTC)
-    created = 0
+    unique: dict[str, tuple[FeedItem, datetime]] = {}
     for it in items:
         canonical = _canonical_or_none(it.url)
         published = _effective_date(it.published_at, now)
         if canonical is None or published is None:
             continue
-        title = _clean(it.title)[:TITLE_MAX]
-        guid = _clean(it.guid)[:GUID_MAX]
+        unique.setdefault(canonical, (it, published))  # the first item for a URL wins
+    # sorted by URL: every writer takes its row locks in the same order, so two writers that share
+    # URLs wait for each other instead of deadlocking
+    ordered = [(c, it, pub) for c, (it, pub) in sorted(unique.items())]
+    created = 0
+    for k in range(0, len(ordered), STORE_CHUNK):
+        chunk = ordered[k : k + STORE_CHUNK]
         try:
-            with session.begin_nested():  # one bad item must not roll back the others
-                stmt = (
-                    insert(Article)
-                    .values(
-                        source_id=source.id,
-                        canonical_url=canonical,
-                        title=title,
-                        published_at=published,
-                        extract=_extract(_clean(it.summary)),
-                    )
-                    .on_conflict_do_nothing(index_elements=["canonical_url"])
-                    .returning(Article.id)
-                )
-                if session.execute(stmt).scalar_one_or_none() is None:
-                    continue
-                session.add(
-                    RawItem(
-                        source_id=source.id,
-                        guid=guid,
-                        payload={
-                            "guid": guid,
-                            "url": it.url[:MAX_URL_BYTES],
-                            "title": title,
-                            "published_at": it.published_at.isoformat()
-                            if it.published_at
-                            else None,
-                        },
-                    )
-                )
-        except Exception as exc:  # noqa: BLE001 - containment boundary: skip the item, keep going
-            log.warning("item skipped for %s: %s", source.id, type(exc).__name__)
-            continue
-        created += 1
+            with session.begin_nested():
+                created += _insert_chunk(session, source, chunk)
+        except Exception as exc:  # noqa: BLE001 - containment boundary: fall back to item by item
+            log.warning(
+                "batch insert failed for %s (%s): storing item by item",
+                source.id,
+                type(exc).__name__,
+            )
+            created += sum(_insert_one(session, source, c, it, pub) for c, it, pub in chunk)
     session.commit()
     return created
 
@@ -342,21 +405,36 @@ def _backoff(failures: int, retry_after: float | None) -> timedelta:
     return timedelta(seconds=min(max(delay, retry_after or 0), BACKOFF_MAX_S))
 
 
-def _ingest_one(
-    session: Session,
-    src: SourceEntry,
-    client: httpx.Client,
-    now: datetime,
-    limiter: DomainLimiter,
-    results: dict[str, FetchResult],
-) -> None:
+def _prepare(session: Session, src: SourceEntry, now: datetime) -> FetchState | None:
+    """Register the source and read its conditional-request state; None while it is in backoff."""
     ensure_source(session, src)
     session.commit()
     row = session.scalars(select(Source).where(Source.id == src.id)).one()
     if row.next_attempt_at and row.next_attempt_at > now:
-        return
-    limiter.wait(src.feed_url)
-    res = fetch_feed(src, client, FetchState(row.etag, row.last_modified))
+        return None
+    return FetchState(row.etag, row.last_modified)
+
+
+def _fetch(
+    src: SourceEntry, client: httpx.Client, state: FetchState, limiter: DomainLimiter
+) -> FetchResult:
+    """Runs in a worker thread: network only, never the database session."""
+    try:
+        limiter.wait(src.feed_url)
+        return fetch_feed(src, client, state)
+    except Exception as exc:  # noqa: BLE001 - containment boundary: one source must not stop the cycle
+        # type only: the message may carry URLs, tokens or feed content
+        return FetchResult("error", error=f"unexpected {type(exc).__name__}")
+
+
+def _record(
+    session: Session,
+    src: SourceEntry,
+    res: FetchResult,
+    now: datetime,
+    results: dict[str, FetchResult],
+) -> None:
+    row = session.scalars(select(Source).where(Source.id == src.id)).one()
     results[src.id] = res
     if res.status == "error":
         row.failures += 1
@@ -371,6 +449,24 @@ def _ingest_one(
     session.commit()
 
 
+def _contain(
+    session: Session,
+    src: SourceEntry,
+    exc: Exception,
+    now: datetime,
+    results: dict[str, FetchResult],
+) -> None:
+    session.rollback()
+    log.warning("source %s failed: %s", src.id, type(exc).__name__)
+    # type only: the message may carry URLs, tokens or feed content
+    results[src.id] = FetchResult("error", error=f"unexpected {type(exc).__name__}")
+    row = session.get(Source, src.id)
+    if row is not None:
+        row.failures += 1
+        row.next_attempt_at = now + _backoff(row.failures, None)
+        session.commit()
+
+
 def ingest_sources(
     session: Session,
     sources: list[SourceEntry],
@@ -379,32 +475,54 @@ def ingest_sources(
     limiter: DomainLimiter | None = None,
     budget_s: float = INGEST_BUDGET_S,
     clock: Callable[[], float] = time.monotonic,
+    workers: int = INGEST_WORKERS,
 ) -> dict[str, FetchResult]:
-    """Fetch every source that is not in backoff. Whatever one source does (even an error we
-    did not foresee) is contained: it is recorded, backed off, and the others carry on. When the
-    time budget is spent the remaining sources are skipped (not failed, not backed off)."""
+    """Fetch every source that is not in backoff, `workers` at a time. Whatever one source does
+    (even an error we did not foresee) is contained: it is recorded, backed off, and the others
+    carry on. When the time budget is spent the remaining sources are not started (not failed,
+    not backed off). Only this thread touches the database session; the worker threads do the
+    network wait."""
     now = now or datetime.now(UTC)
     limiter = limiter or DomainLimiter(1.0)
     results: dict[str, FetchResult] = {}
     started = clock()
-    for done, src in enumerate(sources):
-        if done and done % INGEST_PROGRESS_EVERY == 0:
-            log.info("ingest: %d of %d sources, %.0f s", done, len(sources), clock() - started)
-        if clock() - started > budget_s:
-            log.warning(
-                "ingest budget spent: %d of %d sources skipped", len(sources) - done, len(sources)
-            )
-            break
-        try:
-            _ingest_one(session, src, client, now, limiter, results)
-        except Exception as exc:  # noqa: BLE001 - containment boundary: one source must not stop the cycle
-            session.rollback()
-            log.warning("source %s failed: %s", src.id, type(exc).__name__)
-            # type only: the message may carry URLs, tokens or feed content
-            results[src.id] = FetchResult("error", error=f"unexpected {type(exc).__name__}")
-            row = session.get(Source, src.id)
-            if row is not None:
-                row.failures += 1
-                row.next_attempt_at = now + _backoff(row.failures, None)
-                session.commit()
+    todo = enumerate(sources)
+    flying: dict[Future[FetchResult], SourceEntry] = {}
+
+    def start_next(pool: ThreadPoolExecutor) -> bool:
+        """Start the next source that is due; False when there is none or the budget is spent."""
+        for done, src in todo:
+            if done and done % INGEST_PROGRESS_EVERY == 0:
+                log.info("ingest: %d of %d sources, %.0f s", done, len(sources), clock() - started)
+            if clock() - started > budget_s:
+                log.warning(
+                    "ingest budget spent: %d of %d sources skipped",
+                    len(sources) - done,
+                    len(sources),
+                )
+                return False
+            try:
+                state = _prepare(session, src, now)
+            except Exception as exc:  # noqa: BLE001 - containment boundary
+                _contain(session, src, exc, now, results)
+                continue
+            if state is not None:
+                flying[pool.submit(_fetch, src, client, state, limiter)] = src
+                return True
+        return False
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        more = True
+        while True:
+            while more and len(flying) < max(1, workers):
+                more = start_next(pool)
+            if not flying:
+                break
+            finished, _ = wait(flying, return_when=FIRST_COMPLETED)
+            for fut in finished:
+                src = flying.pop(fut)
+                try:
+                    _record(session, src, fut.result(), now, results)
+                except Exception as exc:  # noqa: BLE001 - containment boundary
+                    _contain(session, src, exc, now, results)
     return results

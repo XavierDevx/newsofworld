@@ -16,6 +16,7 @@ class Settings:
     database_url: str = DEFAULT_URL
     sources_path: Path = DEFAULT_SOURCES
     domain_interval_s: float = 1.0
+    fetch_workers: int = 8
     enrich_limit: int = 30
     # the workflow kills the job at 45 minutes (setup included) and a killed cycle prints no report: past this
     # many seconds since the cycle began nothing new is started and the report says what was left
@@ -37,6 +38,7 @@ class Settings:
             database_url=url_from_env(env) or DEFAULT_URL,
             sources_path=Path(env.get("NOW_SOURCES", str(DEFAULT_SOURCES))),
             domain_interval_s=float(env.get("NOW_DOMAIN_INTERVAL_S", "1.0")),
+            fetch_workers=max(1, int(env.get("NOW_FETCH_WORKERS", "8"))),
             enrich_limit=int(env.get("NOW_ENRICH_LIMIT", "30")),
             cycle_deadline_s=deadline,
             admin_token=token,

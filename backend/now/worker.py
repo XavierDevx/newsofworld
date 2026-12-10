@@ -143,6 +143,7 @@ def _cycle(
             client,
             limiter=limiter,
             budget_s=min(INGEST_BUDGET_S, settings.cycle_deadline_s),
+            workers=settings.fetch_workers,
         )
         report.fetched = sum(1 for r in results.values() if r.status == "ok")
         if results and all(r.status == "error" for r in results.values()):

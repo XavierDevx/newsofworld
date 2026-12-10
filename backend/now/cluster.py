@@ -4,11 +4,12 @@ import hashlib
 import logging
 import os
 from collections.abc import Callable
-from datetime import timedelta
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 import numpy as np
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from now.models import EMBEDDING_DIM, Article, Story
@@ -121,33 +122,228 @@ def assign_story(
 
 
 CLUSTER_PROGRESS_EVERY = 250
+CLUSTER_CHUNK = 500
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+_NEVER = np.iinfo(np.int64).min  # a story with no date: outside every window
+
+
+def _micros(when: datetime) -> int:
+    return (when - _EPOCH) // timedelta(microseconds=1)
+
+
+@dataclass
+class _Cluster:
+    """A story held in memory while a batch of articles is assigned. `raw` is the stored
+    centroid (what the update formula averages); the matrix row is its unit-length copy."""
+
+    id: int | None
+    raw: np.ndarray
+    count: int
+    first: datetime | None
+    last: datetime | None
+    primary: int | None
+    dirty: bool = False
+
+
+class _Index:
+    """Stories of the window as one matrix, so the nearest one is a single product instead of a
+    database query per article."""
+
+    def __init__(self, capacity: int) -> None:
+        self.units = np.zeros((max(capacity, 1), EMBEDDING_DIM), dtype=np.float32)
+        self.lasts = np.full(max(capacity, 1), _NEVER, dtype=np.int64)
+        self.clusters: list[_Cluster] = []
+
+    def add(self, cl: _Cluster) -> int:
+        k = len(self.clusters)
+        self.clusters.append(cl)
+        self.refresh(k)
+        return k
+
+    def refresh(self, k: int) -> None:
+        cl = self.clusters[k]
+        norm = float(np.linalg.norm(cl.raw))
+        self.units[k] = cl.raw / norm if norm > 0 else cl.raw
+        self.lasts[k] = _micros(cl.last) if cl.last is not None else _NEVER
+
+    def nearest(self, query: np.ndarray, lo: int, hi: int) -> tuple[int, float] | None:
+        """Index and cosine similarity of the closest story whose last article lies in [lo, hi]."""
+        n = len(self.clusters)
+        if n == 0:
+            return None
+        inside = (self.lasts[:n] >= lo) & (self.lasts[:n] <= hi)
+        if not inside.any():
+            return None
+        sims = np.where(inside, self.units[:n] @ query, -np.inf)
+        k = int(np.argmax(sims))
+        return k, float(sims[k])
+
+
+def _write_back(session: Session, index: _Index, placed: list[tuple[int, int]]) -> None:
+    """Persist the chunk in a few statements: new stories, changed stories, and the articles'
+    story ids; one commit. `placed` is (article id, position of its story in the index)."""
+    fresh = [cl for cl in index.clusters if cl.id is None]
+    objs = [
+        Story(
+            centroid=cl.raw,
+            article_count=cl.count,
+            first_published_at=cl.first,
+            last_published_at=cl.last,
+            primary_article_id=cl.primary,
+        )
+        for cl in fresh
+    ]
+    session.add_all(objs)
+    session.flush()  # gives the new stories their ids
+    for cl, obj in zip(fresh, objs, strict=True):
+        cl.id = obj.id
+        cl.dirty = False
+    changed = [
+        {
+            "id": cl.id,
+            "centroid": cl.raw,
+            "article_count": cl.count,
+            "first_published_at": cl.first,
+            "last_published_at": cl.last,
+            "primary_article_id": cl.primary,
+        }
+        for cl in index.clusters
+        if cl.dirty
+    ]
+    if changed:
+        session.execute(update(Story), changed)
+    if placed:
+        session.execute(
+            update(Article),
+            [{"id": a, "story_id": index.clusters[k].id} for a, k in placed],
+        )
+    for cl in index.clusters:
+        cl.dirty = False
+    session.commit()
 
 
 def assign_pending(
-    session: Session, should_stop: Callable[[], bool] | None = None, **kw: Any
+    session: Session,
+    should_stop: Callable[[], bool] | None = None,
+    threshold: float = 0.78,
+    window_hours: int = 72,
 ) -> int:
     """Put every embedded article without a story into one, oldest first. `should_stop` is asked
     before each article: when it says yes the rest stay as they are (no story yet) and the next
-    cycle takes them, so a long backlog is spread over cycles instead of outliving the job."""
-    ids = session.scalars(
-        select(Article.id)
-        .where(Article.story_id.is_(None), Article.embedding.is_not(None))
-        .order_by(Article.published_at)
-    ).all()
+    cycle takes them, so a long backlog is spread over cycles instead of outliving the job.
+
+    Same rule as `assign_story` (nearest story in the +-window_hours around the article, merge at
+    similarity >= threshold, else a new story), but the stories of the window are read once and
+    compared in memory, and the result is written every CLUSTER_CHUNK articles. The per-article
+    version spent one database round trip per article, which dominates against a remote database."""
+    ids = list(
+        session.scalars(
+            select(Article.id)
+            .where(Article.story_id.is_(None), Article.embedding.is_not(None))
+            .order_by(Article.published_at, Article.id)
+        ).all()
+    )
+    if not ids:
+        return 0
+    span = session.execute(
+        select(func.min(Article.published_at), func.max(Article.published_at)).where(
+            Article.id.in_(ids)
+        )
+    ).one()
+    margin = timedelta(hours=window_hours)
+    query = select(*_STORY_COLS).where(Story.centroid.is_not(None))
+    try:
+        query = query.where(
+            Story.last_published_at >= span[0] - margin, Story.last_published_at <= span[1] + margin
+        )
+    except OverflowError:
+        pass  # an impossible date among the pending articles: take every story, skip that article later
+    stories = list(session.execute(query))
+    index = _Index(len(stories) + len(ids))
+    for row in sorted(stories, key=lambda r: r.id):
+        index.add(
+            _Cluster(
+                id=row.id,
+                raw=np.asarray(row.centroid, dtype=np.float32),
+                count=row.article_count,
+                first=row.first_published_at,
+                last=row.last_published_at,
+                primary=row.primary_article_id,
+            )
+        )
     done = 0
-    for n, i in enumerate(ids):
-        if should_stop is not None and should_stop():
+    placed: list[tuple[int, int]] = []
+    stopped = False
+    for base in range(0, len(ids), CLUSTER_CHUNK):
+        chunk = ids[base : base + CLUSTER_CHUNK]
+        rows = {
+            r.id: r
+            for r in session.execute(
+                select(Article.id, Article.published_at, Article.embedding).where(
+                    Article.id.in_(chunk)
+                )
+            )
+        }
+        placed = []
+        for off, article_id in enumerate(chunk):
+            if should_stop is not None and should_stop():
+                stopped = True
+                break
+            n = base + off
+            if n and n % CLUSTER_PROGRESS_EVERY == 0:
+                log.info("cluster: %d of %d articles", n, len(ids))
+            try:
+                k = _place(index, rows[article_id], threshold, margin)
+            except Exception as exc:  # noqa: BLE001 - containment boundary: one article must not stop the cycle
+                log.warning("article %s not clustered: %s", article_id, type(exc).__name__)
+                continue
+            placed.append((article_id, k))
+            done += 1
+        _write_back(session, index, placed)
+        if stopped:
             break
-        if n and n % CLUSTER_PROGRESS_EVERY == 0:
-            log.info("cluster: %d of %d articles", n, len(ids))
-        try:
-            assign_story(session, i, **kw)
-        except Exception as exc:  # noqa: BLE001 - containment boundary: one article must not stop the cycle
-            session.rollback()
-            log.warning("article %s not clustered: %s", i, type(exc).__name__)
-            continue
-        done += 1
     return done
+
+
+_STORY_COLS = (
+    Story.id,
+    Story.centroid,
+    Story.article_count,
+    Story.first_published_at,
+    Story.last_published_at,
+    Story.primary_article_id,
+)
+
+
+def _place(index: _Index, art: Any, threshold: float, margin: timedelta) -> int:
+    """Decide the story of one article and update it in memory. Everything that can fail runs
+    before anything is changed, so a failing article leaves the index as it was."""
+    pub: datetime = art.published_at
+    vec = np.asarray(art.embedding, dtype=np.float32)
+    lo, hi = _micros(pub - margin), _micros(pub + margin)
+    norm = float(np.linalg.norm(vec))
+    query = vec / norm if norm > 0 else vec
+    best = index.nearest(query, lo, hi)
+    if best is not None and best[1] >= threshold:
+        k = best[0]
+        cl = index.clusters[k]
+        centroid = (cl.raw * cl.count + vec) / (cl.count + 1)
+        cnorm = float(np.linalg.norm(centroid))
+        cl.raw = centroid / cnorm if cnorm > 0 else centroid
+        cl.count += 1
+    else:
+        cl = _Cluster(id=None, raw=vec, count=1, first=pub, last=None, primary=None)
+        k = len(index.clusters)
+        index.clusters.append(cl)
+    if cl.first is None or pub <= cl.first:
+        cl.first, cl.primary = pub, art.id
+    elif cl.primary is None:
+        cl.primary = art.id
+    if cl.last is None or pub > cl.last:
+        cl.last = pub
+    cl.dirty = True
+    index.refresh(k)
+    return k
 
 
 def pairwise_f1(pred: dict[int, int], gold: dict[int, int]) -> float:

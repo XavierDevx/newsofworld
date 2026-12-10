@@ -37,7 +37,7 @@ The feed fixtures are dated 2026-12-08 and the worker reads the real clock (it d
 - A single LLM call that hangs is bounded only by the HTTP client's timeout, not by the deadline.
 - Which stage was slow in the cancelled run is still not known; the next runs will say.
 
-## Ingestion strategies (not built: Javier to choose after the timings of the next cycles)
+## Ingestion strategies (1 to 4 built in Task 21, `task-21-ingestion-speed.md`; 5 not chosen)
 
 Where the time can go, from the code: the feeds are fetched one after another (a slow host holds up the rest, up to 60 s each); every new article is written with its own savepoint and about five round trips to the database; clustering asks the database for the nearest story once per article, again one round trip each, from a GitHub runner to Neon. A backlog makes all three grow with the number of new articles.
 

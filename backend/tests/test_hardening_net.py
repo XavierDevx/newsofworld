@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from now import ingest
@@ -75,23 +75,20 @@ def test_title_and_guid_are_capped_before_storage(session: Session) -> None:
 
 
 def test_nul_bytes_are_stripped_and_one_bad_item_does_not_roll_back_the_rest(
-    session: Session, monkeypatch: pytest.MonkeyPatch
+    session: Session, caplog: pytest.LogCaptureFixture
 ) -> None:
-    real_raw = ingest.RawItem
-
-    def fake_raw(**kw: object) -> RawItem:
-        if kw["guid"] == "bad":
-            raise RuntimeError("boom")
-        return real_raw(**kw)  # type: ignore[arg-type]
-
-    monkeypatch.setattr(ingest, "RawItem", fake_raw)
+    """A lone surrogate cannot be encoded for the database: the statement for the whole feed
+    fails, so the feed is stored again item by item and only that item is lost."""
     items: list[FeedItem] = [
         item(url="https://a.example/1", guid="g1", title="a\x00b", summary="x\x00y"),
-        item(url="https://a.example/2", guid="bad"),
+        item(url="https://a.example/2", guid="bad\ud800"),
         item(url="https://a.example/3", guid="g3"),
     ]
-    assert store_items(session, make_source(), items, now=NOW) == 2
+    with caplog.at_level("WARNING", logger="now.ingest"):
+        assert store_items(session, make_source(), items, now=NOW) == 2
+    assert "storing item by item" in caplog.text and "item skipped" in caplog.text
     assert count(session) == 2
+    assert session.scalar(select(func.count()).select_from(RawItem)) == 2
     first = session.scalars(select(Article).where(Article.canonical_url.like("%/1"))).one()
     assert first.title == "ab" and first.extract == "xy"
 
