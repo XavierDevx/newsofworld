@@ -3,6 +3,9 @@
 # sources/sources.yaml only after scripts/check_feeds.sh shows "200  https  feed" for it from Javier's
 # computer:   backend/scripts/check_feeds.sh backend/scripts/candidates_task22.txt
 #
+# Result of Javier's check on 2026-12-10: 21 of 24 are 200 https feed and entered the registry. Not entered:
+#   medical-news-today (404), the-lancet (403, refuses automated clients), agencia-sinc (404): they need another address.
+#
 # Already in the registry (not repeated here): new-scientist, sciencedaily, stat-news, kff-health, the-conversation.
 # Left out on purpose: second-language editions of an outlet already listed (BBC Mundo Ciencia: a translation
 # counts as an independent origin and inflates the count), and press-release wires (EurekAlert, Phys.org) next to

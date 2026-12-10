@@ -1415,3 +1415,234 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.abc.net.au/news/feed/2942460/rss.xml
+- id: nature-news
+  name: Nature
+  country: GB
+  language: en
+  type: specialized
+  ownership: Privately owned (Springer Nature group)
+  editorial_line: Latest articles of a peer-reviewed research journal, mostly new studies rather than news reports.
+  quality: high
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.nature.com/nature.rss
+- id: science-news
+  name: Science News
+  country: US
+  language: en
+  type: specialized
+  ownership: Nonprofit (Society for Science)
+  editorial_line: Science reporting from a nonprofit society; covers new studies in plain language.
+  quality: high
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.sciencenews.org/feed
+- id: space-com
+  name: Space.com
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned, publicly listed (Future plc)
+  editorial_line: Astronomy and spaceflight news for a general audience; commercial site with frequent short items.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.space.com/feeds/all
+- id: live-science
+  name: Live Science
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned, publicly listed (Future plc)
+  editorial_line: General science news and explainers for a broad audience; commercial site with frequent short items.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.livescience.com/feeds/all
+- id: nasa-news
+  name: NASA
+  country: US
+  language: en
+  type: state
+  ownership: US federal space agency
+  editorial_line: Official announcements and features from the agency itself; reflects its own view of its missions.
+  quality: high
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.nasa.gov/feed/
+- id: bbc-science
+  name: BBC News (Science and Environment)
+  country: GB
+  language: en
+  type: public
+  ownership: Public broadcaster funded by the licence fee
+  editorial_line: Science and environment section of a public broadcaster; bound by an institutional impartiality charter.
+  quality: high
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://feeds.bbci.co.uk/news/science_and_environment/rss.xml
+- id: guardian-science
+  name: The Guardian (Science)
+  country: GB
+  language: en
+  type: private
+  ownership: Owned by Guardian Media Group, controlled by the Scott Trust
+  editorial_line: Science section of a general-interest newspaper.
+  quality: high
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.theguardian.com/science/rss
+- id: npr-science
+  name: NPR (Science)
+  country: US
+  language: en
+  type: public
+  ownership: Nonprofit with mixed funding (donations, sponsorship, member stations)
+  editorial_line: Science section of a US public media network.
+  quality: high
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://feeds.npr.org/1007/rss.xml
+- id: nyt-science
+  name: The New York Times (Science)
+  country: US
+  language: en
+  type: private
+  ownership: Privately owned, publicly listed (The New York Times Company)
+  editorial_line: Science section of a general-interest US newspaper.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://rss.nytimes.com/services/xml/rss/nyt/Science.xml
+- id: quanta
+  name: Quanta Magazine
+  country: US
+  language: en
+  type: specialized
+  ownership: Editorially independent publication of the Simons Foundation
+  editorial_line: Long-form reporting on mathematics, physics, biology and computer science, written for a general reader.
+  quality: high
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.quantamagazine.org/feed/
+- id: scientific-american
+  name: Scientific American
+  country: US
+  language: en
+  type: specialized
+  ownership: Privately owned (Springer Nature group)
+  editorial_line: Popular science magazine with news and analysis of research.
+  quality: high
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.scientificamerican.com/platform/syndication/rss/
+- id: smithsonian-science
+  name: Smithsonian Magazine (Science and Nature)
+  country: US
+  language: en
+  type: specialized
+  ownership: Published by the Smithsonian Institution
+  editorial_line: Science and nature stories from a magazine of a US museum and research institution.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.smithsonianmag.com/rss/science-nature/
+- id: bbc-health
+  name: BBC News (Health)
+  country: GB
+  language: en
+  type: public
+  ownership: Public broadcaster funded by the licence fee
+  editorial_line: Health section of a public broadcaster; bound by an institutional impartiality charter.
+  quality: high
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://feeds.bbci.co.uk/news/health/rss.xml
+- id: guardian-health
+  name: The Guardian (Health)
+  country: GB
+  language: en
+  type: private
+  ownership: Owned by Guardian Media Group, controlled by the Scott Trust
+  editorial_line: Health section of a general-interest newspaper.
+  quality: high
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.theguardian.com/society/health/rss
+- id: npr-health
+  name: NPR (Health)
+  country: US
+  language: en
+  type: public
+  ownership: Nonprofit with mixed funding (donations, sponsorship, member stations)
+  editorial_line: Health section of a US public media network.
+  quality: high
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://feeds.npr.org/1128/rss.xml
+- id: nyt-health
+  name: The New York Times (Health)
+  country: US
+  language: en
+  type: private
+  ownership: Privately owned, publicly listed (The New York Times Company)
+  editorial_line: Health section of a general-interest US newspaper.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://rss.nytimes.com/services/xml/rss/nyt/Health.xml
+- id: who-news
+  name: World Health Organization
+  country: INT
+  language: en
+  type: public
+  ownership: World Health Organization, a United Nations agency (intergovernmental)
+  editorial_line: Official news releases of the agency; reflects its own view and that of its member states.
+  quality: high
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.who.int/rss-feeds/news-english.xml
+- id: xataka-ciencia
+  name: Xataka Ciencia
+  country: ES
+  language: es
+  type: specialized
+  ownership: Privately owned (Webedia group)
+  editorial_line: Science news in Spanish from the science section of a technology blog network.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.xatakaciencia.com/index.xml
+- id: muy-interesante
+  name: Muy Interesante
+  country: ES
+  language: es
+  type: specialized
+  ownership: Privately owned (owner to be verified)
+  editorial_line: Popular science and general-knowledge magazine in Spanish; light on sourcing for some items.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://www.muyinteresante.com/feed
+- id: el-pais-ciencia
+  name: El País (Ciencia)
+  country: ES
+  language: es
+  type: private
+  ownership: Privately owned (PRISA group, Spain)
+  editorial_line: Science section of a general-interest Spanish newspaper.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/ciencia/portada
+- id: el-pais-salud
+  name: El País (Salud y bienestar)
+  country: ES
+  language: es
+  type: private
+  ownership: Privately owned (PRISA group, Spain)
+  editorial_line: Health and wellbeing section of a general-interest Spanish newspaper.
+  quality: medium
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
+  access_policy: link_only
+  feed_url: https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/salud-y-bienestar/portada
