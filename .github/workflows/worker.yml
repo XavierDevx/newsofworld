@@ -48,4 +48,6 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           NOW_EMBEDDER: minilm
+          NOW_PRUNE: ${{ vars.NOW_PRUNE }}            # unset = report (only counts); delete = deletes
+          NOW_RETENTION: ${{ vars.NOW_RETENTION }}    # unset = 1:8,2:30,3:90
           NOW_EMBEDDER_REVISION: ${{ vars.NOW_EMBEDDER_REVISION }}   # a Hugging Face commit hash
