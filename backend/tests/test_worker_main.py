@@ -109,3 +109,13 @@ def test_the_enrich_slots_go_to_the_stories_with_most_articles(session: object) 
     assert worker.enrich_candidates(session, cutoff, 3) == [big_old.id, mid.id, singles[0].id]
     assert worker.enrich_candidates(session, cutoff, 10)[-1] == singles[2].id
     assert outside.id not in worker.enrich_candidates(session, cutoff, 10)
+
+
+def test_the_cycle_deadline_is_read_from_the_environment_and_must_be_positive() -> None:
+    from now.config import Settings
+
+    assert Settings.from_env({}).cycle_deadline_s == 38 * 60
+    assert Settings.from_env({"NOW_CYCLE_DEADLINE_S": "900"}).cycle_deadline_s == 900
+    for bad in ("0", "-5", "soon"):
+        with pytest.raises(ValueError):
+            Settings.from_env({"NOW_CYCLE_DEADLINE_S": bad})

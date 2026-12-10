@@ -1,5 +1,6 @@
 import json
 import re
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import httpx
@@ -14,9 +15,9 @@ from now.config import Settings
 from now.models import EMBEDDING_DIM, Article, Source, Story, StorySummary
 from now.registry import SourceEntry
 from now.trend import ArticleRow, independent_source_count
-from now.worker import CYCLE_LOCK_KEY, run_cycle
+from now.worker import CYCLE_LOCK_KEY, exit_code, run_cycle
 from tests.conftest import TEST_URL
-from tests.helpers import feed_bytes, make_source
+from tests.helpers import feed_bytes, freeze_app_clock, make_source
 
 
 class ConceptEmbedder:
@@ -52,6 +53,11 @@ class FakeProvider:
 def concept_embedder(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(cluster._cache, "concept", ConceptEmbedder())
     monkeypatch.setenv("NOW_EMBEDDER", "concept")
+
+
+@pytest.fixture(autouse=True)
+def frozen_app_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    freeze_app_clock(monkeypatch)
 
 
 FEEDS = {"a.example": "wire_a.xml", "b.example": "wire_b.xml", "c.example": "es_c.xml"}
@@ -178,3 +184,105 @@ def test_cycle_flags_a_total_outage_but_not_a_single_failing_feed(
     assert "all feeds failed" in outage.errors
     partial = run_cycle(settings, Web(down={"c.example"}).client(), FakeProvider())
     assert "all feeds failed" not in partial.errors
+
+
+class Tick:
+    """A clock that moves one second every time it is read: the cycle's deadline can then be crossed
+    on purpose, without sleeping."""
+
+    def __init__(self, step: float = 1.0) -> None:
+        self.now = 0.0
+        self.step = step
+
+    def __call__(self) -> float:
+        self.now += self.step
+        return self.now
+
+
+def test_the_report_says_how_long_each_stage_took(
+    tmp_path: Path, engine: Engine, session: Session
+) -> None:
+    report = run_cycle(settings_for(tmp_path, three_sources()), Web().client(), FakeProvider())
+    assert list(report.timings) == ["ingest", "normalize", "embed", "cluster", "topics", "enrich"]
+    assert all(isinstance(v, float) and v >= 0 for v in report.timings.values())
+    assert report.skipped == []
+    assert json.loads(json.dumps(asdict(report)))["timings"].keys() == report.timings.keys()
+
+
+def test_a_cycle_past_its_deadline_reports_what_it_left_and_the_next_one_finishes_it(
+    tmp_path: Path, engine: Engine, session: Session
+) -> None:
+    settings = settings_for(tmp_path, three_sources())
+    late = replace(settings, cycle_deadline_s=1000.0)
+    provider = FakeProvider()
+    # every read of the clock is 100 s later: ingest, normalize and embed are over 1000 s in
+    report = run_cycle(late, Web().client(), provider, clock=Tick(step=100.0))
+    # ingest, normalize and embed always run: they are bounded and everything after depends on them
+    assert (report.fetched, report.new_articles) == (3, 3)
+    assert report.new_stories == 0 and report.enriched == 0 and provider.calls == 0
+    assert report.skipped == [
+        "cluster: 3 articles left for the next cycle",
+        "topics: deadline passed, not started",
+        "enrich: deadline passed, not started",
+    ]
+    assert report.errors == [] and exit_code(report) == 0  # running late is not a failure
+    assert list(report.timings) == ["ingest", "normalize", "embed", "cluster"]
+    assert session.scalars(select(func.count()).select_from(Story)).one() == 0
+    assert session.scalars(select(func.count()).select_from(Article)).one() == 3
+
+    done = run_cycle(settings, Web().client(), provider)  # the next cycle, on time
+    assert (done.new_stories, done.enriched, done.skipped, done.errors) == (1, 1, [], [])
+    assert session.scalars(select(Article).where(Article.story_id.is_(None))).all() == []
+
+
+def test_the_deadline_stops_the_summaries_between_two_stories(
+    tmp_path: Path, engine: Engine, session: Session
+) -> None:
+    # two stories to summarise: the quake (3 articles, first) and the rates (2 articles, second)
+    entries = [
+        *three_sources(),
+        make_source(id="d", feed_url="https://d.example/rss.xml", language="en"),
+    ]
+    web = Web(feeds={**FEEDS, "d.example": "markets_d.xml"})
+    settings = replace(settings_for(tmp_path, entries), cycle_deadline_s=1000.0)
+    clock = Tick()
+    provider = FakeProvider()
+    original = provider.generate
+
+    def slow_first_summary(prompt: str) -> str:
+        clock.now += 5000  # the first summary "takes" so long that the deadline has passed after it
+        return original(prompt)
+
+    provider.generate = slow_first_summary  # type: ignore[method-assign]
+    report = run_cycle(settings, web.client(), provider, clock=clock)
+    assert (report.new_stories, report.enrich_attempted, report.enriched) == (2, 2, 1)
+    assert provider.calls == 1  # the second story was not tried
+    assert report.skipped == ["enrich: 1 of 2 stories not tried"]
+    assert report.errors == [] and exit_code(report) == 0
+    done = run_cycle(
+        settings, web.client(), provider
+    )  # next cycle: the cache holds the first, the second is summarised
+    assert (done.enriched, done.skipped) == (1, [])
+    assert session.scalars(select(func.count()).select_from(StorySummary)).one() == 2
+
+
+def test_the_clustering_stops_before_the_deadline_to_leave_time_for_the_summaries(
+    tmp_path: Path, engine: Engine, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from now import worker
+
+    settings = replace(settings_for(tmp_path, three_sources()), cycle_deadline_s=1000.0)
+    clock = Tick(step=0.0)
+    real = worker.assign_pending
+
+    def clustering_starts_late(*args, **kwargs):  # type: ignore[no-untyped-def]
+        clock.now = (
+            900.0  # 100 s before the deadline: inside the reserve kept for topics and summaries
+        )
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(worker, "assign_pending", clustering_starts_late)
+    report = run_cycle(settings, Web().client(), FakeProvider(), clock=clock)
+    assert worker.CLUSTER_RESERVE_S > 100
+    assert report.new_stories == 0
+    assert report.skipped[0] == "cluster: 3 articles left for the next cycle"

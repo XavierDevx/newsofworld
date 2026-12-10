@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import sys
+import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -16,7 +17,7 @@ from now.cluster import assign_pending, embed_pending
 from now.config import Settings, quiet_http_loggers
 from now.db import get_engine, url_from_env
 from now.enrich import enrich_story
-from now.ingest import USER_AGENT, DomainLimiter, ingest_sources
+from now.ingest import INGEST_BUDGET_S, USER_AGENT, DomainLimiter, ingest_sources
 from now.llm import LLMProvider, provider_from_env
 from now.models import Article, Source, Story
 from now.normalize import normalize_pending
@@ -32,6 +33,9 @@ ENRICH_WINDOW_HOURS = 72
 # model name fails all of them.
 ENRICH_FAIL_RATIO = 0.5
 ENRICH_ERROR_PREFIX = "enrich story "
+# Time kept for the topics and the summaries: the clustering, which grows with the backlog (one
+# round trip to the database per article), stops this long before the cycle deadline.
+CLUSTER_RESERVE_S = 4 * 60.0
 
 
 @dataclass
@@ -42,6 +46,11 @@ class CycleReport:
     enriched: int = 0
     enrich_attempted: int = 0
     errors: list[str] = field(default_factory=list)
+    # seconds each stage took, in the order they ran
+    timings: dict[str, float] = field(default_factory=dict)
+    # work left for the next cycle because the deadline came first: not an error (nothing is lost,
+    # it stays pending) but the report says it, so a cycle that never finishes does not pass unseen
+    skipped: list[str] = field(default_factory=list)
 
 
 def _db_only_sources(session: Session, known: set[str]) -> list[SourceEntry]:
@@ -93,26 +102,48 @@ def _cycle(
     provider: LLMProvider,
     report: CycleReport,
     lock_ok: Callable[[], bool],
+    clock: Callable[[], float] = time.monotonic,
 ) -> None:
+    started = clock()
+
+    def late(reserve: float = 0.0) -> bool:
+        return clock() - started > settings.cycle_deadline_s - reserve
+
     registry = load_registry(settings.sources_path)
     sources = registry + _db_only_sources(session, {e.id for e in registry})
     trusted = {e.id for e in registry}
     marks = {"article": _max_id(session, Article.id), "story": _max_id(session, Story.id)}
 
-    def stage(name: str, fn: Callable[[], None]) -> None:
+    def stage(name: str, fn: Callable[[], None], *, skip_when_late: bool = False) -> None:
         """Each stage runs only while the lock is held; a failure is recorded (type only) and
-        the next stage still runs on whatever the previous ones managed to store."""
+        the next stage still runs on whatever the previous ones managed to store. A stage that
+        only adds on top (topics, summaries) is skipped once the cycle deadline has passed."""
         if not lock_ok():
             raise LockLost
+        if skip_when_late and late():
+            report.skipped.append(f"{name}: deadline passed, not started")
+            log.warning("stage %s: skipped, the cycle deadline has passed", name)
+            return
+        log.info("stage %s: start (%.0f s into the cycle)", name, clock() - started)
+        began = clock()
         try:
             fn()
         except Exception as exc:  # noqa: BLE001 - containment boundary between stages
             session.rollback()
             report.errors.append(f"stage {name}: {type(exc).__name__}")
+        finally:
+            report.timings[name] = round(clock() - began, 1)
+            log.info("stage %s: %.1f s", name, report.timings[name])
 
     def ingest() -> None:
         limiter = DomainLimiter(settings.domain_interval_s)
-        results = ingest_sources(session, sources, client, limiter=limiter)
+        results = ingest_sources(
+            session,
+            sources,
+            client,
+            limiter=limiter,
+            budget_s=min(INGEST_BUDGET_S, settings.cycle_deadline_s),
+        )
         report.fetched = sum(1 for r in results.values() if r.status == "ok")
         if results and all(r.status == "error" for r in results.values()):
             report.errors.append("all feeds failed")  # an outage is not routine
@@ -128,7 +159,18 @@ def _cycle(
 
     def cluster() -> None:
         try:
-            assign_pending(session)
+            assign_pending(session, should_stop=lambda: late(CLUSTER_RESERVE_S))
+            left = int(
+                session.scalar(
+                    select(func.count())
+                    .select_from(Article)
+                    .where(Article.story_id.is_(None), Article.embedding.is_not(None))
+                )
+                or 0
+            )
+            if left:
+                report.skipped.append(f"cluster: {left} articles left for the next cycle")
+                log.warning("cluster: %d articles left for the next cycle", left)
         except Exception:
             session.rollback()  # a failed transaction could not even run the count below
             raise
@@ -144,7 +186,15 @@ def _cycle(
         cutoff = datetime.now(UTC) - timedelta(hours=ENRICH_WINDOW_HOURS)
         story_ids = enrich_candidates(session, cutoff, settings.enrich_limit)
         report.enrich_attempted = len(story_ids)
-        for story_id in story_ids:
+        for n, story_id in enumerate(story_ids):
+            if late():
+                report.skipped.append(
+                    f"enrich: {len(story_ids) - n} of {len(story_ids)} stories not tried"
+                )
+                log.warning("enrich: deadline passed, %d stories not tried", len(story_ids) - n)
+                break
+            if n and n % 10 == 0:
+                log.info("enrich: %d of %d stories", n, len(story_ids))
             try:
                 report.enriched += int(enrich_story(session, provider, story_id, trusted))
             except Exception as exc:  # noqa: BLE001 - provider errors come in many shapes
@@ -167,11 +217,16 @@ def _cycle(
         classify_recent(session)
 
     stage("cluster", cluster)
-    stage("topics", topics)
-    stage("enrich", enrich)
+    stage("topics", topics, skip_when_late=True)
+    stage("enrich", enrich, skip_when_late=True)
 
 
-def run_cycle(settings: Settings, client: httpx.Client, provider: LLMProvider) -> CycleReport:
+def run_cycle(
+    settings: Settings,
+    client: httpx.Client,
+    provider: LLMProvider,
+    clock: Callable[[], float] = time.monotonic,
+) -> CycleReport:
     """One cycle. Never raises for pipeline problems: the report says what happened, partial
     results included."""
     report = CycleReport()
@@ -188,7 +243,13 @@ def run_cycle(settings: Settings, client: httpx.Client, provider: LLMProvider) -
             try:
                 with Session(engine) as session:
                     _cycle(
-                        session, settings, client, provider, report, lambda: _lock_held(lock_conn)
+                        session,
+                        settings,
+                        client,
+                        provider,
+                        report,
+                        lambda: _lock_held(lock_conn),
+                        clock,
                     )
             except LockLost:
                 report.errors.append("lock lost: cycle stopped")

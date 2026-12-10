@@ -17,6 +17,9 @@ class Settings:
     sources_path: Path = DEFAULT_SOURCES
     domain_interval_s: float = 1.0
     enrich_limit: int = 30
+    # the workflow kills the job at 45 minutes (setup included) and a killed cycle prints no report: past this
+    # many seconds since the cycle began nothing new is started and the report says what was left
+    cycle_deadline_s: float = 38 * 60.0
     admin_token: str | None = field(default=None, repr=False)
     trusted_proxy_hops: int = 0
 
@@ -27,11 +30,15 @@ class Settings:
             raise ValueError(
                 f"NOW_ADMIN_TOKEN must have at least {MIN_ADMIN_TOKEN_CHARS} characters"
             )
+        deadline = float(env.get("NOW_CYCLE_DEADLINE_S", str(38 * 60)))
+        if deadline <= 0:
+            raise ValueError("NOW_CYCLE_DEADLINE_S must be a positive number of seconds")
         return cls(
             database_url=url_from_env(env) or DEFAULT_URL,
             sources_path=Path(env.get("NOW_SOURCES", str(DEFAULT_SOURCES))),
             domain_interval_s=float(env.get("NOW_DOMAIN_INTERVAL_S", "1.0")),
             enrich_limit=int(env.get("NOW_ENRICH_LIMIT", "30")),
+            cycle_deadline_s=deadline,
             admin_token=token,
             trusted_proxy_hops=max(0, int(env.get("NOW_TRUSTED_PROXY_HOPS", "0"))),
         )

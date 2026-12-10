@@ -40,6 +40,7 @@ FEED_DEADLINE_S = 60.0
 # One cycle spends at most this long fetching: 82 hosts that all hang would take 82 minutes at
 # FEED_DEADLINE_S each, past the 45-minute job limit. The sources left over wait for the next cycle.
 INGEST_BUDGET_S = 20 * 60.0
+INGEST_PROGRESS_EVERY = 25
 MAX_URL_BYTES = 2000
 MAX_ITEM_AGE_DAYS = 30
 MAX_REDIRECTS = 5
@@ -387,6 +388,8 @@ def ingest_sources(
     results: dict[str, FetchResult] = {}
     started = clock()
     for done, src in enumerate(sources):
+        if done and done % INGEST_PROGRESS_EVERY == 0:
+            log.info("ingest: %d of %d sources, %.0f s", done, len(sources), clock() - started)
         if clock() - started > budget_s:
             log.warning(
                 "ingest budget spent: %d of %d sources skipped", len(sources) - done, len(sources)

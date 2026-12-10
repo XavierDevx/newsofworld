@@ -3,6 +3,7 @@
 import hashlib
 import logging
 import os
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Any, Protocol
 
@@ -119,14 +120,26 @@ def assign_story(
     return story.id
 
 
-def assign_pending(session: Session, **kw: Any) -> int:
+CLUSTER_PROGRESS_EVERY = 250
+
+
+def assign_pending(
+    session: Session, should_stop: Callable[[], bool] | None = None, **kw: Any
+) -> int:
+    """Put every embedded article without a story into one, oldest first. `should_stop` is asked
+    before each article: when it says yes the rest stay as they are (no story yet) and the next
+    cycle takes them, so a long backlog is spread over cycles instead of outliving the job."""
     ids = session.scalars(
         select(Article.id)
         .where(Article.story_id.is_(None), Article.embedding.is_not(None))
         .order_by(Article.published_at)
     ).all()
     done = 0
-    for i in ids:
+    for n, i in enumerate(ids):
+        if should_stop is not None and should_stop():
+            break
+        if n and n % CLUSTER_PROGRESS_EVERY == 0:
+            log.info("cluster: %d of %d articles", n, len(ids))
         try:
             assign_story(session, i, **kw)
         except Exception as exc:  # noqa: BLE001 - containment boundary: one article must not stop the cycle

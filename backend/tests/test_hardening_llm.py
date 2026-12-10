@@ -33,6 +33,7 @@ from tests.test_worker_e2e import FakeProvider as E2EProvider
 from tests.test_worker_e2e import (  # noqa: F401 - autouse embedder fixture must apply here too
     Web,
     concept_embedder,
+    frozen_app_clock,
     settings_for,
     three_sources,
 )

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>D</title><link>https://d.example</link><description>d</description>
+<item><title>Central bank raises interest rates by a quarter point</title><link>https://d.example/markets/rates</link><guid>d-1</guid>
+<pubDate>Tue, 08 Dec 2026 11:00:00 GMT</pubDate><description>The bank said inflation remained above target and borrowing costs would rise for mortgages.</description></item>
+<item><title>Shares fall after the bank raises borrowing costs</title><link>https://d.example/markets/shares</link><guid>d-2</guid>
+<pubDate>Tue, 08 Dec 2026 11:30:00 GMT</pubDate><description>Stock markets slipped on Tuesday as investors weighed the higher cost of borrowing.</description></item>
+</channel></rss>

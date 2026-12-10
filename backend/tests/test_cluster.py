@@ -5,7 +5,14 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from now.cluster import assign_story, embed, embed_pending, get_embedder, pairwise_f1
+from now.cluster import (
+    assign_pending,
+    assign_story,
+    embed,
+    embed_pending,
+    get_embedder,
+    pairwise_f1,
+)
 from now.ingest import ensure_source
 from now.models import Article, Story
 from tests.helpers import make_source
@@ -124,3 +131,19 @@ def test_the_model_revision_can_be_pinned(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setenv("NOW_EMBEDDER_REVISION", "")
     SentenceTransformerEmbedder()
     assert [call["revision"] for call in seen] == ["abc123", None]
+
+
+def test_assign_pending_stops_when_asked_and_leaves_the_rest_for_next_time(
+    session: Session,
+) -> None:
+    for n in range(4):
+        add(session, n, RATES, T0 + timedelta(minutes=n))
+    asked = iter([False, False, True])  # two articles, then "stop"
+    assert assign_pending(session, should_stop=lambda: next(asked, True)) == 2
+    assigned = session.scalars(select(Article.story_id).where(Article.story_id.is_not(None))).all()
+    assert len(assigned) == 2
+    left = session.scalars(select(Article.id).where(Article.story_id.is_(None))).all()
+    assert len(left) == 2
+    assert assign_pending(session) == 2  # the next cycle takes the rest, nothing was lost
+    assert session.scalars(select(Article.id).where(Article.story_id.is_(None))).all() == []
+    assert len(session.scalars(select(Story)).all()) == 1  # and they joined the same story
