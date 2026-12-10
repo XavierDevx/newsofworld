@@ -33,7 +33,7 @@ Stack: Python 3.12, FastAPI, SQLAlchemy, Alembic (migrations 0001 to 0005), Reac
 
 `main` holds Tasks 1 to 27 (Task 27 merged as `c30390e` after Javier deployed the API; migration 0005 applied, confirmed by `bbc-sport` showing `outlet: bbc-world` in `/sources`). **One branch is open: `remove-guardian-nyt` (Task 28), ready and not merged**: it removes the eight Guardian and NYT feeds and adds `scripts/purge_sources.py`; section 8 has the order. Counts on that branch: 138 sources (9 of them sections of another feed's outlet), 502 backend tests, 61 Vitest tests, 107 Playwright tests (accessibility included). On `main`: 146 sources, 499 backend tests. CI was green on `main` at the Task 27 merge.
 
-The first worker cycle with the Task 27 code is the one of **22:00 UTC on 2026-12-10**; nobody has read it yet (the 21:00 cycle ran on the previous commit and was healthy: 125 of 148 feeds fetched, 512 new articles, one routine error `france24-english: HTTP 403`, `enriched 3 of 30 attempted` is normal because 27 summaries were still current, `retention (report): stories 339, articles 345, raw_items 0`).
+The first worker cycle with the Task 27 code was the one of **22:00 UTC on 2026-12-10** (run on `ed78466`): success in 3 m 1 s, 123 feeds fetched, 494 new articles, one routine error (`un-news` 404), `retention (report): stories 339, articles 345, raw_items 0`, nothing about `sources.outlet` or `deleted_urls`. The 21:00 cycle ran on the previous commit and was healthy ( 125 of 148 feeds fetched, 512 new articles, one routine error `france24-english: HTTP 403`, `enriched 3 of 30 attempted` is normal because 27 summaries were still current, `retention (report): stories 339, articles 345, raw_items 0`).
 
 | Stage | What | Doc |
 |---|---|---|
@@ -116,9 +116,10 @@ Do not weaken these without asking Javier. The list is in `CLAUDE.md`; this is h
 
 ## 8. Pending
 
-**First thing for the assistant in a new window:** read the worker cycle of 22:00 UTC (`gh run list --repo XavierDevx/newsofworld --workflow worker.yml --limit 3`, then `gh run view <id> --log`; `gh` works from the sandbox for this repository, not for `actions/*`). Expected: success, "ingest: … of 146 sources" (`main` still has 146 until Task 28 is merged), errors only from routine feeds (nothing about `sources.outlet` or `deleted_urls`), a `retention (report)` line. Tell Javier in a few lines. Do not switch retention to `delete`.
+**Reading a cycle** (the 22:00 UTC one is done, healthy): `gh run list --repo XavierDevx/newsofworld --workflow worker.yml --limit 3`, then `gh run view <id> --log`; `gh` works from the sandbox for this repository, not for `actions/*`. Look for success, errors only from routine feeds, and the `retention (report)` line. Do not switch retention to `delete`.
 
 **Task 28, order for Javier (it matters; details in `docs/tasks/task-28-remove-guardian-nyt.md`)**
+0. **Why the purge is not optional:** the worker also ingests every `sources` row that is not in the registry (`_db_only_sources`, for OPML imports), so after the merge the eight feeds are still downloaded and stored until the purge deletes their rows; only the Gemini path stops at the merge. This is also why the log says 148 sources (146 + the orphan rows of `space-com` and `live-science`).
 1. He tells the assistant to merge `remove-guardian-nyt` (not merged yet; the branch has been through the tests but no independent review, an accepted limit he can overturn).
 2. Wait for a worker cycle that started after the merge to end.
 3. From his computer, direct Neon URL as `DATABASE_URL` (never in the chat): `python backend/scripts/purge_sources.py guardian-world guardian-sport guardian-culture guardian-science guardian-health nyt-world nyt-science nyt-health space-com live-science` (dry run: counts only). If the counts look right, the same with `--apply` first. Irreversible apart from Neon's restore window.
@@ -154,7 +155,7 @@ Do not weaken these without asking Javier. The list is in `CLAUDE.md`; this is h
 - The CI licence gate only fails on AGPL; an allow-list would be tighter.
 - Profiles of the 138 outlets (146 on `main` until Task 28 is merged) are drafts from general knowledge.
 - `now/purge.py` has never run against real data: dry run first.
-- The 22:00 UTC cycle, the first one with Task 27: not read.
+- Whether the retention rule by outlet changes the report numbers: 339 / 345 at both 21:00 (old code) and 22:00 (new code); the line does not say which rule produced it.
 
 ## 10. Skills used, and what to use next time
 
