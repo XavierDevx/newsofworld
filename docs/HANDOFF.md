@@ -31,7 +31,7 @@ Stack: Python 3.12, FastAPI, SQLAlchemy, Alembic (migrations 0001 to 0005), Reac
 
 ## 3. State on 2026-12-10
 
-`main` holds Tasks 1 to 27 (Task 27 merged as `c30390e` after Javier deployed the API; migration 0005 applied, confirmed by `bbc-sport` showing `outlet: bbc-world` in `/sources`). **One branch is open: `remove-guardian-nyt` (Task 28), ready and not merged**: it removes the eight Guardian and NYT feeds and adds `scripts/purge_sources.py`; section 8 has the order. Counts on that branch: 138 sources (9 of them sections of another feed's outlet), 502 backend tests, 61 Vitest tests, 107 Playwright tests (accessibility included). On `main`: 146 sources, 499 backend tests. CI was green on `main` at the Task 27 merge.
+`main` holds Tasks 1 to 27 (Task 27 merged as `c30390e` after Javier deployed the API; migration 0005 applied, confirmed by `bbc-sport` showing `outlet: bbc-world` in `/sources`). **Task 28 (`remove-guardian-nyt`) was merged at about 19:15 Santiago (22:15 UTC)**: the registry has 138 sources (9 of them sections of another feed's outlet) and `scripts/purge_sources.py` exists, but **the purge has not been run yet**, so the eight feeds are still downloaded and stored from the database rows (section 8 has the order). 502 backend tests, 61 Vitest tests, 107 Playwright tests (accessibility included). The API on Fly still runs the registry of 146 until Javier redeploys it. CI was green on `main` at the Task 27 merge.
 
 The first worker cycle with the Task 27 code was the one of **22:00 UTC on 2026-12-10** (run on `ed78466`): success in 3 m 1 s, 123 feeds fetched, 494 new articles, one routine error (`un-news` 404), `retention (report): stories 339, articles 345, raw_items 0`, nothing about `sources.outlet` or `deleted_urls`. The 21:00 cycle ran on the previous commit and was healthy ( 125 of 148 feeds fetched, 512 new articles, one routine error `france24-english: HTTP 403`, `enriched 3 of 30 attempted` is normal because 27 summaries were still current, `retention (report): stories 339, articles 345, raw_items 0`).
 
@@ -54,7 +54,7 @@ The first worker cycle with the Task 27 code was the one of **22:00 UTC on 2026-
 | 25 | Better clustering-evaluation sample | `task-25-eval-sample.md` |
 | 26 | **Document only**: where antecedents will come from | `task-26-antecedents-from-archives.md` |
 | 27 | Fixes from the independent review of Tasks 20 to 25 (migration 0005: `sources.outlet`, tombstones) | `task-27-review-fixes.md` |
-| 28 | Guardian and NYT feeds out (Javier: "Quita los ocho"); purge script for what was stored (**branch, not merged**) | `task-28-remove-guardian-nyt.md` |
+| 28 | Guardian and NYT feeds out (Javier: "Quita los ocho"); purge script for what was stored (merged; **purge pending**) | `task-28-remove-guardian-nyt.md` |
 | Home update (2026-12-10) | Home shows the day's five most covered stories; the word "independent" became "distinct" in the interface | ledger, `DESIGN.md` 5.1, 5.2, 5.14 |
 
 Next on the roadmap: Phase 2 (information graph, antecedent chains), a language filter for the news, Task 6 labelling. Nothing in Phase 2 has a written implementation plan: ask before writing one.
@@ -120,7 +120,7 @@ Do not weaken these without asking Javier. The list is in `CLAUDE.md`; this is h
 
 **Task 28, order for Javier (it matters; details in `docs/tasks/task-28-remove-guardian-nyt.md`)**
 0. **Why the purge is not optional:** the worker also ingests every `sources` row that is not in the registry (`_db_only_sources`, for OPML imports), so after the merge the eight feeds are still downloaded and stored until the purge deletes their rows; only the Gemini path stops at the merge. This is also why the log says 148 sources (146 + the orphan rows of `space-com` and `live-science`).
-1. He tells the assistant to merge `remove-guardian-nyt` (not merged yet; the branch has been through the tests but no independent review, an accepted limit he can overturn).
+1. Merge: **done** (`remove-guardian-nyt`; the branch has been through the tests but no independent review, an accepted limit he can overturn).
 2. Wait for a worker cycle that started after the merge to end.
 3. From his computer, direct Neon URL as `DATABASE_URL` (never in the chat): `python backend/scripts/purge_sources.py guardian-world guardian-sport guardian-culture guardian-science guardian-health nyt-world nyt-science nyt-health space-com live-science` (dry run: counts only). If the counts look right, the same with `--apply` first. Irreversible apart from Neon's restore window.
 4. `fly deploy --ha=false` (no migration), then check `/sources?limit=200` has no `guardian-*` or `nyt-*` and `"total":138`.
