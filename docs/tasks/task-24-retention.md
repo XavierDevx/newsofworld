@@ -30,7 +30,7 @@ A last worker stage, `retention`, skipped once the cycle deadline has passed, at
 - `delete`: deletes.
 - `off`: no stage.
 
-To switch it on: read the `retention` numbers of a few cycles, then set `NOW_PRUNE=delete` in the worker's environment (`.github/workflows/worker.yml`, a line `NOW_PRUNE: delete` under `env:`). Deleting cannot be undone (Neon's restore window is the only way back).
+To switch it on: read the `retention` numbers of a few cycles, then set the repository variable `NOW_PRUNE` to `delete` (GitHub: Settings, Secrets and variables, Actions, Variables; the workflow passes it to the worker, an unset variable means `report`). `NOW_RETENTION` works the same way. Deleting cannot be undone (Neon's restore window is the only way back).
 
 ## Accepted limits
 
