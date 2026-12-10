@@ -23,6 +23,6 @@ It changes what a section means (the topic classifier, the API's contract in REA
 ## Not verified, and accepted limits
 
 - **Accuracy.** The descriptions and the minimum are untuned guesses, as in Task 13: the tests use the offline hashing embedder and prove the mechanism, not how well real stories land. The multilingual model could not be loaded here. Javier's eyes on the live section are the test.
-- Until the new feeds are added the section has the five sources above plus whatever science the general outlets publish.
+- The 21 science and health feeds were added on 2026-12-10 (see the Sources result below); `space-com` and `live-science` were taken out again in Task 27 because the worker refuses their https to http redirect.
 - `Health & Science` is longer than `Health`: on a phone the section row scrolls as before, and in a list row the section name takes more of the line.
 - Not independently reviewed.

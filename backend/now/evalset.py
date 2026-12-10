@@ -72,3 +72,17 @@ def select_candidates(session: Session, n: int, now: datetime) -> list[Article]:
         )
     )
     return list(chosen.values())
+
+
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe(text: str) -> str:
+    """A feed title that starts with = + - or @ runs as a formula when the CSV is opened in a
+    spreadsheet; a leading apostrophe makes it plain text (Task 27, SNT-11)."""
+    return "'" + text if text.startswith(_FORMULA_START) else text
+
+
+def csv_plain(text: str) -> str:
+    """Undo `csv_safe` when the labelled file is read back."""
+    return text[1:] if text.startswith("'") and text[1:].startswith(_FORMULA_START) else text

@@ -9,6 +9,11 @@
 # complements, each answered HTTP 200 with a feed when Javier ran scripts/check_feeds.sh. Failed and left out:
 # Omicrono (404), El Androide Libre (HTTP 200 but not a feed), VentureBeat (429), Kotaku (403), CBC World (curl
 # failed), The Hindu (404); Fotech could not be identified. Pisapapeles has no known country: marked INT.
+# Task 27 (2026-12-10): `outlet` marks a feed that is a section of another feed's outlet (BBC Science is
+# BBC News, Guardian Health is the Guardian); sections of one outlet count as one outlet and one distinct
+# source. Brands of one group and editions of one brand in different countries stay separate. space-com and
+# live-science (Task 22) are out: the worker refuses their redirect from https to http, so they never
+# delivered an item; add them back when an https address that does not downgrade is found.
 # Provenance: every profile is an agent draft from general knowledge, pending review by Javier.
 # Several outlets of one owner are separate entries on purpose (different brands and newsrooms), but a
 # second-language edition of an outlet already listed (BBC Mundo, France 24 en español, UN News en español,
@@ -976,6 +981,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.ole.com.ar/rss/ultimas-noticias/
 - id: infobae-deportes
+  outlet: infobae
   name: Infobae Deportes
   country: AR
   language: es
@@ -998,6 +1004,7 @@ sources:
   access_policy: link_only
   feed_url: https://ge.globo.com/rss/ge/
 - id: bbc-sport
+  outlet: bbc-world
   name: BBC Sport
   country: GB
   language: en
@@ -1009,6 +1016,7 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.bbci.co.uk/sport/rss.xml
 - id: guardian-sport
+  outlet: guardian-world
   name: The Guardian (Sport)
   country: GB
   language: en
@@ -1086,6 +1094,7 @@ sources:
   access_policy: link_only
   feed_url: https://vandal.elespanol.com/xml.cgi
 - id: culto-latercera
+  outlet: latercera
   name: Culto (La Tercera)
   country: CL
   language: es
@@ -1317,6 +1326,7 @@ sources:
   access_policy: link_only
   feed_url: https://collider.com/feed/
 - id: guardian-culture
+  outlet: guardian-world
   name: The Guardian (Culture)
   country: GB
   language: en
@@ -1420,7 +1430,7 @@ sources:
   country: GB
   language: en
   type: specialized
-  ownership: Privately owned (Springer Nature group)
+  ownership: Part of the Springer Nature group (ownership structure to be verified)
   editorial_line: Latest articles of a peer-reviewed research journal, mostly new studies rather than news reports.
   quality: high
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
@@ -1437,28 +1447,6 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.sciencenews.org/feed
-- id: space-com
-  name: Space.com
-  country: US
-  language: en
-  type: specialized
-  ownership: Privately owned, publicly listed (Future plc)
-  editorial_line: Astronomy and spaceflight news for a general audience; commercial site with frequent short items.
-  quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
-  access_policy: link_only
-  feed_url: https://www.space.com/feeds/all
-- id: live-science
-  name: Live Science
-  country: US
-  language: en
-  type: specialized
-  ownership: Privately owned, publicly listed (Future plc)
-  editorial_line: General science news and explainers for a broad audience; commercial site with frequent short items.
-  quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
-  access_policy: link_only
-  feed_url: https://www.livescience.com/feeds/all
 - id: nasa-news
   name: NASA
   country: US
@@ -1471,6 +1459,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.nasa.gov/feed/
 - id: bbc-science
+  outlet: bbc-world
   name: BBC News (Science and Environment)
   country: GB
   language: en
@@ -1482,6 +1471,7 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.bbci.co.uk/news/science_and_environment/rss.xml
 - id: guardian-science
+  outlet: guardian-world
   name: The Guardian (Science)
   country: GB
   language: en
@@ -1493,6 +1483,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.theguardian.com/science/rss
 - id: npr-science
+  outlet: npr-news
   name: NPR (Science)
   country: US
   language: en
@@ -1504,6 +1495,7 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.npr.org/1007/rss.xml
 - id: nyt-science
+  outlet: nyt-world
   name: The New York Times (Science)
   country: US
   language: en
@@ -1519,7 +1511,7 @@ sources:
   country: US
   language: en
   type: specialized
-  ownership: Editorially independent publication of the Simons Foundation
+  ownership: Published by the Simons Foundation (to be verified)
   editorial_line: Long-form reporting on mathematics, physics, biology and computer science, written for a general reader.
   quality: high
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
@@ -1530,7 +1522,7 @@ sources:
   country: US
   language: en
   type: specialized
-  ownership: Privately owned (Springer Nature group)
+  ownership: Part of the Springer Nature group (ownership structure to be verified)
   editorial_line: Popular science magazine with news and analysis of research.
   quality: high
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
@@ -1541,13 +1533,14 @@ sources:
   country: US
   language: en
   type: specialized
-  ownership: Published by the Smithsonian Institution
+  ownership: Published by Smithsonian Enterprises, the commercial arm of the Smithsonian Institution (to be verified)
   editorial_line: Science and nature stories from a magazine of a US museum and research institution.
   quality: medium
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.smithsonianmag.com/rss/science-nature/
 - id: bbc-health
+  outlet: bbc-world
   name: BBC News (Health)
   country: GB
   language: en
@@ -1559,6 +1552,7 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.bbci.co.uk/news/health/rss.xml
 - id: guardian-health
+  outlet: guardian-world
   name: The Guardian (Health)
   country: GB
   language: en
@@ -1570,6 +1564,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.theguardian.com/society/health/rss
 - id: npr-health
+  outlet: npr-news
   name: NPR (Health)
   country: US
   language: en
@@ -1581,6 +1576,7 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.npr.org/1128/rss.xml
 - id: nyt-health
+  outlet: nyt-world
   name: The New York Times (Health)
   country: US
   language: en
@@ -1619,12 +1615,13 @@ sources:
   language: es
   type: specialized
   ownership: Privately owned (owner to be verified)
-  editorial_line: Popular science and general-knowledge magazine in Spanish; light on sourcing for some items.
+  editorial_line: Popular science and general-knowledge magazine in Spanish.
   quality: medium
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.muyinteresante.com/feed
 - id: el-pais-ciencia
+  outlet: elpais
   name: El País (Ciencia)
   country: ES
   language: es
@@ -1636,6 +1633,7 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/ciencia/portada
 - id: el-pais-salud
+  outlet: elpais
   name: El País (Salud y bienestar)
   country: ES
   language: es

@@ -46,7 +46,7 @@ def session(engine: Engine) -> Iterator[Session]:
     with engine.begin() as conn:
         conn.execute(
             text(
-                "TRUNCATE story_summaries, articles, stories, raw_items, sources RESTART IDENTITY CASCADE"
+                "TRUNCATE story_summaries, articles, stories, raw_items, deleted_urls, sources RESTART IDENTITY CASCADE"
             )
         )
     with Session(engine) as s:

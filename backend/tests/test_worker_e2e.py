@@ -264,7 +264,8 @@ def test_the_deadline_stops_the_summaries_between_two_stories(
 
     provider.generate = slow_first_summary  # type: ignore[method-assign]
     report = run_cycle(settings, web.client(), provider, clock=clock)
-    assert (report.new_stories, report.enrich_attempted, report.enriched) == (2, 2, 1)
+    # SNT-9: only the stories tried count for the exit policy, not the ones the deadline left
+    assert (report.new_stories, report.enrich_attempted, report.enriched) == (2, 1, 1)
     assert provider.calls == 1  # the second story was not tried
     assert report.skipped == [
         "enrich: 1 of 2 stories not tried",
@@ -384,3 +385,40 @@ def test_the_retention_stage_is_skipped_once_the_deadline_has_passed(
     report = run_cycle(settings, Web().client(), FakeProvider(), clock=Tick(step=100.0))
     assert "retention" not in report.timings
     assert any(s.startswith("retention:") for s in report.skipped) or report.retention == {}
+
+
+def test_retention_leaves_loose_articles_alone_when_embedding_failed(
+    tmp_path: Path, engine: Engine, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """OPUS-3: an old article with no story is waiting for the next cycle, not abandoned."""
+    from dataclasses import replace
+    from datetime import timedelta
+
+    from now.ingest import ensure_source
+    from now.models import Article
+
+    ensure_source(session, three_sources()[0])
+    session.add(
+        Article(
+            source_id="a",
+            canonical_url="https://a.example/waiting",
+            title="waiting",
+            extract="",
+            published_at=FIXTURE_NOW - timedelta(days=20),
+        )
+    )
+    session.commit()
+
+    def broken(_session: object) -> int:
+        raise RuntimeError("model unavailable")
+
+    monkeypatch.setattr("now.worker.embed_pending", broken)
+    settings = replace(settings_for(tmp_path, three_sources()), prune_mode="delete")
+    report = run_cycle(settings, Web().client(), FakeProvider())
+    assert any(e.startswith("stage embed") for e in report.errors)
+    session.expire_all()
+    assert (
+        session.query(Article).filter(Article.canonical_url == "https://a.example/waiting").count()
+        == 1
+    )
+    assert report.retention["articles"] == 0

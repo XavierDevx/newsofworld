@@ -31,7 +31,7 @@ Stack: Python 3.12, FastAPI, SQLAlchemy, Alembic (migrations 0001 to 0004), Reac
 
 ## 3. State on 2026-12-10
 
-`main` holds everything; **no feature branch is open or unmerged** (the status paragraph that `CLAUDE.md` used to carry, saying Tasks 13 to 19 were on branches, was stale and has been replaced). Counts at this date: 148 sources (21 of them science and health, added today), 475 backend tests, 60 Vitest tests, 106 Playwright tests (accessibility included), CI green.
+`main` holds everything except **Task 27 (branch `task-27-review-fixes`, migration 0005), which waits for the API deploy before it is merged** (section 8). Before that branch: no other feature branch is open or unmerged (the status paragraph that `CLAUDE.md` used to carry, saying Tasks 13 to 19 were on branches, was stale and has been replaced). Counts at this date (on the Task 27 branch): 146 sources (15 of them sections of another feed's outlet), 498 backend tests, 61 Vitest tests, 107 Playwright tests (accessibility included), CI green on `main`.
 
 | Stage | What | Doc |
 |---|---|---|
@@ -51,6 +51,7 @@ Stack: Python 3.12, FastAPI, SQLAlchemy, Alembic (migrations 0001 to 0004), Reac
 | 24 | Retention by number of outlets (**deletion is off**, see section 8) | `task-24-retention.md` |
 | 25 | Better clustering-evaluation sample | `task-25-eval-sample.md` |
 | 26 | **Document only**: where antecedents will come from | `task-26-antecedents-from-archives.md` |
+| 27 | Fixes from the independent review of Tasks 20 to 25 (migration 0005: `sources.outlet`, tombstones) | `task-27-review-fixes.md` |
 | Home update (2026-12-10) | Home shows the day's five most covered stories; the word "independent" became "distinct" in the interface | ledger, `DESIGN.md` 5.1, 5.2, 5.14 |
 
 Next on the roadmap: Phase 2 (information graph, antecedent chains), a language filter for the news, Task 6 labelling. Nothing in Phase 2 has a written implementation plan: ask before writing one.
@@ -113,12 +114,17 @@ Do not weaken these without asking Javier. The list is in `CLAUDE.md`; this is h
 ## 8. Pending
 
 **For Javier**
+0. **Task 27 first:** from a checkout of branch `task-27-review-fixes` run `fly deploy --ha=false` (the release command applies migration 0005, backward compatible), check `https://newsofworld-api.fly.dev/digest` still answers, then tell the assistant to merge. Only after that, step 1 and 2. Also decide SNT-2 (see below) and the unpinned actions of SNT-13.
 1. Read a cycle that includes the retention stage (the first one after the 2026-12-10 merge): in Actions → worker → job `cycle` → step `python -m now.worker`, look for `retention (report): {...}`. Note the database size in Neon. Then set the repository variable `NOW_PRUNE` to `delete` (Settings → Secrets and variables → Actions → Variables). Deletion is irreversible apart from Neon's plan-dependent restore window. Setting `report` switches it off again.
 2. Label at least 60 rows of the clustering sample: `python backend/scripts/export_candidates.py 100` with the direct Neon `DATABASE_URL`, fill `story_label`, save as `eval/clustering_labeled.csv`, then tell the assistant to run `pytest -m eval` and tune 0.78. `SentenceTransformerEmbedder` is exercised in production but its `pytest -m ml` has never been run in CI.
 3. Run `curl -sIL -A "NOW-NewsOfWorld/0.1" <feed> | grep -iE "^(HTTP|location)"` for `live-science` and `space-com`; find correct addresses for `medical-news-today` and `agencia-sinc` (404), `the-lancet` (403).
 4. Enable failure emails in cron-job.org and note the PAT's expiry.
 5. Review the agent-drafted source profiles (quality `medium` by default).
 6. Try the weather on the deployed site (never exercised against the real services).
+
+**Decisions waiting for Javier (from the review)**
+- SNT-2: eight Guardian and NYT feeds (`guardian-*`, `nyt-*`) are stored and their extracts are sent to Gemini, although the API terms forbid it (their RSS terms were not read). Options: keep and read the RSS terms; take the four science and health ones out (the cheapest); or exclude those feeds from the LLM path.
+- SNT-13: `worker.yml` pins actions by major tag and passes both LLM keys; pinning by hash needs someone who can look the hashes up.
 
 **For the assistant, only if asked**
 - An independent (Opus) review of `now/retention.py` before deletion is switched on: the code was written and mutation-tested by the author only. Tasks 21 to 25 have had no independent risk review, which `CLAUDE.md` requires for changes to ingestion, data or source policy.

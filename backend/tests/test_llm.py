@@ -381,3 +381,34 @@ def test_a_provider_stops_pausing_when_its_budget_is_spent() -> None:
     with pytest.raises(httpx.HTTPStatusError):
         provider.generate("p")
     assert len(seen) == before + 1  # no pause left: one try, no retries
+
+
+# ------------------------------------------------ Task 27: findings of the independent review (SNT-10)
+
+
+@pytest.mark.parametrize(
+    "value", ["Wed, 21 Oct 2015 07:28:00 GMT", "0", "nan", "inf", "-3", "soon"]
+)
+def test_an_unusable_retry_after_falls_back_to_the_usual_pauses(value: str) -> None:
+    client, _ = _sequence(httpx.Response(429, headers={"Retry-After": value}), GEMINI_OK)
+    paused: list[float] = []
+    GeminiProvider("k", "m", client=client, sleep=paused.append).generate("p")
+    assert paused == [5.0]
+
+
+def test_the_key_never_reaches_an_error_message_or_a_log(caplog: pytest.LogCaptureFixture) -> None:
+    """The key travels in a header: after retries and a final failure it must be in neither the
+    exception text nor any log record (the worker reports the exception type only, but a provider
+    used elsewhere should not leak it either)."""
+    secret = "not-a-real-key-canary"
+    for make in (
+        lambda c: GeminiProvider(secret, "m", client=c, sleep=lambda s: None),
+        lambda c: DeepSeekProvider(secret, client=c, sleep=lambda s: None),
+    ):
+        client, _ = _sequence(httpx.Response(429))
+        provider = make(client)
+        with caplog.at_level("DEBUG"), pytest.raises(httpx.HTTPStatusError) as err:
+            provider.generate("p")
+        assert secret not in str(err.value) and secret not in repr(err.value)
+        assert secret not in repr(provider)
+        assert all(secret not in r.getMessage() for r in caplog.records)

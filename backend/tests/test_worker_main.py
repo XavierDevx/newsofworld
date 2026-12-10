@@ -116,9 +116,24 @@ def test_the_cycle_deadline_is_read_from_the_environment_and_must_be_positive() 
 
     assert Settings.from_env({}).cycle_deadline_s == 38 * 60
     assert Settings.from_env({"NOW_CYCLE_DEADLINE_S": "900"}).cycle_deadline_s == 900
-    for bad in ("0", "-5", "soon"):
+    for bad in ("0", "-5", "soon", "nan", "inf", "-inf", "240"):  # 240: clustering would never run
         with pytest.raises(ValueError):
             Settings.from_env({"NOW_CYCLE_DEADLINE_S": bad})
+
+
+def test_other_numeric_settings_reject_values_that_would_break_a_cycle() -> None:
+    from now.config import Settings
+
+    for name, bad in [
+        ("NOW_ENRICH_LIMIT", "-1"),
+        ("NOW_DOMAIN_INTERVAL_S", "-1"),
+        ("NOW_DOMAIN_INTERVAL_S", "nan"),
+        ("NOW_DOMAIN_INTERVAL_S", "inf"),
+    ]:
+        with pytest.raises(ValueError):
+            Settings.from_env({name: bad})
+    assert Settings.from_env({"NOW_ENRICH_LIMIT": "0"}).enrich_limit == 0
+    assert Settings.from_env({"NOW_DOMAIN_INTERVAL_S": "0"}).domain_interval_s == 0
 
 
 def test_the_number_of_feeds_fetched_at_once_is_read_from_the_environment() -> None:

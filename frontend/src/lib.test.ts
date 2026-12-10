@@ -267,6 +267,15 @@ describe("summarizeSources", () => {
     expect(sum.countries).toEqual([{ code: "GB", count: 1 }]);
     expect(sum.languages).toBe(1);
   });
+  it("counts the sections of one outlet once", () => {
+    const sec = (country: string, outlet: string | null) => ({ country, language: "en", outlet });
+    const sum = summarizeSources([sec("GB", null), sec("GB", "bbc-world"), sec("GB", "bbc-world"), sec("US", null)]);
+    expect(sum.outlets).toBe(2);
+    expect(sum.countries).toEqual([
+      { code: "GB", count: 1 },
+      { code: "US", count: 1 },
+    ]);
+  });
   it("is empty for an empty registry", () => {
     expect(summarizeSources([])).toEqual({ outlets: 0, countries: [], languages: 0 });
   });

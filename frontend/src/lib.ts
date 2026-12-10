@@ -168,16 +168,20 @@ export interface SourcesSummary {
 }
 
 /** What the Home says about the registry, counted from `/sources` and never typed in. */
-export function summarizeSources(sources: { country: string | null; language: string | null }[]): SourcesSummary {
+export function summarizeSources(
+  sources: { country: string | null; language: string | null; outlet?: string | null }[],
+): SourcesSummary {
   const perCountry = new Map<string, number>();
   const languages = new Set<string>();
-  for (const s of sources) {
+  // a feed with an `outlet` is a section of another feed's outlet: it is not one more outlet
+  const outlets = sources.filter((s) => !s.outlet);
+  for (const s of outlets) {
     // "INT" is international, not a country (the API leaves it out of the stories' countries too)
     if (s.country && s.country !== "INT") perCountry.set(s.country, (perCountry.get(s.country) ?? 0) + 1);
     if (s.language) languages.add(s.language);
   }
   const countries = [...perCountry].map(([code, count]) => ({ code, count })).sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
-  return { outlets: sources.length, countries, languages: languages.size };
+  return { outlets: outlets.length, countries, languages: languages.size };
 }
 
 /** A country's name in the interface language; the code itself when it is not a region code. */

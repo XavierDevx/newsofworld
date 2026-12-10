@@ -1,3 +1,4 @@
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
@@ -12,6 +13,7 @@ from sqlalchemy.orm import Session
 from now.ingest import (
     DomainLimiter,
     FeedItem,
+    FetchResult,
     FetchState,
     ensure_source,
     fetch_feed,
@@ -383,3 +385,103 @@ def test_a_failing_fetch_in_a_worker_thread_is_contained(
     assert results["fine"].status == "ok"
     row = session.get(Source, "bad")
     assert row is not None and row.failures == 1 and row.next_attempt_at is not None
+
+
+# ------------------------------------------------ Task 27: findings of the independent review
+
+
+def test_the_limiter_runs_one_request_at_a_time_per_host_but_hosts_overlap() -> None:
+    """OPUS-6a: `wait` only spaced the starts, so feeds of one host overlapped in flight."""
+    limiter = DomainLimiter(0)
+    inside = {"now": 0, "most": 0}
+    lock = threading.Lock()
+    other_host_started = threading.Event()
+
+    def request(url: str) -> None:
+        with limiter.slot(url):
+            with lock:
+                inside["now"] += 1
+                inside["most"] = max(inside["most"], inside["now"])
+            if "other" in url:
+                other_host_started.set()
+            time.sleep(0.03)
+            with lock:
+                inside["now"] -= 1
+
+    threads = [
+        threading.Thread(target=request, args=(f"https://same.example/{k}",)) for k in range(5)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert inside["most"] == 1
+
+    held = threading.Event()
+    release = threading.Event()
+
+    def hold() -> None:
+        with limiter.slot("https://slow.example/x"):
+            held.set()
+            release.wait(5)
+
+    t = threading.Thread(target=hold)
+    t.start()
+    assert held.wait(5)
+    with limiter.slot("https://other.example/y"):  # another host is not held back
+        pass
+    release.set()
+    t.join()
+
+
+def test_the_interval_is_counted_from_the_end_of_the_previous_request() -> None:
+    t = [0.0]
+    slept: list[float] = []
+    limiter = DomainLimiter(2.0, lambda: t[0], slept.append)
+    with limiter.slot("https://a.example/x"):
+        t[0] += 5.0  # a slow request: the interval does not start until it ends
+    t[0] += 1.5  # time passes before the next one
+    with limiter.slot("https://a.example/y"):
+        pass
+    with limiter.slot("https://a.example/z"):  # straight after the end of the previous one
+        pass
+    assert slept == [0.5, 2.0]
+
+
+def test_a_fetch_that_never_answers_is_abandoned_and_does_not_hold_the_stage(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """OPUS-6b: one source trickling its headers must not hold the ingest stage for the cycle."""
+    release = threading.Event()
+
+    def fake_fetch(src, client, state, limiter):  # type: ignore[no-untyped-def]
+        if src.id == "hung":
+            release.wait(10)
+            return FetchResult("error", error="late")
+        return FetchResult("not_modified")
+
+    monkeypatch.setattr("now.ingest._fetch", fake_fetch)
+    monkeypatch.setattr("now.ingest.HARD_FETCH_S", 0.2)
+    monkeypatch.setattr("now.ingest.POLL_S", 0.05)
+    sources = [
+        make_source("hung", "https://hung.example/rss.xml"),
+        make_source("fine", "https://fine.example/rss.xml"),
+    ]
+    began = time.monotonic()
+    try:
+        results = ingest_sources(session, sources, httpx.Client(), workers=2)
+        elapsed = time.monotonic() - began
+    finally:
+        release.set()
+    assert elapsed < 5  # it did not wait the ten seconds
+    assert results["fine"].status == "not_modified"
+    assert results["hung"].status == "error"
+    assert session.get(Source, "hung").failures == 1  # backed off like any failing source
+
+
+def test_a_source_that_is_a_section_stores_its_outlet(session: Session) -> None:
+    ensure_source(session, make_source("main", "https://m.example/rss.xml"))
+    ensure_source(session, make_source("main-sci", "https://m.example/sci.xml", outlet="main"))
+    session.commit()
+    assert session.get(Source, "main").outlet is None
+    assert session.get(Source, "main-sci").outlet == "main"

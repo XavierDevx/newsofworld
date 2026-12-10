@@ -4,7 +4,11 @@ A story only one outlet wrote about is the least useful thing the database holds
 neither an antecedent nor a "seen by many" signal), and the database grows by thousands of articles a
 day. So the keep time grows with the number of different outlets: by default 1 outlet 8 days, 2
 outlets 30 days, 3 or more 90 days. Outlets, not independent origins: a story that three outlets
-each wrote themselves is kept as long as one that three outlets copied from one wire.
+each wrote themselves is kept as long as one that three outlets copied from one wire. Several feeds
+of one outlet (its sections) are one outlet (`sources.outlet`, Task 27).
+
+Every deleted article leaves a tombstone (a 16-byte hash of its URL) for TOMBSTONE_DAYS, so a feed
+that still lists an undated item cannot bring it back as fresh news.
 """
 
 import logging
@@ -12,11 +16,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from itertools import pairwise
 
-from sqlalchemy import delete, distinct, func, select
+from sqlalchemy import case, delete, distinct, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from now.ingest import MAX_ITEM_AGE_DAYS
-from now.models import Article, RawItem, Story, StorySummary
+from now.models import Article, DeletedUrl, RawItem, Source, Story, StorySummary
+from now.urls import url_hash
 
 log = logging.getLogger("now.retention")
 
@@ -27,6 +33,9 @@ DEFAULT_RULES: tuple[Rule, ...] = ((1, MAX_ITEM_AGE_DAYS), (2, 30), (3, 90))
 # deletion must not eat the time the cycle deadline leaves for the rest.
 PRUNE_BATCH = 2000
 CHUNK = 500
+# An item an old story lists but that has no date comes back as news unless its URL is remembered.
+# Longer than any feed keeps an item listed in practice; a short memory is what keeps this table small.
+TOMBSTONE_DAYS = 30
 
 
 def parse_rules(text: str) -> tuple[Rule, ...]:
@@ -72,29 +81,50 @@ class PruneResult:
 
 
 def _expired_stories(session: Session, now: datetime, rules: tuple[Rule, ...]) -> list[int]:
+    """The oldest stories past their keep time. The keep time is applied in SQL, before the limit:
+    stories kept 30 or 90 days are always the oldest rows, so filtering after a limit would let
+    them fill the window and starve the 1-outlet stories that are the point of the rule."""
     shortest = rules[0][1]
-    rows = session.execute(
-        select(Story.id, Story.last_published_at, func.count(distinct(Article.source_id)))
-        .join(Article, Article.story_id == Story.id, isouter=True)
-        .where(Story.last_published_at < now - timedelta(days=shortest))
-        .group_by(Story.id)
-        .order_by(Story.last_published_at)
-        .limit(PRUNE_BATCH * 4)  # most of the old ones fall under the longest rules and stay
+    outlets = func.count(distinct(func.coalesce(Source.outlet, Source.id)))
+    keep_days = case(
+        *[(outlets >= at_least, days) for at_least, days in reversed(rules)], else_=shortest
     )
-    out = [
-        sid
-        for sid, last, outlets in rows
-        if last is not None and last < now - timedelta(days=days_to_keep(max(outlets, 1), rules))
-    ]
-    return out[:PRUNE_BATCH]
+    rows = session.scalars(
+        select(Story.id)
+        .join(Article, Article.story_id == Story.id, isouter=True)
+        .join(Source, Source.id == Article.source_id, isouter=True)
+        .where(Story.last_published_at < now - timedelta(days=shortest))
+        .group_by(Story.id, Story.last_published_at)
+        .having(Story.last_published_at < now - func.make_interval(0, 0, 0, keep_days))
+        .order_by(Story.last_published_at)
+        .limit(PRUNE_BATCH)
+    )
+    return list(rows)
+
+
+def _remember(session: Session, urls: list[str], now: datetime) -> None:
+    for k in range(0, len(urls), 5000):
+        session.execute(
+            insert(DeletedUrl)
+            .values([{"url_hash": url_hash(u), "deleted_at": now} for u in urls[k : k + 5000]])
+            .on_conflict_do_nothing(index_elements=["url_hash"])
+        )
 
 
 def prune(
-    session: Session, now: datetime, rules: tuple[Rule, ...] = DEFAULT_RULES, *, delete_rows: bool
+    session: Session,
+    now: datetime,
+    rules: tuple[Rule, ...] = DEFAULT_RULES,
+    *,
+    delete_rows: bool,
+    delete_loose: bool = True,
 ) -> PruneResult:
     """Delete (or, with delete_rows False, only count) what has outlived its keep time: the
     stories with their articles and summaries, the articles that never joined a story, and the
-    raw layer older than the shortest keep time."""
+    raw layer older than the shortest keep time. `delete_loose` False leaves the articles that
+    never joined a story alone: when embedding or clustering failed this cycle they are not
+    "never joined", they are waiting, and deleting them would lose events two or three outlets
+    covered (Task 27)."""
     shortest = now - timedelta(days=rules[0][1])
     ids = _expired_stories(session, now, rules)
     result = PruneResult(stories=len(ids))
@@ -104,7 +134,8 @@ def prune(
         else 0
     ) or 0
     loose = select(Article.id).where(Article.story_id.is_(None), Article.published_at < shortest)
-    result.articles += session.scalar(select(func.count()).select_from(loose.subquery())) or 0
+    if delete_loose:
+        result.articles += session.scalar(select(func.count()).select_from(loose.subquery())) or 0
     result.raw_items = (
         session.scalar(
             select(func.count()).select_from(RawItem).where(RawItem.fetched_at < shortest)
@@ -115,13 +146,31 @@ def prune(
         return result
     for k in range(0, len(ids), CHUNK):
         part = ids[k : k + CHUNK]
+        # the tombstones go in the same transaction as the deletion: both happen or neither
+        _remember(
+            session,
+            list(session.scalars(select(Article.canonical_url).where(Article.story_id.in_(part)))),
+            now,
+        )
         session.execute(delete(StorySummary).where(StorySummary.story_id.in_(part)))
         session.execute(delete(Article).where(Article.story_id.in_(part)))
         session.execute(delete(Story).where(Story.id.in_(part)))
         session.commit()
-    session.execute(
-        delete(Article).where(Article.story_id.is_(None), Article.published_at < shortest)
-    )
+    if delete_loose:
+        urls = list(
+            session.scalars(
+                select(Article.canonical_url).where(
+                    Article.story_id.is_(None), Article.published_at < shortest
+                )
+            )
+        )
+        _remember(session, urls, now)
+        session.execute(
+            delete(Article).where(Article.story_id.is_(None), Article.published_at < shortest)
+        )
     session.execute(delete(RawItem).where(RawItem.fetched_at < shortest))
+    session.execute(
+        delete(DeletedUrl).where(DeletedUrl.deleted_at < now - timedelta(days=TOMBSTONE_DAYS))
+    )
     session.commit()
     return result
