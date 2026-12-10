@@ -31,6 +31,6 @@ The evaluation set (`eval/clustering_labeled.csv`) does not exist in the reposit
 
 ## Tests
 
-Backend 437 (was 423). Ingestion: one statement per feed, chunks, second pass writes nothing, the 7-day / 9-day boundary, three hosts in flight at once (a barrier that only opens if all three are), one worker means one at a time, the limiter under six threads, a failing fetch in a thread is contained and reports only the exception type; the poison-item test now uses a real database failure. Mutants caught: limiter slot not reserved, sequential pool, age 30, no deduplication in the batch, no fallback, raw items for duplicates.
+Backend 436 (was 423). Ingestion: one statement per feed, chunks, second pass writes nothing, the 7-day / 9-day boundary, three hosts in flight at once (a barrier that only opens if all three are), one worker means one at a time, the limiter under six threads, a failing fetch in a thread is contained and reports only the exception type; the poison-item test now uses a real database failure. Mutants caught: limiter slot not reserved, sequential pool, age 30, no deduplication in the batch, no fallback, raw items for duplicates.
 
 Also found: with the age cut at 8 days, test data dated 2026-12-08 and read against the real clock would have failed from 2026-12-16 (`test_ingest`, `test_normalize`, one test in `test_rereview`). They now use dates relative to now, or the frozen app clock.
