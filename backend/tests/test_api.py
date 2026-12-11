@@ -596,3 +596,110 @@ def test_a_burst_of_reports_that_is_not_the_biggest_story_is_not_missed(
         seed_story(session, 2, ["o0", "o1"], age_h=1.0, tag=f"slow{k}", varied=True, gap_h=10.0)
     got = _same_lists(engine, reg, 2)
     assert got[0]["id"] == burst.id
+
+
+# ---------------------------------------------------------------- Task 31: findings of the review
+
+
+def test_one_ranking_reads_one_snapshot_even_if_the_worker_commits_in_between(
+    engine: Engine, session: Session
+) -> None:
+    """The visit is several statements. After the first page the worker deletes the articles of the
+    best story: a request that read on in read-committed mode would lose it from the list."""
+    reg = _random_world(session, 60)
+    baseline = TestClient(create_app(engine, reg, now=lambda: NOW)).get("/stories").json()
+    top_id = baseline["stories"][0]["id"]
+    fired = False
+
+    def worker_commits(conn, cursor, statement, parameters, context, executemany):  # type: ignore[no-untyped-def]
+        nonlocal fired
+        if not fired and " AS bound" in statement:
+            fired = True
+            with engine.begin() as other:
+                other.execute(Article.__table__.delete().where(Article.story_id == top_id))
+
+    client = TestClient(create_app(engine, reg, now=lambda: NOW, ranking_batch=7))
+    event.listen(engine, "after_cursor_execute", worker_commits)
+    try:
+        got = client.get("/stories").json()
+    finally:
+        event.remove(engine, "after_cursor_execute", worker_commits)
+    assert fired
+    assert [c["id"] for c in got["stories"]] == [c["id"] for c in baseline["stories"]]
+
+
+def test_an_expired_list_is_rebuilt_once_however_many_requests_arrive(
+    engine: Engine, session: Session
+) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    reg = _random_world(session, 40)
+    client = TestClient(create_app(engine, reg, now=lambda: NOW, cache_ttl_s=300.0))
+    pages = 0
+
+    def count(conn, cursor, statement, parameters, context, executemany):  # type: ignore[no-untyped-def]
+        nonlocal pages
+        if " AS bound" in statement:
+            pages += 1
+
+    event.listen(engine, "after_cursor_execute", count)
+    try:
+        with ThreadPoolExecutor(8) as pool:
+            answers = list(pool.map(lambda _: client.get("/digest").json(), range(8)))
+    finally:
+        event.remove(engine, "after_cursor_execute", count)
+    assert all(a == answers[0] for a in answers)
+    assert pages == 1
+
+
+def test_a_story_that_counts_articles_but_has_none_is_not_listed(
+    engine: Engine, session: Session
+) -> None:
+    reg = [make_source(id="gb-a"), make_source(id="gb-b")]
+    for e in reg:
+        ensure_source(session, e)
+    for k in range(25):  # more than a list holds, so a ghost inside the cut would show
+        seed_story(session, 2, ["gb-a", "gb-b"], age_h=2.0 + k / 10, tag=f"g{k}", varied=True)
+    ghost = Story(
+        article_count=3, first_published_at=NOW, last_published_at=NOW - timedelta(minutes=1)
+    )
+    session.add(ghost)
+    session.commit()
+    full = TestClient(create_app(engine, reg, now=lambda: NOW, exhaustive_ranking=True))
+    for sort in ("recent", "trend"):
+        got = TestClient(create_app(engine, reg, now=lambda: NOW)).get(f"/digest?sort={sort}")
+        assert ghost.id not in {c["id"] for c in got.json()["stories"]}
+        assert got.json() == full.get(f"/digest?sort={sort}").json()
+        assert len(got.json()["stories"]) == 20
+
+
+def test_summaries_are_read_only_for_the_stories_that_are_listed(
+    engine: Engine, session: Session
+) -> None:
+    reg = [make_source(id="gb-a"), make_source(id="gb-b")]
+    for s in reg:
+        ensure_source(session, s)
+    for k in range(45):
+        st = seed_story(session, 2, ["gb-a", "gb-b"], age_h=1.0 + k / 10, tag=f"m{k}", varied=True)
+        session.add(
+            StorySummary(
+                story_id=st.id,
+                content_hash="h",
+                summary_json={"claims": [{"text": "c", "article_ids": []}]},
+            )
+        )
+    session.commit()
+    read = 0
+
+    def count(conn, cursor, statement, parameters, context, executemany):  # type: ignore[no-untyped-def]
+        nonlocal read
+        if statement.lstrip().startswith("SELECT story_summaries"):
+            read += max(cursor.rowcount, 0)
+
+    client = TestClient(create_app(engine, reg, now=lambda: NOW, ranking_batch=45))
+    event.listen(engine, "after_cursor_execute", count)
+    try:
+        assert len(client.get("/digest").json()["stories"]) == 20
+    finally:
+        event.remove(engine, "after_cursor_execute", count)
+    assert read == 20

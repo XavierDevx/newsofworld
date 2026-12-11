@@ -7,6 +7,7 @@ import os
 import threading
 from collections import OrderedDict, deque
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
@@ -139,6 +140,20 @@ def _client_key(request: Request, trusted_proxy_hops: int = 0) -> str:
     return _rate_key(host)
 
 
+_EPOCH = datetime.min.replace(tzinfo=UTC)
+
+
+@dataclass
+class _Scored:
+    """A story of a list with its exact score, before its card is built."""
+
+    score: float
+    story: Story
+    arts: list[Article]
+    independent: int
+    sources: dict[str, Source]
+
+
 def _iso(dt: datetime | None) -> str | None:
     return dt.isoformat() if dt else None
 
@@ -209,10 +224,9 @@ def create_app(
             "source": source_profile(a.source_id, rows.get(a.source_id), entries.get(a.source_id)),
         }
 
-    def scored_stories(
-        session: Session, stories: list[Story], at: datetime
-    ) -> list[tuple[float, dict[str, Any]]]:
-        """The score and the card of each story (those without articles are left out)."""
+    def scored_stories(session: Session, stories: list[Story], at: datetime) -> list[_Scored]:
+        """The exact score of each story (those without articles are left out). The summaries are
+        not read here: only the stories that end up in the list need them (Task 31 review)."""
         if not stories:
             return []
         ids = [s.id for s in stories]
@@ -225,15 +239,9 @@ def create_app(
         ):
             if a.story_id is not None:
                 by_story[a.story_id].append(a)
-        summaries = {
-            r.story_id: r.summary_json
-            for r in session.scalars(
-                select(StorySummaryRow).where(StorySummaryRow.story_id.in_(ids))
-            )
-        }
         needed = {a.source_id for arts in by_story.values() for a in arts}
         sources = {s.id: s for s in session.scalars(select(Source).where(Source.id.in_(needed)))}
-        scored: list[tuple[float, dict[str, Any]]] = []
+        scored: list[_Scored] = []
         for story in stories:
             arts = by_story[story.id]
             if not arts:
@@ -252,31 +260,43 @@ def create_app(
                 for a in arts
             ]
             stats = build_stats(rows, weights)
-            score = trend_score(stats, at)
             scored.append(
-                (
-                    score,
-                    card(
-                        story,
-                        arts,
-                        stats.independent_sources,
-                        score,
-                        sources,
-                        summaries.get(story.id),
-                    ),
-                )
+                _Scored(trend_score(stats, at), story, arts, stats.independent_sources, sources)
             )
         return scored
 
-    def top(
-        scored: list[tuple[float, dict[str, Any]]], limit: int, sort: Sort
-    ) -> list[dict[str, Any]]:
+    def top(scored: list[_Scored], limit: int, sort: Sort) -> list[_Scored]:
         if sort == "recent":
-            # newest report first; the id breaks ties so the order is stable between requests
-            scored.sort(key=lambda t: (t[1]["last_published_at"] or "", t[1]["id"]), reverse=True)
+            # newest report first; the id breaks ties so the order is stable between requests. The
+            # instants are compared as instants, not as text: with a session time zone that has
+            # daylight saving, the offsets of two strings differ
+            scored.sort(
+                key=lambda t: (t.story.last_published_at or _EPOCH, t.story.id), reverse=True
+            )
         else:
-            scored.sort(key=lambda t: (-t[0], -t[1]["id"]))
-        return [c for _, c in scored[:limit]]
+            scored.sort(key=lambda t: (-t.score, -t.story.id))
+        return scored[:limit]
+
+    def cards(session: Session, picked: list[_Scored]) -> list[dict[str, Any]]:
+        summaries = {
+            r.story_id: r.summary_json
+            for r in session.scalars(
+                select(StorySummaryRow).where(
+                    StorySummaryRow.story_id.in_([p.story.id for p in picked])
+                )
+            )
+        }
+        return [
+            card(
+                p.story,
+                p.arts,
+                p.independent,
+                p.score,
+                p.sources,
+                summaries.get(p.story.id),
+            )
+            for p in picked
+        ]
 
     def ranked(
         session: Session, hours: int, limit: int, section: Section, sort: Sort = "trend"
@@ -314,8 +334,15 @@ def create_app(
         # are visited from the best score they could have downwards, and the visit stops when no
         # unseen story can beat the best `limit` already scored. `exhaustive_ranking` reads them
         # all, the old way: the tests compare both.
+        if not exhaustive_ranking and not session.in_transaction():
+            # the visit is several statements: one snapshot, so the worker's commits in between
+            # cannot change a bound or an article after it was read
+            session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
         if exhaustive_ranking:
-            return top(scored_stories(session, list(session.scalars(query).all()), at), limit, sort)
+            return cards(
+                session,
+                top(scored_stories(session, list(session.scalars(query).all()), at), limit, sort),
+            )
         if sort == "recent":
             # the newest report first does not depend on the score: the database orders and cuts
             newest = (
@@ -325,8 +352,9 @@ def create_app(
                 .order_by(Story.last_published_at.desc(), Story.id.desc())
                 .limit(limit)
             )
-            return top(
-                scored_stories(session, list(session.scalars(newest).all()), at), limit, sort
+            return cards(
+                session,
+                top(scored_stories(session, list(session.scalars(newest).all()), at), limit, sort),
             )
         counts = (
             select(
@@ -363,23 +391,25 @@ def create_app(
             .add_columns(bound.label("bound"))
             .order_by(bound.desc(), Story.id.desc())
         )
-        batch = ranking_batch or max(limit * 4, 100)
-        got: dict[int, tuple[float, dict[str, Any]]] = {}
+        batch = ranking_batch or max(limit * 2, 40)
+        got: dict[int, _Scored] = {}
         offset = 0
         while True:
             page = session.execute(ordered.offset(offset).limit(batch + 1)).all()
-            for score, card_ in scored_stories(session, [r[0] for r in page[:batch]], at):
-                got[card_["id"]] = (score, card_)
+            for sc in scored_stories(session, [r[0] for r in page[:batch]], at):
+                got[sc.story.id] = sc
             offset += batch
             if len(page) <= batch:
                 break
             if len(got) >= limit:
-                kth = sorted((v[0] for v in got.values()), reverse=True)[limit - 1]
+                kth = sorted((v.score for v in got.values()), reverse=True)[limit - 1]
                 if kth > float(page[batch][1]):
                     break
-        return top(list(got.values()), limit, sort)
+        return cards(session, top(list(got.values()), limit, sort))
 
     lists: dict[tuple[int, int, str, str], tuple[datetime, list[dict[str, Any]]]] = {}
+    build_locks: dict[tuple[int, int, str, str], threading.Lock] = {}
+    build_locks_guard = threading.Lock()
 
     def ranked_cached(
         session: Session, hours: int, limit: int, section: Section, sort: Sort
@@ -389,13 +419,25 @@ def create_app(
         cache lives in this process: a restart or another machine starts empty."""
         if cache_ttl_s <= 0:
             return ranked(session, hours, limit, section, sort)
-        key, at = (hours, limit, section, sort), clock()
-        hit = lists.get(key)
-        if hit is not None and (at - hit[0]).total_seconds() < cache_ttl_s:
-            return hit[1]
-        result = ranked(session, hours, limit, section, sort)
-        lists[key] = (at, result)
-        return result
+        key = (hours, limit, section, sort)
+
+        def fresh() -> list[dict[str, Any]] | None:
+            hit = lists.get(key)
+            if hit is not None and (clock() - hit[0]).total_seconds() < cache_ttl_s:
+                return hit[1]
+            return None
+
+        if (found := fresh()) is not None:
+            return found
+        with build_locks_guard:
+            lock = build_locks.setdefault(key, threading.Lock())
+        with lock:  # one request rebuilds a list that expired; the others wait and use its result
+            if (found := fresh()) is not None:
+                return found
+            at = clock()
+            result = ranked(session, hours, limit, section, sort)
+            lists[key] = (at, result)
+            return result
 
     def outlet_key(source_id: str, sources: dict[str, Source]) -> str:
         """The outlet a feed belongs to: the id of its main feed when it is a section of one

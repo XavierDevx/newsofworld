@@ -13,7 +13,7 @@ A local Postgres seeded like production (20,000 stories and 30,000 articles in 7
 | `/digest?section=sport` | 0.44 MB | 0.22 MB |
 | `/stories?sort=recent` | about 18 MB | 0.07 MB |
 
-A worker cycle with 360 new articles (new stories in the window, each of its 138 sources polled): Task 29 code 4.4 MB (cluster 2.5, topics 1.1, rest 0.7); Task 30 code **0.8 MB**. The cycle numbers confirm the earlier estimate; the API figure was the surprise: one uncached `/stories` was worth about four worker cycles, which is also the likely source of the small rise (4.75 to 4.77 GB) seen after Task 29 was deployed.
+The bench has many stories with exactly the same last-report hour, which makes score ties and forces the visit to go further than real data will; the figures are a pessimistic bound. A worker cycle with 360 new articles (new stories in the window, each of its 138 sources polled): Task 29 code 4.4 MB (cluster 2.5, topics 1.1, rest 0.7); Task 30 code **0.8 MB**. The cycle numbers confirm the earlier estimate; the API figure was the surprise: one uncached `/stories` was worth about four worker cycles, which is also the likely source of the small rise (4.75 to 4.77 GB) seen after Task 29 was deployed.
 
 ## What changes
 
@@ -22,6 +22,17 @@ A worker cycle with 360 new articles (new stories in the window, each of its 138
 - **trend order**: the database computes, per story, an **upper bound of its score** from three aggregates (article count, first and last article date): `log2(1+articles) * (1 + min(articles/span, cap)/cap) * best_quality * 0.5^(age/12h)`. It is a true bound: the independent sources are at most the articles, the quality at most the best weight, and the velocity and the age are the score's own terms. Stories are visited from the highest bound down, in batches (`max(4*limit, 100)`), scored exactly in Python as before, and the visit stops when the `limit`-th best exact score is strictly higher than the bound of the next unseen story. So the result is exactly the old one.
 - **recent order**: it never depended on the score; the database orders by last report and cuts at `limit`.
 - `create_app(..., exhaustive_ranking=True)` keeps the old full read; the tests compare both on a random world (450 stories, all sections, both sorts, batches 4, 9 and the default). `ranking_batch` exists for the same reason.
+
+## Findings of the independent Opus review of Tasks 30 and 31 (2026-12-11)
+
+No Critical or Important finding: the bound was checked factor by factor against `trend.py` (sources <= articles, velocity, quality, age, float typing, strict stop rule) and the clustering equivalence of Task 30 was confirmed. Minor findings, all closed here except two accepted limits:
+
+- Paging was not a snapshot: a worker commit between two pages could leave a story out. The visit now runs in one REPEATABLE READ transaction (test: the worker deletes the best story's articles after the first page and the list is unchanged).
+- Cache stampede at expiry: a per-key lock; the requests that arrive during a rebuild wait for it (test: 8 concurrent requests, one rebuild).
+- Summaries and a big first batch were read for stories that are never shown: summaries are read only for the final list (test: 20 rows read for 45 visited) and the first batch is `max(2*limit, 40)`.
+- Mutants not killed: the "has articles" filter of the `recent` path now has a test (a story that counts articles but has none). The `>` versus `>=` of the stop rule and the `1e-9` margin are defensive and cannot change a result (the margin keeps the bound strictly above any score).
+- `recent` compared ISO strings: it now compares the instants themselves (the string order is wrong across a daylight-saving offset if the session time zone has one).
+- **Accepted limit:** the purge script does not take the cycle lock. Pause the cron job before running `scripts/purge_sources.py --apply`, or a cluster chunk that holds a deleted story fails (the cycle reports it and the next one recovers).
 
 ## Accepted limits
 
@@ -32,5 +43,5 @@ A worker cycle with 360 new articles (new stories in the window, each of its 138
 
 ## Result
 
-- 532 backend tests (5 new: equal lists vs the exhaustive read over a random world with three batch sizes, articles actually read well under half the window, a story with eight independent sources hidden behind many wire stories, a burst of reports behind slower stories of the same size, plus the helper changes). Mutants caught: best quality ignored, source count capped, velocity left out of the bound (needed a case where tie order hides the burst), stop condition removed or turned always-true, age factor changed, `recent` cut one short, exhaustive switch inverted. Two survived at first and produced the last two tests.
+- 536 backend tests (9 new, 4 of them for the review: snapshot, one rebuild, ghost story, summaries; the first 5: equal lists vs the exhaustive read over a random world with three batch sizes, articles actually read well under half the window, a story with eight independent sources hidden behind many wire stories, a burst of reports behind slower stories of the same size, plus the helper changes). Mutants caught: best quality ignored, source count capped, velocity left out of the bound (needed a case where tie order hides the burst), stop condition removed or turned always-true, age factor changed, `recent` cut one short, exhaustive switch inverted. Two survived at first and produced the last two tests.
 - Not measured against Neon itself; the usage page is the proof.
