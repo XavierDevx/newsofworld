@@ -191,3 +191,40 @@ def test_classify_recent_with_only_does_not_read_the_centroid_of_classified_stor
     finally:
         event.remove(engine, "after_cursor_execute", count)  # type: ignore[arg-type]
     assert fetched == 0
+
+
+def test_classify_recent_with_only_does_not_download_what_it_already_has(
+    session: Session, engine: object
+) -> None:
+    """Opus review of Task 29: the stories of `only` are new, so their score is NULL, and the
+    fallback query used to download their centroid again."""
+    from sqlalchemy import event
+
+    fresh = [_story(session, topics._DESCRIPTIONS[k][0], age_h=1) for k in ("tech", "health")]
+    only = {
+        s.id: _centroid(topics._DESCRIPTIONS[k][0])[0] for s, k in zip(fresh, ("tech", "health"))
+    }
+    fetched = 0
+
+    def count(conn, cursor, statement, parameters, context, executemany):  # type: ignore[no-untyped-def]
+        nonlocal fetched
+        if "stories.centroid" in statement and statement.lstrip().upper().startswith("SELECT"):
+            fetched += max(cursor.rowcount, 0)
+
+    event.listen(engine, "after_cursor_execute", count)  # type: ignore[arg-type]
+    try:
+        assert topics.classify_recent(session, only=only) == 2
+    finally:
+        event.remove(engine, "after_cursor_execute", count)  # type: ignore[arg-type]
+    assert fetched == 0
+    session.expire_all()
+    assert [s.topic for s in fresh] == ["tech", "health"]
+
+
+def test_a_story_deleted_meanwhile_does_not_fail_the_stage(session: Session) -> None:
+    """The purge script deletes stories without the cycle lock."""
+    kept = _story(session, topics._DESCRIPTIONS["tech"][0], age_h=1)
+    only = {kept.id: _centroid(topics._DESCRIPTIONS["tech"][0])[0], 987654: _centroid("x")[0]}
+    assert topics.classify_recent(session, only=only) == 2
+    session.refresh(kept)
+    assert kept.topic == "tech"

@@ -56,6 +56,8 @@ class CycleReport:
     skipped: list[str] = field(default_factory=list)
     # what the retention rules deleted ("delete" mode) or would delete ("report" mode)
     retention: dict[str, int] = field(default_factory=dict)
+    # things a green cycle should still say (an optimisation that fell back to the slow way)
+    notes: list[str] = field(default_factory=list)
 
 
 def _db_only_sources(session: Session, known: set[str]) -> list[SourceEntry]:
@@ -164,11 +166,16 @@ def _cycle(
         )
 
     touched_stories: dict[int, np.ndarray] = {}
+    fresh_embeddings: dict[int, np.ndarray] = {}
 
     def cluster() -> None:
         try:
             assign_pending(
-                session, should_stop=lambda: late(CLUSTER_RESERVE_S), touched=touched_stories
+                session,
+                should_stop=lambda: late(CLUSTER_RESERVE_S),
+                touched=touched_stories,
+                embeddings=fresh_embeddings,
+                notes=report.notes,
             )
             left = int(
                 session.scalar(
@@ -218,7 +225,7 @@ def _cycle(
         normalize_pending(session, {s.id: s for s in sources})
 
     def embed() -> None:
-        embed_pending(session)
+        embed_pending(session, fresh_embeddings)
 
     stage("normalize", normalize)
     stage("embed", embed)

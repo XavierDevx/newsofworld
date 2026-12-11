@@ -135,3 +135,29 @@ def test_unextractable_page_fails_without_text() -> None:
         fetch_reader(
             URL, make_source(access_policy="reader_transient"), Recorder(page=page).client()
         )
+
+
+def test_read_does_not_download_the_article_vector(engine: Engine, session: Session) -> None:
+    """Task 30: the vector (1.5 KB stored, 4.7 KB on the wire) is not needed to open an article."""
+    import re
+
+    from sqlalchemy import event
+
+    seed_article(session)
+    session.expire_all()
+    client = TestClient(
+        create_app(
+            engine, [make_source(access_policy="reader_transient")], client=Recorder().client()
+        )
+    )
+    selected: list[str] = []
+
+    def spy(conn, cursor, statement, parameters, context, executemany):  # type: ignore[no-untyped-def]
+        selected.append(re.split(r"\sFROM\s", statement, maxsplit=1)[0])
+
+    event.listen(engine, "after_cursor_execute", spy)
+    try:
+        assert client.get("/read", params={"url": URL}).status_code == 200
+    finally:
+        event.remove(engine, "after_cursor_execute", spy)
+    assert selected and not any("articles.embedding" in head for head in selected)

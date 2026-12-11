@@ -10,9 +10,10 @@ mechanism, not the accuracy (see the task document).
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 import numpy as np
-from sqlalchemy import select, update
+from sqlalchemy import Table, bindparam, select, update
 from sqlalchemy.orm import Session
 
 from now.cluster import embed
@@ -101,8 +102,9 @@ _DESCRIPTIONS: dict[str, tuple[str, ...]] = {
     ),
 }
 
-# A class whose stories are listed under another section. Stories are re-classified every cycle, so
-# giving science its own section later is a change here and nothing in the database.
+# A class whose stories are listed under another section. Only the stories the clustering touches in a
+# cycle are re-classified (Task 29), so giving science its own section later reaches the stored stories
+# only as articles join them, unless `classify_recent(session)` is run once without `only`.
 _SECTION_OF = {"science": "health"}
 
 # The second contest (Chile or not). Used only with the share of Chilean outlets in the API: a
@@ -153,6 +155,29 @@ def classify(centroids: np.ndarray) -> list[Result]:
     return out
 
 
+def _write(session: Session, ids: list[int], centroids: list[np.ndarray]) -> int:
+    """Classify the centroids and store the result of each story. A Core update by primary key:
+    a story deleted meanwhile (the purge script does not take the cycle lock) is skipped, where
+    the ORM would raise and fail the whole stage."""
+    if not ids:
+        return 0
+    results = classify(np.stack(centroids))
+    table = cast(Table, Story.__table__)
+    session.execute(
+        update(table)
+        .where(table.c.id == bindparam("b_id"))
+        .values(
+            topic=bindparam("b_topic"), topic_score=bindparam("b_score"), chile=bindparam("b_chile")
+        ),
+        [
+            {"b_id": i, "b_topic": r.topic, "b_score": round(r.score, 4), "b_chile": r.chile}
+            for i, r in zip(ids, results, strict=True)
+        ],
+    )
+    session.commit()
+    return len(ids)
+
+
 def classify_recent(
     session: Session, hours: int = WINDOW_HOURS, only: dict[int, np.ndarray] | None = None
 ) -> int:
@@ -162,37 +187,21 @@ def classify_recent(
     articles join. That reads the 384-float centroid of every story of the week (tens of
     thousands) on every cycle, which was most of the data the worker took from Neon (Task 29).
     With `only` (id -> centroid, the stories the clustering wrote this cycle) the centroids are
-    already in memory: those are classified, plus the stories of the window that were never
-    classified (`topic_score` is NULL: a missed stage, a crash), whose centroid is read."""
+    already in memory: those are classified first, then the stories of the window that were never
+    classified (`topic_score` is NULL: a missed stage, a crash) are read and classified. The
+    order matters: the stories of `only` are new, so they would otherwise be read again."""
     cutoff = datetime.now(UTC) - timedelta(hours=hours)
-    if only is None:
-        stories = session.scalars(
-            select(Story).where(Story.last_published_at >= cutoff, Story.centroid.is_not(None))
-        ).all()
-        ids = [s.id for s in stories]
-        centroids = [np.asarray(s.centroid, dtype=np.float32) for s in stories]
-    else:
-        ids = list(only)
-        centroids = [np.asarray(c, dtype=np.float32) for c in only.values()]
-        for row in session.execute(
-            select(Story.id, Story.centroid).where(
-                Story.last_published_at >= cutoff,
-                Story.centroid.is_not(None),
-                Story.topic_score.is_(None),
-            )
-        ):
-            if row.id not in only:
-                ids.append(row.id)
-                centroids.append(np.asarray(row.centroid, dtype=np.float32))
-    if not ids:
-        return 0
-    results = classify(np.stack(centroids))
-    session.execute(
-        update(Story),
-        [
-            {"id": i, "topic": r.topic, "topic_score": round(r.score, 4), "chile": r.chile}
-            for i, r in zip(ids, results, strict=True)
-        ],
+    done = 0
+    if only is not None:
+        done += _write(
+            session, list(only), [np.asarray(c, dtype=np.float32) for c in only.values()]
+        )
+    query = select(Story.id, Story.centroid).where(
+        Story.last_published_at >= cutoff, Story.centroid.is_not(None)
     )
-    session.commit()
-    return len(ids)
+    if only is not None:
+        query = query.where(Story.topic_score.is_(None))
+    rows = session.execute(query).all()
+    return done + _write(
+        session, [r.id for r in rows], [np.asarray(r.centroid, dtype=np.float32) for r in rows]
+    )

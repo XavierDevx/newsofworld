@@ -441,3 +441,29 @@ def test_retention_leaves_loose_articles_alone_when_embedding_failed(
         == 1
     )
     assert report.retention["articles"] == 0
+
+
+# ---------------------------------------------------------------- Task 30
+
+
+def test_a_cycle_hands_the_new_vectors_to_the_cluster_stage_and_reports_notes(
+    tmp_path: Path, engine: Engine, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from now import worker
+
+    seen: dict[str, object] = {}
+    real = worker.assign_pending
+
+    def spy(session: Session, **kwargs: object) -> int:
+        seen.update(kwargs)
+        notes = kwargs["notes"]
+        assert isinstance(notes, list)
+        notes.append("cluster: spy")
+        return real(session, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(worker, "assign_pending", spy)
+    report = run_cycle(settings_for(tmp_path, three_sources()), Web().client(), FakeProvider())
+    embeddings = seen["embeddings"]
+    assert isinstance(embeddings, dict) and len(embeddings) == report.new_articles > 0
+    assert report.notes == ["cluster: spy"]
+    assert json.loads(json.dumps(asdict(report)))["notes"] == ["cluster: spy"]

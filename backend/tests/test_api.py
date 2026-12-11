@@ -409,3 +409,57 @@ def test_sources_lists_registry_profiles_and_imported_without_profile(
     assert by_id["gb-a"]["ownership"] == "test"
     assert by_id["opml-x"]["profile_available"] is False
     assert "editorial_line" not in by_id["opml-x"]
+
+
+# ---------------------------------------------------------------- Task 30: list cache
+
+
+def _cached_client(
+    engine: Engine, session: Session, ttl: float
+) -> tuple[TestClient, list[datetime], list[SourceEntry]]:
+    reg = registry(make_source(id="gb-a", country="GB"), make_source(id="gb-b", country="GB"))
+    for s in reg:
+        ensure_source(session, s)
+    session.commit()
+    clock = [NOW]
+    client = TestClient(create_app(engine, reg, now=lambda: clock[0], cache_ttl_s=ttl))
+    return client, clock, reg
+
+
+def test_the_list_is_kept_for_the_ttl_and_read_again_after_it(
+    engine: Engine, session: Session
+) -> None:
+    client, clock, _ = _cached_client(engine, session, 300.0)
+    seed_story(session, 2, ["gb-a", "gb-b"], tag="one")
+    assert len(client.get("/digest").json()["stories"]) == 1
+    seed_story(session, 2, ["gb-a", "gb-b"], tag="two")
+    clock[0] = NOW + timedelta(seconds=299)
+    assert len(client.get("/digest").json()["stories"]) == 1  # still the kept list
+    clock[0] = NOW + timedelta(seconds=300)
+    assert len(client.get("/digest").json()["stories"]) == 2
+
+
+def test_a_ttl_of_zero_reads_every_time(engine: Engine, session: Session) -> None:
+    client, _, _ = _cached_client(engine, session, 0.0)
+    seed_story(session, 2, ["gb-a", "gb-b"], tag="one")
+    assert len(client.get("/digest").json()["stories"]) == 1
+    seed_story(session, 2, ["gb-a", "gb-b"], tag="two")
+    assert len(client.get("/digest").json()["stories"]) == 2
+
+
+def test_each_section_and_sort_has_its_own_kept_list(engine: Engine, session: Session) -> None:
+    client, _, _ = _cached_client(engine, session, 300.0)
+    seed_story(session, 2, ["gb-a", "gb-b"], tag="one")
+    assert len(client.get("/digest").json()["stories"]) == 1
+    seed_story(session, 2, ["gb-a", "gb-b"], tag="two")
+    # another key is not served from the list kept for /digest
+    assert len(client.get("/stories").json()["stories"]) == 2
+    assert len(client.get("/digest?sort=recent").json()["stories"]) == 2
+    assert len(client.get("/digest").json()["stories"]) == 1
+
+
+def test_a_kept_list_does_not_hide_a_story_detail(engine: Engine, session: Session) -> None:
+    client, _, _ = _cached_client(engine, session, 300.0)
+    story = seed_story(session, 2, ["gb-a", "gb-b"], tag="one")
+    client.get("/digest")
+    assert client.get(f"/stories/{story.id}").status_code == 200

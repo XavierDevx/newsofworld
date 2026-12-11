@@ -10,7 +10,7 @@ from typing import Any, Protocol
 
 import numpy as np
 from sqlalchemy import select, true, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from now.models import EMBEDDING_DIM, Article, Story
 
@@ -68,13 +68,19 @@ def embed(texts: list[str]) -> np.ndarray:
     return get_embedder().encode(texts)
 
 
-def embed_pending(session: Session) -> int:
-    rows = session.scalars(select(Article).where(Article.embedding.is_(None))).all()
+def embed_pending(session: Session, store: dict[int, np.ndarray] | None = None) -> int:
+    """Embed the articles that have no vector. `store`, when given, receives id -> vector of what
+    was written, so the clustering of the same run does not download it again (Task 30)."""
+    rows = session.scalars(
+        select(Article).options(defer(Article.embedding)).where(Article.embedding.is_(None))
+    ).all()
     if not rows:
         return 0
     vecs = embed([f"{a.title}. {a.extract}" for a in rows])
     for art, vec in zip(rows, vecs, strict=True):
         art.embedding = vec
+        if store is not None:
+            store[art.id] = np.asarray(vec, dtype=np.float32)
     session.commit()
     return len(rows)
 
@@ -239,22 +245,29 @@ def _write_back(
     return written
 
 
-def _candidate_stories(session: Session, chunk: list[int], margin: timedelta) -> list[Any]:
+_SIM_SLACK = 1e-4  # candidates a hair below the threshold cost nothing and absorb float noise
+
+
+def _candidate_stories(
+    session: Session, chunk: list[int], margin: timedelta, threshold: float
+) -> list[Any]:
     """The stories that can take an article of the chunk, read from the database: for each article
-    the nearest story (cosine) whose last article lies within `margin` of its date, each story
-    once. A story that is not the nearest to any article of the chunk cannot be the nearest to one
-    during the chunk either unless an article of the chunk moved it, and then it is already in the
-    index. Reading the whole window each cycle (tens of thousands of 384-float centroids) was most
-    of the data the worker took from Neon (Task 29)."""
+    every story whose last article lies within `margin` of its date and whose cosine similarity to
+    it reaches the threshold, each story once. A story below the threshold for an article cannot
+    take it during the chunk either, unless an article of the chunk moved it, and then it is
+    already in the index; every story the chunk's articles could join is therefore either here or
+    in the index, and the choice is the one the per-article rule makes. Reading the whole window
+    each cycle (tens of thousands of 384-float centroids) was most of the data the worker took from
+    Neon (Task 29); keeping only the single nearest story per article lost the second nearest when
+    an earlier article of the chunk moved the first (Task 30)."""
     near = (
         select(Story.id)
         .where(
             Story.centroid.is_not(None),
             Story.last_published_at >= Article.published_at - margin,
             Story.last_published_at <= Article.published_at + margin,
+            Story.centroid.cosine_distance(Article.embedding) <= 1 - threshold + _SIM_SLACK,
         )
-        .order_by(Story.centroid.cosine_distance(Article.embedding))
-        .limit(1)
         .correlate(Article)
         .lateral()
     )
@@ -283,6 +296,13 @@ def _window_stories(session: Session, rows: dict[int, Any], margin: timedelta) -
     return list(session.execute(query))
 
 
+@dataclass
+class _Pending:
+    id: int
+    published_at: datetime
+    embedding: Any
+
+
 def _cluster_of(row: Any) -> _Cluster:
     return _Cluster(
         id=row.id,
@@ -300,11 +320,15 @@ def assign_pending(
     threshold: float = 0.78,
     window_hours: int = 72,
     touched: dict[int, np.ndarray] | None = None,
+    embeddings: dict[int, np.ndarray] | None = None,
+    notes: list[str] | None = None,
 ) -> int:
     """Put every embedded article without a story into one, oldest first. `should_stop` is asked
     before each article: when it says yes the rest stay as they are (no story yet) and the next
     cycle takes them, so a long backlog is spread over cycles instead of outliving the job.
     `touched`, when given, receives the id and centroid of every story written (new or changed).
+    `embeddings` holds the vectors the embed stage just wrote (id -> vector): they are not read
+    again. `notes` receives what a green cycle should still say (a fallback to the old reading).
 
     Same rule as `assign_story` (nearest story in the +-window_hours around the article, merge at
     similarity >= threshold, else a new story), but the candidates of each chunk are found by the
@@ -323,23 +347,34 @@ def assign_pending(
         return 0
     margin = timedelta(hours=window_hours)
     index = _Index(len(ids) + 1)
+    have = embeddings or {}
     done = 0
-    placed: list[tuple[int, int]] = []
+    fallbacks = 0
     stopped = False
     for base in range(0, len(ids), CLUSTER_CHUNK):
         chunk = ids[base : base + CLUSTER_CHUNK]
-        rows = {
-            r.id: r
+        # asked before the chunk is read, not after: the reading is the expensive part. The answer
+        # is used for the first article, so should_stop is still asked once per article.
+        first_stop = should_stop() if should_stop is not None else False
+        if first_stop:
+            break
+        rows: dict[int, _Pending] = {
+            r.id: _Pending(r.id, r.published_at, have.get(r.id))
             for r in session.execute(
-                select(Article.id, Article.published_at, Article.embedding).where(
-                    Article.id.in_(chunk)
-                )
+                select(Article.id, Article.published_at).where(Article.id.in_(chunk))
             )
         }
+        missing = [i for i in chunk if i not in have]
+        if missing:
+            for r in session.execute(
+                select(Article.id, Article.embedding).where(Article.id.in_(missing))
+            ):
+                rows[r.id].embedding = r.embedding
         try:
-            candidates = _candidate_stories(session, chunk, margin)
+            candidates = _candidate_stories(session, chunk, margin, threshold)
         except Exception as exc:  # noqa: BLE001 - an optimisation must not stop the cycle
             session.rollback()
+            fallbacks += 1
             log.warning(
                 "cluster: candidate query failed (%s), reading the window", type(exc).__name__
             )
@@ -348,9 +383,9 @@ def assign_pending(
         for row in sorted(candidates, key=lambda r: r.id):
             if row.id not in known:  # the copy in the index is the current one
                 index.add(_cluster_of(row))
-        placed = []
+        placed: list[tuple[int, int]] = []
         for off, article_id in enumerate(chunk):
-            if should_stop is not None and should_stop():
+            if off and should_stop is not None and should_stop():
                 stopped = True
                 break
             n = base + off
@@ -368,6 +403,10 @@ def assign_pending(
             touched.update(written)
         if stopped:
             break
+    if fallbacks and notes is not None:
+        notes.append(
+            f"cluster: the candidate query failed in {fallbacks} chunk(s), the whole window was read"
+        )
     return done
 
 

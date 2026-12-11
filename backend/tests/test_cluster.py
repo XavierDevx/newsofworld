@@ -1,3 +1,4 @@
+import re
 from datetime import UTC, datetime, timedelta
 
 import numpy as np
@@ -421,3 +422,154 @@ def test_the_database_picks_its_nearest_story_inside_the_window_only(
     art = _pending(session, 0, 0, at)
     assert assign_pending(session) == 1
     assert session.get(Article, art).story_id == inside.id  # type: ignore[union-attr]
+
+
+# ------------------------------------------------ Task 30: findings of the Opus review of Task 29
+
+
+def _vec(*coords: float) -> np.ndarray:
+    v = np.zeros(384, dtype=np.float32)
+    v[: len(coords)] = coords
+    return v
+
+
+def test_an_article_whose_nearest_story_was_moved_away_joins_the_second_nearest(
+    session: Session,
+) -> None:
+    """Opus review of Task 29 (important): B joins S1 and moves its centroid; A, which is nearer to
+    S1 than to S2 before that, is now nearer to S2 than to the moved S1 and must join S2, as the
+    per-article rule does. Reading only the single nearest story of each article loses S2."""
+    t = T0 + timedelta(days=10)
+    s1 = Story(centroid=_vec(1.0), article_count=1, first_published_at=t, last_published_at=t)
+    a_vec = _vec(0.9, -0.4, 0.1732051)  # 0.90 to S1
+    s2_vec = 0.85 * a_vec + 0.5268 * _vec(0, 0, 0, 1.0)  # 0.85 to A, far from B
+    s2 = Story(centroid=s2_vec, article_count=1, first_published_at=t, last_published_at=t)
+    session.add_all([s1, s2])
+    session.commit()
+    ensure_source(session, make_source())
+    b = Article(
+        source_id="src-a",
+        canonical_url="https://a.example/B",
+        title="B",
+        extract="",
+        published_at=t + timedelta(hours=1),
+        embedding=_vec(0.8, 0.6),  # 0.80 to S1: joins it
+    )
+    a = Article(
+        source_id="src-a",
+        canonical_url="https://a.example/A",
+        title="A",
+        extract="",
+        published_at=t + timedelta(hours=2),
+        embedding=a_vec,
+    )
+    session.add_all([a, b])
+    session.commit()
+    assert assign_pending(session) == 2
+    assert session.get(Article, b.id).story_id == s1.id  # type: ignore[union-attr]
+    assert session.get(Article, a.id).story_id == s2.id  # type: ignore[union-attr]
+
+
+def test_the_index_keeps_every_story_when_it_grows() -> None:
+    from now.cluster import _Cluster, _Index
+
+    index = _Index(1)  # far too small: it has to grow while stories are added
+    for k in range(9):
+        index.add(
+            _Cluster(
+                id=k,
+                raw=_vec(*([0.0] * k), 1.0),
+                count=1,
+                first=T0,
+                last=T0 + timedelta(hours=k),
+                primary=None,
+            )
+        )
+    lo, hi = 0, 2**62
+    for k in range(9):  # each story is still found by its own direction, with its own date
+        found = index.nearest(_vec(*([0.0] * k), 1.0), lo, hi)
+        assert found is not None and found[0] == k and found[1] > 0.999
+
+
+def test_a_candidate_query_that_really_fails_does_not_poison_the_transaction(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sqlalchemy import text
+
+    _synthetic_corpus(session, seed=3, size=40)
+    order = session.scalars(select(Article.id).order_by(Article.published_at, Article.id)).all()
+    for article_id in order:
+        assign_story(session, article_id)
+    expected = _snapshot(session)
+    _reset(session)
+
+    def really_broken(session: Session, *args: object, **kwargs: object) -> list[object]:
+        session.execute(text("SELECT 1/0"))  # a database error: the transaction is now aborted
+        return []
+
+    monkeypatch.setattr("now.cluster._candidate_stories", really_broken)
+    notes: list[str] = []
+    assert assign_pending(session, notes=notes) == 40
+    assert _snapshot(session) == expected
+    assert notes and "candidate query failed" in notes[0]  # a green cycle must say it
+
+
+def test_the_deadline_is_checked_before_the_chunk_is_read(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _pending(session, 0, 1, T0)
+
+    def never(*args: object, **kwargs: object) -> None:
+        raise AssertionError("the candidate query ran after the deadline")
+
+    monkeypatch.setattr("now.cluster._candidate_stories", never)
+    assert assign_pending(session, should_stop=lambda: True) == 0
+
+
+def test_embeddings_made_in_the_same_run_are_not_downloaded_again(
+    session: Session, engine: Engine
+) -> None:
+    """Opus review of Task 29: the embed stage already holds the vectors it just wrote."""
+    from sqlalchemy import event
+
+    ids = [_pending(session, n, n, T0 + timedelta(minutes=n)) for n in range(4)]
+    store = {
+        i: np.asarray(session.get(Article, i).embedding, dtype=np.float32)  # type: ignore[union-attr]
+        for i in ids
+    }
+    session.expire_all()
+    pulled = 0
+
+    def count(conn, cursor, statement, parameters, context, executemany):  # type: ignore[no-untyped-def]
+        nonlocal pulled
+        # only what is SELECTed travels; the candidate query compares vectors inside the database
+        head = re.split(r"\sFROM\s", statement, maxsplit=1)[0]
+        if head.lstrip().upper().startswith("SELECT") and "articles.embedding" in head:
+            pulled += max(cursor.rowcount, 0)
+
+    event.listen(engine, "after_cursor_execute", count)
+    try:
+        assert assign_pending(session, embeddings=store) == 4
+    finally:
+        event.remove(engine, "after_cursor_execute", count)
+    assert pulled == 0
+    assert len({session.get(Article, i).story_id for i in ids}) == 4  # type: ignore[union-attr]
+
+
+def test_embed_pending_hands_over_the_vectors_it_writes(session: Session) -> None:
+    ensure_source(session, make_source())
+    session.add(
+        Article(
+            source_id="src-a",
+            canonical_url="https://a.example/e",
+            title="quake",
+            extract="x",
+            published_at=T0,
+        )
+    )
+    session.commit()
+    store: dict[int, np.ndarray] = {}
+    assert embed_pending(session, store) == 1
+    (art_id,) = store
+    stored = np.asarray(session.get(Article, art_id).embedding, dtype=np.float32)  # type: ignore[union-attr]
+    assert np.allclose(store[art_id], stored, atol=1e-6)
