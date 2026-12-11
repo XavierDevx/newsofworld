@@ -31,7 +31,7 @@ Stack: Python 3.12, FastAPI, SQLAlchemy, Alembic (migrations 0001 to 0005), Reac
 
 ## 3. State on 2026-12-10
 
-`main` holds Tasks 1 to 27 (Task 27 merged as `c30390e` after Javier deployed the API; migration 0005 applied, confirmed by `bbc-sport` showing `outlet: bbc-world` in `/sources`). **Task 28 (`remove-guardian-nyt`) was merged at about 19:15 Santiago (22:15 UTC)**: the registry has 138 sources (9 of them sections of another feed's outlet) and `scripts/purge_sources.py` exists, but **the purge has not been run yet**, so the eight feeds are still downloaded and stored from the database rows (section 8 has the order). 502 backend tests, 61 Vitest tests, 107 Playwright tests (accessibility included). The API on Fly still runs the registry of 146 until Javier redeploys it. CI was green on `main` at the Task 27 merge.
+`main` holds Tasks 1 to 27 (Task 27 merged as `c30390e` after Javier deployed the API; migration 0005 applied, confirmed by `bbc-sport` showing `outlet: bbc-world` in `/sources`). **Task 28 (`remove-guardian-nyt`) is merged and done**: merged at about 19:15 Santiago (22:15 UTC); the registry has 138 sources (9 of them sections of another feed's outlet). Javier ran `scripts/purge_sources.py` on 2026-12-10 around 22:15 Santiago: the dry run said `articles=443, raw_items=443, stories_changed=89, stories_deleted=328, sources=10`, then he ran `--apply` and redeployed the API (`fly deploy --ha=false`) and reported the expected result ("Sí, aparece eso", an answer to a check of `/sources?limit=200` showing no `guardian-*`/`nyt-*` and total 138; the exact total was not pasted). **The proof is the next worker cycle: the ingest log must say "of 138 sources"** (it said 148 before). 502 backend tests, 61 Vitest tests, 107 Playwright tests (accessibility included).
 
 The first worker cycle with the Task 27 code was the one of **22:00 UTC on 2026-12-10** (run on `ed78466`): success in 3 m 1 s, 123 feeds fetched, 494 new articles, one routine error (`un-news` 404), `retention (report): stories 339, articles 345, raw_items 0`, nothing about `sources.outlet` or `deleted_urls`. The 21:00 cycle ran on the previous commit and was healthy ( 125 of 148 feeds fetched, 512 new articles, one routine error `france24-english: HTTP 403`, `enriched 3 of 30 attempted` is normal because 27 summaries were still current, `retention (report): stories 339, articles 345, raw_items 0`).
 
@@ -118,12 +118,7 @@ Do not weaken these without asking Javier. The list is in `CLAUDE.md`; this is h
 
 **Reading a cycle** (the 22:00 UTC one is done, healthy): `gh run list --repo XavierDevx/newsofworld --workflow worker.yml --limit 3`, then `gh run view <id> --log`; `gh` works from the sandbox for this repository, not for `actions/*`. Look for success, errors only from routine feeds, and the `retention (report)` line. Do not switch retention to `delete`.
 
-**Task 28, order for Javier (it matters; details in `docs/tasks/task-28-remove-guardian-nyt.md`)**
-0. **Why the purge is not optional:** the worker also ingests every `sources` row that is not in the registry (`_db_only_sources`, for OPML imports), so after the merge the eight feeds are still downloaded and stored until the purge deletes their rows; only the Gemini path stops at the merge. This is also why the log says 148 sources (146 + the orphan rows of `space-com` and `live-science`).
-1. Merge: **done** (`remove-guardian-nyt`; the branch has been through the tests but no independent review, an accepted limit he can overturn).
-2. Wait for a worker cycle that started after the merge to end.
-3. From his computer, direct Neon URL as `DATABASE_URL` (never in the chat): `python backend/scripts/purge_sources.py guardian-world guardian-sport guardian-culture guardian-science guardian-health nyt-world nyt-science nyt-health space-com live-science` (dry run: counts only). If the counts look right, the same with `--apply` first. Irreversible apart from Neon's restore window.
-4. `fly deploy --ha=false` (no migration), then check `/sources?limit=200` has no `guardian-*` or `nyt-*` and `"total":138`.
+**Task 28: done** (merge, purge, API redeploy). Verify in the first cycle after it that the ingest log says 138 sources and no error mentions the removed feeds. If a cycle ever says 148 again, the rows came back: something re-created them (check `git log` on `sources/sources.yaml`).
 
 **For Javier, later**
 1. **Turn retention deletion on** (only after the 22:00 cycle is read and the `retention (report)` numbers under the new outlet rule look reasonable, and after the purge, so the purge does not compete with it). What it is: today the worker only counts what it would delete; with `NOW_PRUNE=delete` it really deletes stories, articles and raw items older than their keep time (1 outlet 8 days, 2 outlets 30, 3 or more 90). Irreversible apart from Neon's plan-dependent restore window. How: GitHub → repo `XavierDevx/newsofworld` → Settings → Secrets and variables → Actions → tab **Variables** → New repository variable, Name `NOW_PRUNE`, Value `delete`. To switch it off again set `report` or delete the variable. Note the database size in Neon before and a few days after.
@@ -154,7 +149,7 @@ Do not weaken these without asking Javier. The list is in `CLAUDE.md`; this is h
 - Classifier accuracy of the Health & Science section and of the topics in general.
 - The CI licence gate only fails on AGPL; an allow-list would be tighter.
 - Profiles of the 138 outlets (146 on `main` until Task 28 is merged) are drafts from general knowledge.
-- `now/purge.py` has never run against real data: dry run first.
+- `now/purge.py` ran once on real data (2026-12-10, see section 3); if it is used again, dry run first.
 - Whether the retention rule by outlet changes the report numbers: 339 / 345 at both 21:00 (old code) and 22:00 (new code); the line does not say which rule produced it.
 
 ## 10. Skills used, and what to use next time
