@@ -172,6 +172,7 @@ def create_app(
     admin_token: str | None = None,
     trusted_proxy_hops: int = 0,
     read_concurrency: int = READ_MAX_CONCURRENT,
+    cache_ttl_s: float = 0.0,
 ) -> FastAPI:
     app = FastAPI(title="NOW: News of World")
     entries = {e.id: e for e in registry}
@@ -290,6 +291,24 @@ def create_app(
             scored.sort(key=lambda t: (-t[0], -t[1]["id"]))
         return [c for _, c in scored[:limit]]
 
+    lists: dict[tuple[int, int, str, str], tuple[datetime, list[dict[str, Any]]]] = {}
+
+    def ranked_cached(
+        session: Session, hours: int, limit: int, section: Section, sort: Sort
+    ) -> list[dict[str, Any]]:
+        """`ranked` reads every story of the window with all its articles and summaries; the worker
+        changes them once an hour, so a list is kept for `cache_ttl_s` seconds (Task 30). The
+        cache lives in this process: a restart or another machine starts empty."""
+        if cache_ttl_s <= 0:
+            return ranked(session, hours, limit, section, sort)
+        key, at = (hours, limit, section, sort), clock()
+        hit = lists.get(key)
+        if hit is not None and (at - hit[0]).total_seconds() < cache_ttl_s:
+            return hit[1]
+        result = ranked(session, hours, limit, section, sort)
+        lists[key] = (at, result)
+        return result
+
     def outlet_key(source_id: str, sources: dict[str, Source]) -> str:
         """The outlet a feed belongs to: the id of its main feed when it is a section of one
         (Task 27), else itself. The registry is the truth, the database row covers a feed that is
@@ -383,7 +402,10 @@ def create_app(
         section: Section = "world",
         sort: Sort = "trend",
     ) -> dict[str, Any]:
-        return {"stories": ranked(session, DIGEST_HOURS, DIGEST_MAX, section, sort), "end": True}
+        return {
+            "stories": ranked_cached(session, DIGEST_HOURS, DIGEST_MAX, section, sort),
+            "end": True,
+        }
 
     @app.get("/stories")
     def stories(
@@ -391,7 +413,10 @@ def create_app(
         section: Section = "world",
         sort: Sort = "trend",
     ) -> dict[str, Any]:
-        return {"stories": ranked(session, STORIES_HOURS, STORIES_MAX, section, sort), "end": True}
+        return {
+            "stories": ranked_cached(session, STORIES_HOURS, STORIES_MAX, section, sort),
+            "end": True,
+        }
 
     @app.get("/stories/{story_id}")
     def story_detail(
@@ -540,7 +565,11 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(400, "invalid url") from exc
         with Session(engine) as session:
-            article = session.scalar(select(Article).where(Article.canonical_url == canonical))
+            article = session.scalar(
+                select(Article)
+                .options(defer(Article.embedding))
+                .where(Article.canonical_url == canonical)
+            )
             if article is None:
                 raise HTTPException(404, "unknown article")
             article_id, source_id, article_url = (
@@ -581,4 +610,5 @@ def create_app_from_env() -> FastAPI:
         load_registry(settings.sources_path),
         admin_token=settings.admin_token,
         trusted_proxy_hops=settings.trusted_proxy_hops,
+        cache_ttl_s=settings.api_cache_s,
     )
