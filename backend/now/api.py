@@ -2,10 +2,12 @@
 
 import hmac
 import ipaddress
+import math
 import os
 import threading
 from collections import OrderedDict, deque
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
@@ -13,7 +15,7 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import Engine, case, func, or_, select
+from sqlalchemy import DateTime, Engine, Float, case, cast, extract, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, defer
 
@@ -24,7 +26,14 @@ from now.models import StorySummary as StorySummaryRow
 from now.opml import normalize_feed_url, parse_opml, source_id_for
 from now.reader import ReaderFailed, ReaderRefused, RobotsCache, fetch_reader
 from now.registry import SourceEntry, load_registry
-from now.trend import ArticleRow, build_stats, trend_score
+from now.trend import (
+    DEFAULT_QUALITY,
+    HALF_LIFE_HOURS,
+    VELOCITY_CAP,
+    ArticleRow,
+    build_stats,
+    trend_score,
+)
 from now.urls import canonicalize_url
 
 # Task 13: "world" is everything, "chile" the stories mostly reported by Chilean outlets, the rest
@@ -131,6 +140,20 @@ def _client_key(request: Request, trusted_proxy_hops: int = 0) -> str:
     return _rate_key(host)
 
 
+_EPOCH = datetime.min.replace(tzinfo=UTC)
+
+
+@dataclass
+class _Scored:
+    """A story of a list with its exact score, before its card is built."""
+
+    score: float
+    story: Story
+    arts: list[Article]
+    independent: int
+    sources: dict[str, Source]
+
+
 def _iso(dt: datetime | None) -> str | None:
     return dt.isoformat() if dt else None
 
@@ -173,6 +196,8 @@ def create_app(
     trusted_proxy_hops: int = 0,
     read_concurrency: int = READ_MAX_CONCURRENT,
     cache_ttl_s: float = 0.0,
+    exhaustive_ranking: bool = False,
+    ranking_batch: int | None = None,
 ) -> FastAPI:
     app = FastAPI(title="NOW: News of World")
     entries = {e.id: e for e in registry}
@@ -198,6 +223,80 @@ def create_app(
             "agency": a.agency,
             "source": source_profile(a.source_id, rows.get(a.source_id), entries.get(a.source_id)),
         }
+
+    def scored_stories(session: Session, stories: list[Story], at: datetime) -> list[_Scored]:
+        """The exact score of each story (those without articles are left out). The summaries are
+        not read here: only the stories that end up in the list need them (Task 31 review)."""
+        if not stories:
+            return []
+        ids = [s.id for s in stories]
+        by_story: dict[int, list[Article]] = {i: [] for i in ids}
+        for a in session.scalars(
+            select(Article)
+            .options(defer(Article.embedding))
+            .where(Article.story_id.in_(ids))
+            .order_by(Article.published_at, Article.id)
+        ):
+            if a.story_id is not None:
+                by_story[a.story_id].append(a)
+        needed = {a.source_id for arts in by_story.values() for a in arts}
+        sources = {s.id: s for s in session.scalars(select(Source).where(Source.id.in_(needed)))}
+        scored: list[_Scored] = []
+        for story in stories:
+            arts = by_story[story.id]
+            if not arts:
+                continue
+            rows = [
+                ArticleRow(
+                    a.id,
+                    a.source_id,
+                    a.title,
+                    a.extract,
+                    a.published_at,
+                    a.agency,
+                    a.syndication_key,
+                    outlet_key(a.source_id, sources),
+                )
+                for a in arts
+            ]
+            stats = build_stats(rows, weights)
+            scored.append(
+                _Scored(trend_score(stats, at), story, arts, stats.independent_sources, sources)
+            )
+        return scored
+
+    def top(scored: list[_Scored], limit: int, sort: Sort) -> list[_Scored]:
+        if sort == "recent":
+            # newest report first; the id breaks ties so the order is stable between requests. The
+            # instants are compared as instants, not as text: with a session time zone that has
+            # daylight saving, the offsets of two strings differ
+            scored.sort(
+                key=lambda t: (t.story.last_published_at or _EPOCH, t.story.id), reverse=True
+            )
+        else:
+            scored.sort(key=lambda t: (-t.score, -t.story.id))
+        return scored[:limit]
+
+    def cards(session: Session, picked: list[_Scored]) -> list[dict[str, Any]]:
+        summaries = {
+            r.story_id: r.summary_json
+            for r in session.scalars(
+                select(StorySummaryRow).where(
+                    StorySummaryRow.story_id.in_([p.story.id for p in picked])
+                )
+            )
+        }
+        return [
+            card(
+                p.story,
+                p.arts,
+                p.independent,
+                p.score,
+                p.sources,
+                summaries.get(p.story.id),
+            )
+            for p in picked
+        ]
 
     def ranked(
         session: Session, hours: int, limit: int, section: Section, sort: Sort = "trend"
@@ -230,68 +329,87 @@ def create_app(
             query = query.where(or_(Story.topic.is_(None), Story.topic != "sport"))
         else:
             query = query.where(Story.topic == section)
-        stories = session.scalars(query).all()
-        if not stories:
-            return []
-        ids = [s.id for s in stories]
-        by_story: dict[int, list[Article]] = {i: [] for i in ids}
-        for a in session.scalars(
-            select(Article)
-            .options(defer(Article.embedding))
-            .where(Article.story_id.in_(ids))
-            .order_by(Article.published_at, Article.id)
-        ):
-            if a.story_id is not None:
-                by_story[a.story_id].append(a)
-        summaries = {
-            r.story_id: r.summary_json
-            for r in session.scalars(
-                select(StorySummaryRow).where(StorySummaryRow.story_id.in_(ids))
-            )
-        }
-        needed = {a.source_id for arts in by_story.values() for a in arts}
-        sources = {s.id: s for s in session.scalars(select(Source).where(Source.id.in_(needed)))}
-        scored: list[tuple[float, dict[str, Any]]] = []
-        for story in stories:
-            arts = by_story[story.id]
-            if not arts:
-                continue
-            rows = [
-                ArticleRow(
-                    a.id,
-                    a.source_id,
-                    a.title,
-                    a.extract,
-                    a.published_at,
-                    a.agency,
-                    a.syndication_key,
-                    outlet_key(a.source_id, sources),
-                )
-                for a in arts
-            ]
-            stats = build_stats(rows, weights)
-            score = trend_score(stats, at)
-            scored.append(
-                (
-                    score,
-                    card(
-                        story,
-                        arts,
-                        stats.independent_sources,
-                        score,
-                        sources,
-                        summaries.get(story.id),
-                    ),
-                )
+        # The score of a story needs all its articles and a week holds tens of thousands of stories:
+        # reading all of them for a list of 50 was about 18 MB per request (Task 31). The stories
+        # are visited from the best score they could have downwards, and the visit stops when no
+        # unseen story can beat the best `limit` already scored. `exhaustive_ranking` reads them
+        # all, the old way: the tests compare both.
+        if not exhaustive_ranking and not session.in_transaction():
+            # the visit is several statements: one snapshot, so the worker's commits in between
+            # cannot change a bound or an article after it was read
+            session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+        if exhaustive_ranking:
+            return cards(
+                session,
+                top(scored_stories(session, list(session.scalars(query).all()), at), limit, sort),
             )
         if sort == "recent":
-            # newest report first; the id breaks ties so the order is stable between requests
-            scored.sort(key=lambda t: (t[1]["last_published_at"] or "", t[1]["id"]), reverse=True)
-        else:
-            scored.sort(key=lambda t: (-t[0], -t[1]["id"]))
-        return [c for _, c in scored[:limit]]
+            # the newest report first does not depend on the score: the database orders and cuts
+            newest = (
+                query.where(
+                    Story.id.in_(select(Article.story_id).where(Article.story_id.is_not(None)))
+                )
+                .order_by(Story.last_published_at.desc(), Story.id.desc())
+                .limit(limit)
+            )
+            return cards(
+                session,
+                top(scored_stories(session, list(session.scalars(newest).all()), at), limit, sort),
+            )
+        counts = (
+            select(
+                Article.story_id.label("sid"),
+                func.count().label("n"),
+                func.min(Article.published_at).label("first"),
+                func.max(Article.published_at).label("last"),
+            )
+            .where(Article.story_id.in_(select(Story.id).where(*in_window)))
+            .group_by(Article.story_id)
+            .subquery()
+        )
+        span_h = func.greatest(
+            cast(extract("epoch", counts.c.last - counts.c.first), Float) / 3600, 1.0
+        )
+        velocity = func.least(counts.c.n / span_h, VELOCITY_CAP) / VELOCITY_CAP
+        age_h = func.greatest(
+            cast(extract("epoch", literal(at, DateTime(timezone=True)) - counts.c.last), Float)
+            / 3600,
+            0.0,
+        )
+        # an upper bound of trend_score: the independent sources are at most the articles, the
+        # quality at most the best weight; the velocity and the age are the score's own
+        best = max([DEFAULT_QUALITY, *weights.values()])
+        bound = (
+            (func.ln(1 + counts.c.n) / math.log(2))
+            * (1 + velocity)
+            * best
+            * func.power(0.5, age_h / HALF_LIFE_HOURS)
+            * (1 + 1e-9)
+        )
+        ordered = (
+            query.join(counts, counts.c.sid == Story.id)
+            .add_columns(bound.label("bound"))
+            .order_by(bound.desc(), Story.id.desc())
+        )
+        batch = ranking_batch or max(limit * 2, 40)
+        got: dict[int, _Scored] = {}
+        offset = 0
+        while True:
+            page = session.execute(ordered.offset(offset).limit(batch + 1)).all()
+            for sc in scored_stories(session, [r[0] for r in page[:batch]], at):
+                got[sc.story.id] = sc
+            offset += batch
+            if len(page) <= batch:
+                break
+            if len(got) >= limit:
+                kth = sorted((v.score for v in got.values()), reverse=True)[limit - 1]
+                if kth > float(page[batch][1]):
+                    break
+        return cards(session, top(list(got.values()), limit, sort))
 
     lists: dict[tuple[int, int, str, str], tuple[datetime, list[dict[str, Any]]]] = {}
+    build_locks: dict[tuple[int, int, str, str], threading.Lock] = {}
+    build_locks_guard = threading.Lock()
 
     def ranked_cached(
         session: Session, hours: int, limit: int, section: Section, sort: Sort
@@ -301,13 +419,25 @@ def create_app(
         cache lives in this process: a restart or another machine starts empty."""
         if cache_ttl_s <= 0:
             return ranked(session, hours, limit, section, sort)
-        key, at = (hours, limit, section, sort), clock()
-        hit = lists.get(key)
-        if hit is not None and (at - hit[0]).total_seconds() < cache_ttl_s:
-            return hit[1]
-        result = ranked(session, hours, limit, section, sort)
-        lists[key] = (at, result)
-        return result
+        key = (hours, limit, section, sort)
+
+        def fresh() -> list[dict[str, Any]] | None:
+            hit = lists.get(key)
+            if hit is not None and (clock() - hit[0]).total_seconds() < cache_ttl_s:
+                return hit[1]
+            return None
+
+        if (found := fresh()) is not None:
+            return found
+        with build_locks_guard:
+            lock = build_locks.setdefault(key, threading.Lock())
+        with lock:  # one request rebuilds a list that expired; the others wait and use its result
+            if (found := fresh()) is not None:
+                return found
+            at = clock()
+            result = ranked(session, hours, limit, section, sort)
+            lists[key] = (at, result)
+            return result
 
     def outlet_key(source_id: str, sources: dict[str, Source]) -> str:
         """The outlet a feed belongs to: the id of its main feed when it is a section of one

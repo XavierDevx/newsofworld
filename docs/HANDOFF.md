@@ -58,6 +58,7 @@ The first worker cycle with the Task 27 code was the one of **22:00 UTC on 2026-
 | 27 | Fixes from the independent review of Tasks 20 to 25 (migration 0005: `sources.outlet`, tombstones) | `task-27-review-fixes.md` |
 | 29 | Cut the data the worker reads from Neon (Neon warned at 82% of 5 GB of transfer on 2026-12-11) (merged 2026-12-11 10:58 Santiago as `0fa640b`; independent Opus review ordered after the merge) | `task-29-egress.md` |
 | 30 | Fixes from the Opus review of Task 29 (clustering equivalence, less transfer in topics/cluster/API/`/read`, API list cache `NOW_API_CACHE_S`) (branch `task-30-review-fixes`, **not merged until Javier says so**) | `task-30-review-fixes.md` |
+| 31 | The API ranks lists with a score upper bound in SQL instead of reading the whole 7-day window (18 MB to 0.9 MB per `/stories`) (branch `task-31-api-ranking`, on top of 30, **not merged until Javier says so**) | `task-31-api-ranking.md` |
 | 28 | Guardian and NYT feeds out (Javier: "Quita los ocho"); purge script for what was stored (merged; **purge pending**) | `task-28-remove-guardian-nyt.md` |
 | Home update (2026-12-10) | Home shows the day's five most covered stories; the word "independent" became "distinct" in the interface | ledger, `DESIGN.md` 5.1, 5.2, 5.14 |
 
@@ -122,7 +123,7 @@ Do not weaken these without asking Javier. The list is in `CLAUDE.md`; this is h
 
 **Reading a cycle** (the 22:00 UTC one is done, healthy): `gh run list --repo XavierDevx/newsofworld --workflow worker.yml --limit 3`, then `gh run view <id> --log`; `gh` works from the sandbox for this repository, not for `actions/*`. Look for success, errors only from routine feeds, and the `retention (report)` line. Do not switch retention to `delete`.
 
-**Neon transfer first:** see section 3. Task 29 is merged; Task 30 (review fixes, includes an API cache) waits for Javier's "mergea" and then an API deploy. Ask Javier for the usage page (4.75 GB at 95% when Task 29 merged); after the merge the next cycles must show about the same number of new stories (190 to 400) and Neon's daily transfer must drop to a few percent of before. If it does not, the next steps are binary vectors in the driver and a cycle every two hours (both in `task-29-egress.md`).
+**Neon transfer first:** see section 3. Task 29 is merged; Tasks 30 (review fixes, API cache) and 31 (API ranking, 18 MB to 0.9 MB per list request, measured locally) wait for Javier's "mergea" (30 first) and then an API deploy. Measured worker cycle: 4.4 MB after Task 29, 0.8 MB after Task 30. Ask Javier for the usage page (4.75 GB at 95% when Task 29 merged); after the merge the next cycles must show about the same number of new stories (190 to 400) and Neon's daily transfer must drop to a few percent of before. If it does not, the next steps are binary vectors in the driver and a cycle every two hours (both in `task-29-egress.md`).
 
 **Task 28: done** (merge, purge, API redeploy). Verify in the first cycle after it that the ingest log says 138 sources and no error mentions the removed feeds. If a cycle ever says 148 again, the rows came back: something re-created them (check `git log` on `sources/sources.yaml`).
 
