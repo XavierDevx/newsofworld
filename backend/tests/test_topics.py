@@ -137,3 +137,57 @@ def test_classify_recent_follows_a_moved_centroid(session: Session) -> None:
 
 def test_no_recent_stories_is_a_no_op(session: Session) -> None:
     assert topics.classify_recent(session) == 0
+
+
+# ------------------------------------------------ Task 29: classify what changed, not the week
+
+
+def test_classify_recent_with_only_leaves_the_other_stories_alone(session: Session) -> None:
+    from sqlalchemy import select
+
+    touched = _story(session, topics._DESCRIPTIONS["tech"][0], age_h=1)
+    calm = _story(session, topics._DESCRIPTIONS["health"][0], age_h=1)
+    topics.classify_recent(session)  # everything classified once
+    session.refresh(calm)
+    assert calm.topic == "health"
+    calm.centroid = _centroid(topics._DESCRIPTIONS["politics"][0])[0]  # moved, but not "touched"
+    touched_centroid = _centroid(topics._DESCRIPTIONS["business"][1])[0]
+    session.commit()
+    assert topics.classify_recent(session, only={touched.id: touched_centroid}) == 1
+    session.expire_all()
+    assert session.scalar(select(Story.topic).where(Story.id == touched.id)) == "business"
+    assert session.scalar(select(Story.topic).where(Story.id == calm.id)) == "health"  # not re-read
+
+
+def test_classify_recent_with_only_also_takes_the_stories_never_classified(
+    session: Session,
+) -> None:
+    """A story whose first classification was missed (stage skipped, crash) is not lost."""
+    fresh = _story(session, topics._DESCRIPTIONS["tech"][0], age_h=2)  # topic_score is NULL
+    assert topics.classify_recent(session, only={}) == 1
+    session.refresh(fresh)
+    assert fresh.topic == "tech" and fresh.topic_score is not None
+    assert topics.classify_recent(session, only={}) == 0  # now it has a score: nothing to do
+
+
+def test_classify_recent_with_only_does_not_read_the_centroid_of_classified_stories(
+    session: Session, engine: object
+) -> None:
+    from sqlalchemy import event
+
+    for text in ("tech", "health", "business"):
+        _story(session, topics._DESCRIPTIONS[text][0], age_h=1)
+    topics.classify_recent(session)
+    fetched = 0
+
+    def count(conn, cursor, statement, parameters, context, executemany):  # type: ignore[no-untyped-def]
+        nonlocal fetched
+        if "stories.centroid" in statement and statement.lstrip().upper().startswith("SELECT"):
+            fetched += cursor.rowcount
+
+    event.listen(engine, "after_cursor_execute", count)  # type: ignore[arg-type]
+    try:
+        assert topics.classify_recent(session, only={}) == 0
+    finally:
+        event.remove(engine, "after_cursor_execute", count)  # type: ignore[arg-type]
+    assert fetched == 0

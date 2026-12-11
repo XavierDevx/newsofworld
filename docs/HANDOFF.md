@@ -33,6 +33,8 @@ Stack: Python 3.12, FastAPI, SQLAlchemy, Alembic (migrations 0001 to 0005), Reac
 
 `main` holds Tasks 1 to 27 (Task 27 merged as `c30390e` after Javier deployed the API; migration 0005 applied, confirmed by `bbc-sport` showing `outlet: bbc-world` in `/sources`). **Task 28 (`remove-guardian-nyt`) is merged and done**: merged at about 19:15 Santiago (22:15 UTC); the registry has 138 sources (9 of them sections of another feed's outlet). Javier ran `scripts/purge_sources.py` on 2026-12-10 around 22:15 Santiago: the dry run said `articles=443, raw_items=443, stories_changed=89, stories_deleted=328, sources=10`, then he ran `--apply` and redeployed the API (`fly deploy --ha=false`) and reported the expected result ("Sí, aparece eso", an answer to a check of `/sources?limit=200` showing no `guardian-*`/`nyt-*` and total 138; the exact total was not pasted). **Verified** in the 02:00 UTC cycle (23:00 Santiago, run on `2508686`): "of 138 sources" (148 before), no errors at all, 13 summaries rewritten (the repaired stories), `retention (report): stories 340, articles 345, raw_items 0`. 502 backend tests, 61 Vitest tests, 107 Playwright tests (accessibility included).
 
+**Neon transfer (2026-12-11):** Neon e-mailed that the project had used 82% (4.1 GB) of the Free plan's 5 GB monthly public network transfer; at 100% the compute is suspended (worker fails, API down) until the period resets or the plan changes (upgrade to Launch and back to Free resets the allowance; Launch has no minimum fee but bills usage). By reading the code the cause was the worker reading the centroid of every story of the week (topics stage) and of the 72 h window (clustering) on every hourly cycle; Task 29 removes that (no schema or API change). **Not measured**: the real numbers are in Neon's console (Billing, usage) and the start date of the billing period is not known to the assistant. Until Task 29 is merged and has run a few cycles, pausing the cron job in cron-job.org is the safe measure; the usage curve after the deploy is the proof.
+
 The first worker cycle with the Task 27 code was the one of **22:00 UTC on 2026-12-10** (run on `ed78466`): success in 3 m 1 s, 123 feeds fetched, 494 new articles, one routine error (`un-news` 404), `retention (report): stories 339, articles 345, raw_items 0`, nothing about `sources.outlet` or `deleted_urls`. The 21:00 cycle ran on the previous commit and was healthy ( 125 of 148 feeds fetched, 512 new articles, one routine error `france24-english: HTTP 403`, `enriched 3 of 30 attempted` is normal because 27 summaries were still current, `retention (report): stories 339, articles 345, raw_items 0`).
 
 | Stage | What | Doc |
@@ -54,6 +56,7 @@ The first worker cycle with the Task 27 code was the one of **22:00 UTC on 2026-
 | 25 | Better clustering-evaluation sample | `task-25-eval-sample.md` |
 | 26 | **Document only**: where antecedents will come from | `task-26-antecedents-from-archives.md` |
 | 27 | Fixes from the independent review of Tasks 20 to 25 (migration 0005: `sources.outlet`, tombstones) | `task-27-review-fixes.md` |
+| 29 | Cut the data the worker reads from Neon (Neon warned at 82% of 5 GB of transfer on 2026-12-11) (**branch `task-29-egress`, not merged**) | `task-29-egress.md` |
 | 28 | Guardian and NYT feeds out (Javier: "Quita los ocho"); purge script for what was stored (merged; **purge pending**) | `task-28-remove-guardian-nyt.md` |
 | Home update (2026-12-10) | Home shows the day's five most covered stories; the word "independent" became "distinct" in the interface | ledger, `DESIGN.md` 5.1, 5.2, 5.14 |
 
@@ -117,6 +120,8 @@ Do not weaken these without asking Javier. The list is in `CLAUDE.md`; this is h
 ## 8. Pending
 
 **Reading a cycle** (the 22:00 UTC one is done, healthy): `gh run list --repo XavierDevx/newsofworld --workflow worker.yml --limit 3`, then `gh run view <id> --log`; `gh` works from the sandbox for this repository, not for `actions/*`. Look for success, errors only from routine feeds, and the `retention (report)` line. Do not switch retention to `delete`.
+
+**Neon transfer first:** see section 3. If Task 29 is not merged yet, ask Javier for the usage page; merge only after he says so; after the merge the next cycles must show about the same number of new stories (190 to 400) and Neon's daily transfer must drop to a few percent of before. If it does not, the next steps are binary vectors in the driver and a cycle every two hours (both in `task-29-egress.md`).
 
 **Task 28: done** (merge, purge, API redeploy). Verify in the first cycle after it that the ingest log says 138 sources and no error mentions the removed feeds. If a cycle ever says 148 again, the rows came back: something re-created them (check `git log` on `sources/sources.yaml`).
 
