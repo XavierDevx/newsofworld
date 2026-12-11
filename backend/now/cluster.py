@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 import numpy as np
-from sqlalchemy import func, select, update
+from sqlalchemy import select, true, update
 from sqlalchemy.orm import Session
 
 from now.models import EMBEDDING_DIM, Article, Story
@@ -161,6 +161,13 @@ class _Index:
         return k
 
     def refresh(self, k: int) -> None:
+        if k >= len(self.units):  # the index grows with the stories it is given
+            size = max(k + 1, 2 * len(self.units))
+            units = np.zeros((size, EMBEDDING_DIM), dtype=np.float32)
+            units[: len(self.units)] = self.units
+            lasts = np.full(size, _NEVER, dtype=np.int64)
+            lasts[: len(self.lasts)] = self.lasts
+            self.units, self.lasts = units, lasts
         cl = self.clusters[k]
         norm = float(np.linalg.norm(cl.raw))
         self.units[k] = cl.raw / norm if norm > 0 else cl.raw
@@ -179,9 +186,13 @@ class _Index:
         return k, float(sims[k])
 
 
-def _write_back(session: Session, index: _Index, placed: list[tuple[int, int]]) -> None:
+def _write_back(
+    session: Session, index: _Index, placed: list[tuple[int, int]]
+) -> dict[int, np.ndarray]:
     """Persist the chunk in a few statements: new stories, changed stories, and the articles'
-    story ids; one commit. `placed` is (article id, position of its story in the index)."""
+    story ids; one commit. `placed` is (article id, position of its story in the index). Returns
+    the stories written (id and centroid): the topics stage classifies from these instead of
+    reading them back from the database."""
     fresh = [cl for cl in index.clusters if cl.id is None]
     objs = [
         Story(
@@ -195,9 +206,11 @@ def _write_back(session: Session, index: _Index, placed: list[tuple[int, int]]) 
     ]
     session.add_all(objs)
     session.flush()  # gives the new stories their ids
+    written: dict[int, np.ndarray] = {}
     for cl, obj in zip(fresh, objs, strict=True):
         cl.id = obj.id
         cl.dirty = False
+        written[obj.id] = cl.raw
     changed = [
         {
             "id": cl.id,
@@ -210,6 +223,9 @@ def _write_back(session: Session, index: _Index, placed: list[tuple[int, int]]) 
         for cl in index.clusters
         if cl.dirty
     ]
+    for cl in index.clusters:
+        if cl.dirty and cl.id is not None:
+            written[cl.id] = cl.raw
     if changed:
         session.execute(update(Story), changed)
     if placed:
@@ -220,6 +236,62 @@ def _write_back(session: Session, index: _Index, placed: list[tuple[int, int]]) 
     for cl in index.clusters:
         cl.dirty = False
     session.commit()
+    return written
+
+
+def _candidate_stories(session: Session, chunk: list[int], margin: timedelta) -> list[Any]:
+    """The stories that can take an article of the chunk, read from the database: for each article
+    the nearest story (cosine) whose last article lies within `margin` of its date, each story
+    once. A story that is not the nearest to any article of the chunk cannot be the nearest to one
+    during the chunk either unless an article of the chunk moved it, and then it is already in the
+    index. Reading the whole window each cycle (tens of thousands of 384-float centroids) was most
+    of the data the worker took from Neon (Task 29)."""
+    near = (
+        select(Story.id)
+        .where(
+            Story.centroid.is_not(None),
+            Story.last_published_at >= Article.published_at - margin,
+            Story.last_published_at <= Article.published_at + margin,
+        )
+        .order_by(Story.centroid.cosine_distance(Article.embedding))
+        .limit(1)
+        .correlate(Article)
+        .lateral()
+    )
+    ids = (
+        select(near.c.id)
+        .select_from(Article)
+        .join(near, true())
+        .where(Article.id.in_(chunk))
+        .distinct()
+    )
+    return list(session.execute(select(*_STORY_COLS).where(Story.id.in_(ids))))
+
+
+def _window_stories(session: Session, rows: dict[int, Any], margin: timedelta) -> list[Any]:
+    """The stories of the whole window around the articles of a chunk: what `assign_pending` read
+    before Task 29, kept for the case where `_candidate_stories` fails."""
+    query = select(*_STORY_COLS).where(Story.centroid.is_not(None))
+    dates = [r.published_at for r in rows.values()]
+    try:
+        query = query.where(
+            Story.last_published_at >= min(dates) - margin,
+            Story.last_published_at <= max(dates) + margin,
+        )
+    except OverflowError:
+        pass  # an impossible date among the articles: take every story, skip that article later
+    return list(session.execute(query))
+
+
+def _cluster_of(row: Any) -> _Cluster:
+    return _Cluster(
+        id=row.id,
+        raw=np.asarray(row.centroid, dtype=np.float32),
+        count=row.article_count,
+        first=row.first_published_at,
+        last=row.last_published_at,
+        primary=row.primary_article_id,
+    )
 
 
 def assign_pending(
@@ -227,15 +299,19 @@ def assign_pending(
     should_stop: Callable[[], bool] | None = None,
     threshold: float = 0.78,
     window_hours: int = 72,
+    touched: dict[int, np.ndarray] | None = None,
 ) -> int:
     """Put every embedded article without a story into one, oldest first. `should_stop` is asked
     before each article: when it says yes the rest stay as they are (no story yet) and the next
     cycle takes them, so a long backlog is spread over cycles instead of outliving the job.
+    `touched`, when given, receives the id and centroid of every story written (new or changed).
 
     Same rule as `assign_story` (nearest story in the +-window_hours around the article, merge at
-    similarity >= threshold, else a new story), but the stories of the window are read once and
-    compared in memory, and the result is written every CLUSTER_CHUNK articles. The per-article
-    version spent one database round trip per article, which dominates against a remote database."""
+    similarity >= threshold, else a new story), but the candidates of each chunk are found by the
+    database (only the nearest story of each article is read) and compared in memory with the
+    stories this run already wrote, and the result is written every CLUSTER_CHUNK articles. The
+    per-article version spent one database round trip per article, which dominates against a
+    remote database; reading the whole window instead spent most of the monthly transfer."""
     ids = list(
         session.scalars(
             select(Article.id)
@@ -245,34 +321,8 @@ def assign_pending(
     )
     if not ids:
         return 0
-    # the same condition as the id query, not an IN list: with more than 65,535 pending articles a
-    # bind parameter per id exceeds PostgreSQL's limit and clustering would fail every cycle
-    span = session.execute(
-        select(func.min(Article.published_at), func.max(Article.published_at)).where(
-            Article.story_id.is_(None), Article.embedding.is_not(None)
-        )
-    ).one()
     margin = timedelta(hours=window_hours)
-    query = select(*_STORY_COLS).where(Story.centroid.is_not(None))
-    try:
-        query = query.where(
-            Story.last_published_at >= span[0] - margin, Story.last_published_at <= span[1] + margin
-        )
-    except OverflowError:
-        pass  # an impossible date among the pending articles: take every story, skip that article later
-    stories = list(session.execute(query))
-    index = _Index(len(stories) + len(ids))
-    for row in sorted(stories, key=lambda r: r.id):
-        index.add(
-            _Cluster(
-                id=row.id,
-                raw=np.asarray(row.centroid, dtype=np.float32),
-                count=row.article_count,
-                first=row.first_published_at,
-                last=row.last_published_at,
-                primary=row.primary_article_id,
-            )
-        )
+    index = _Index(len(ids) + 1)
     done = 0
     placed: list[tuple[int, int]] = []
     stopped = False
@@ -286,6 +336,18 @@ def assign_pending(
                 )
             )
         }
+        try:
+            candidates = _candidate_stories(session, chunk, margin)
+        except Exception as exc:  # noqa: BLE001 - an optimisation must not stop the cycle
+            session.rollback()
+            log.warning(
+                "cluster: candidate query failed (%s), reading the window", type(exc).__name__
+            )
+            candidates = _window_stories(session, rows, margin)
+        known = {cl.id for cl in index.clusters if cl.id is not None}
+        for row in sorted(candidates, key=lambda r: r.id):
+            if row.id not in known:  # the copy in the index is the current one
+                index.add(_cluster_of(row))
         placed = []
         for off, article_id in enumerate(chunk):
             if should_stop is not None and should_stop():
@@ -301,7 +363,9 @@ def assign_pending(
                 continue
             placed.append((article_id, k))
             done += 1
-        _write_back(session, index, placed)
+        written = _write_back(session, index, placed)
+        if touched is not None:
+            touched.update(written)
         if stopped:
             break
     return done

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import numpy as np
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from now.cluster import embed
@@ -153,19 +153,46 @@ def classify(centroids: np.ndarray) -> list[Result]:
     return out
 
 
-def classify_recent(session: Session, hours: int = WINDOW_HOURS) -> int:
-    """Set topic, topic_score and chile on the stories of the last `hours` hours (idempotent: a
-    story's centroid moves as articles join, so every cycle recomputes). Returns how many were
-    looked at."""
+def classify_recent(
+    session: Session, hours: int = WINDOW_HOURS, only: dict[int, np.ndarray] | None = None
+) -> int:
+    """Set topic, topic_score and chile on stories (idempotent). Returns how many were looked at.
+
+    Without `only`: every story of the last `hours` hours, because a story's centroid moves as
+    articles join. That reads the 384-float centroid of every story of the week (tens of
+    thousands) on every cycle, which was most of the data the worker took from Neon (Task 29).
+    With `only` (id -> centroid, the stories the clustering wrote this cycle) the centroids are
+    already in memory: those are classified, plus the stories of the window that were never
+    classified (`topic_score` is NULL: a missed stage, a crash), whose centroid is read."""
     cutoff = datetime.now(UTC) - timedelta(hours=hours)
-    stories = session.scalars(
-        select(Story).where(Story.last_published_at >= cutoff, Story.centroid.is_not(None))
-    ).all()
-    if not stories:
+    if only is None:
+        stories = session.scalars(
+            select(Story).where(Story.last_published_at >= cutoff, Story.centroid.is_not(None))
+        ).all()
+        ids = [s.id for s in stories]
+        centroids = [np.asarray(s.centroid, dtype=np.float32) for s in stories]
+    else:
+        ids = list(only)
+        centroids = [np.asarray(c, dtype=np.float32) for c in only.values()]
+        for row in session.execute(
+            select(Story.id, Story.centroid).where(
+                Story.last_published_at >= cutoff,
+                Story.centroid.is_not(None),
+                Story.topic_score.is_(None),
+            )
+        ):
+            if row.id not in only:
+                ids.append(row.id)
+                centroids.append(np.asarray(row.centroid, dtype=np.float32))
+    if not ids:
         return 0
-    results = classify(np.stack([np.asarray(s.centroid, dtype=np.float32) for s in stories]))
-    for story, result in zip(stories, results, strict=True):
-        story.topic, story.topic_score = result.topic, round(result.score, 4)
-        story.chile = result.chile
+    results = classify(np.stack(centroids))
+    session.execute(
+        update(Story),
+        [
+            {"id": i, "topic": r.topic, "topic_score": round(r.score, 4), "chile": r.chile}
+            for i, r in zip(ids, results, strict=True)
+        ],
+    )
     session.commit()
-    return len(stories)
+    return len(ids)

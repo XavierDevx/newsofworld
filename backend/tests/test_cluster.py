@@ -263,23 +263,24 @@ def test_an_old_article_arriving_late_does_not_join_a_story_from_days_later(
     assert story(near) == story(late) != story(far)
 
 
-def test_the_span_of_pending_articles_is_not_one_bind_parameter_per_article(
-    session: Session, engine: Engine
+def test_no_statement_binds_one_parameter_per_pending_article(
+    session: Session, engine: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """OPUS-5: an IN list of every pending id exceeds PostgreSQL's 65,535-parameter limit after a
-    long backlog, and clustering would fail every cycle."""
+    """OPUS-5: a bind parameter per pending id exceeds PostgreSQL's 65,535-parameter limit after a
+    long backlog and clustering would fail every cycle. The ids are read with no parameters and
+    the work goes in chunks, so no statement carries more parameters than a chunk."""
     from sqlalchemy import event
 
-    from now.cluster import assign_pending
-
-    seen: list[tuple[str, object]] = []
+    monkeypatch.setattr("now.cluster.CLUSTER_CHUNK", 2)
+    widest = 0
 
     def record(conn, cursor, statement, parameters, context, executemany):  # type: ignore[no-untyped-def]
-        if "min(articles.published_at)" in statement:
-            seen.append((statement, parameters))
+        nonlocal widest
+        if not executemany and isinstance(parameters, (tuple, list, dict)):
+            widest = max(widest, len(parameters))
 
     ensure_source(session, make_source())
-    for k in range(3):
+    for k in range(9):
         session.add(
             Article(
                 source_id="src-a",
@@ -293,8 +294,130 @@ def test_the_span_of_pending_articles_is_not_one_bind_parameter_per_article(
     session.commit()
     event.listen(engine, "before_cursor_execute", record)
     try:
-        assert assign_pending(session) == 3
+        assert assign_pending(session) == 9
     finally:
         event.remove(engine, "before_cursor_execute", record)
-    assert len(seen) == 1
-    assert not seen[0][1]  # no parameters at all: the condition, not the ids
+    assert 0 < widest < 9  # nine pending articles, chunks of two: never one parameter per article
+
+
+# ------------------------------------------------ Task 29: only the nearest stories leave the database
+
+
+def _orthogonal_story(session: Session, k: int, at: datetime) -> int:
+    vec = np.zeros(384, dtype=np.float32)
+    vec[k] = 1.0
+    story = Story(centroid=vec, article_count=1, first_published_at=at, last_published_at=at)
+    session.add(story)
+    session.commit()
+    return story.id
+
+
+def _pending(session: Session, n: int, k: int, at: datetime) -> int:
+    ensure_source(session, make_source())
+    vec = np.zeros(384, dtype=np.float32)
+    vec[k] = 1.0
+    art = Article(
+        source_id="src-a",
+        canonical_url=f"https://a.example/p{n}",
+        title=f"p{n}",
+        extract="",
+        published_at=at,
+        embedding=vec,
+    )
+    session.add(art)
+    session.commit()
+    return art.id
+
+
+def test_the_window_is_not_loaded_only_the_nearest_story_of_each_article(
+    session: Session, engine: Engine
+) -> None:
+    """Task 29: reading every centroid of the 72 h window each cycle cost hundreds of MB. The
+    number of story rows that cross the wire is now at most one per pending article."""
+    from sqlalchemy import event
+
+    stories = {k: _orthogonal_story(session, k, T0) for k in range(60)}  # 60 stories in the window
+    pending = [_pending(session, n, k, T0 + timedelta(hours=1)) for n, k in enumerate((3, 17, 42))]
+    fetched = 0
+
+    def count(conn, cursor, statement, parameters, context, executemany):  # type: ignore[no-untyped-def]
+        nonlocal fetched
+        if "stories.centroid" in statement and statement.lstrip().upper().startswith("SELECT"):
+            fetched += cursor.rowcount
+
+    event.listen(engine, "after_cursor_execute", count)
+    try:
+        assert assign_pending(session) == 3
+    finally:
+        event.remove(engine, "after_cursor_execute", count)
+    assert fetched <= 3
+    story_of = [session.get(Article, i).story_id for i in pending]  # type: ignore[union-attr]
+    assert story_of == [stories[3], stories[17], stories[42]]  # they still joined the right ones
+
+
+def test_a_failing_candidate_query_falls_back_to_the_whole_window(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The fast path is an optimisation: if it fails the stories are the same as with the old
+    full-window load."""
+    _synthetic_corpus(session, seed=5, size=80)
+    for article_id in session.scalars(
+        select(Article.id).order_by(Article.published_at, Article.id)
+    ).all():
+        assign_story(session, article_id)
+    expected = _snapshot(session)
+    _reset(session)
+
+    def broken(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("no lateral today")
+
+    monkeypatch.setattr("now.cluster._candidate_stories", broken)
+    assert assign_pending(session) == 80
+    assert _snapshot(session) == expected
+
+
+def test_the_stories_the_clustering_wrote_are_handed_over_with_their_centroid(
+    session: Session,
+) -> None:
+    """Task 29: the topics stage classifies from these, it does not read them back."""
+    old = _orthogonal_story(session, 5, T0)
+    untouched = _orthogonal_story(session, 9, T0)
+    joins = _pending(session, 0, 5, T0 + timedelta(hours=1))
+    new = _pending(session, 1, 77, T0 + timedelta(hours=1))
+    touched: dict[int, np.ndarray] = {}
+    assert assign_pending(session, touched=touched) == 2
+    assert old in touched and untouched not in touched
+    new_story = session.get(Article, new).story_id  # type: ignore[union-attr]
+    assert new_story in touched and len(touched) == 2
+    assert session.get(Article, joins).story_id == old  # type: ignore[union-attr]
+    stored = np.asarray(session.get(Story, old).centroid, dtype=np.float32)  # type: ignore[union-attr]
+    assert np.allclose(touched[old], stored, atol=1e-5)
+
+
+@pytest.mark.parametrize("offset_h", [-100, 100])
+def test_the_database_picks_its_nearest_story_inside_the_window_only(
+    session: Session, offset_h: int
+) -> None:
+    """Task 29: a more similar story outside +-72 h must not hide the nearer one inside it."""
+    at = T0 + timedelta(days=10)
+    vec = np.zeros(384, dtype=np.float32)
+    vec[0] = 1.0
+    outside = Story(
+        centroid=vec,
+        article_count=1,
+        first_published_at=at,
+        last_published_at=at + timedelta(hours=offset_h),
+    )
+    near = vec.copy()
+    near[1] = 0.3  # less similar than `outside`, but about 0.96: above the threshold
+    inside = Story(
+        centroid=near,
+        article_count=1,
+        first_published_at=at,
+        last_published_at=at + timedelta(hours=10),
+    )
+    session.add_all([outside, inside])
+    session.commit()
+    art = _pending(session, 0, 0, at)
+    assert assign_pending(session) == 1
+    assert session.get(Article, art).story_id == inside.id  # type: ignore[union-attr]

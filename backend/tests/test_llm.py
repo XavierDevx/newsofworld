@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 import httpx
 import pytest
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from now.enrich import enrich_story, to_public_json
@@ -412,3 +413,22 @@ def test_the_key_never_reaches_an_error_message_or_a_log(caplog: pytest.LogCaptu
         assert secret not in str(err.value) and secret not in repr(err.value)
         assert secret not in repr(provider)
         assert all(secret not in r.getMessage() for r in caplog.records)
+
+
+def test_enrich_story_does_not_download_the_embeddings(session: Session, engine: Engine) -> None:
+    """Task 29: it only uses title, extract and date; an embedding is about 4 KB per article."""
+    from sqlalchemy import event
+
+    sid = make_story(session)
+    seen: list[str] = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):  # type: ignore[no-untyped-def]
+        if "FROM articles" in statement and statement.lstrip().upper().startswith("SELECT"):
+            seen.append(statement.split(" FROM ")[0])
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        enrich_story(session, FakeProvider(GOOD), sid, trusted_sources={"src-a", "src-b", "src-c"})
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+    assert seen and all("articles.embedding" not in s for s in seen)

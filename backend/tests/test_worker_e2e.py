@@ -126,6 +126,25 @@ def test_cycle_from_feed_fixtures_to_enriched_story(
     assert provider.calls == 1  # the second cycle hit the summary cache
 
 
+def test_the_topics_stage_gets_the_stories_the_clustering_wrote(
+    tmp_path: Path, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Task 29: the centroids are handed from one stage to the next, not read back."""
+    seen: list[dict[int, np.ndarray] | None] = []
+
+    def spy(
+        sess: Session, *args: object, only: dict[int, np.ndarray] | None = None, **kw: object
+    ) -> int:
+        seen.append(None if only is None else dict(only))
+        return 0
+
+    monkeypatch.setattr("now.worker.classify_recent", spy)
+    settings, web = settings_for(tmp_path, three_sources()), Web()
+    run_cycle(settings, web.client(), FakeProvider())
+    story = session.scalars(select(Story)).one()
+    assert len(seen) == 1 and seen[0] is not None and set(seen[0]) == {story.id}
+
+
 def test_cycle_survives_failing_feed_and_llm_error(
     tmp_path: Path, engine: Engine, session: Session
 ) -> None:

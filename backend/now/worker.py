@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 
 import httpx
+import numpy as np
 from sqlalchemy import Connection, func, select, text
 from sqlalchemy.orm import Session
 
@@ -162,9 +163,13 @@ def _cycle(
             or 0
         )
 
+    touched_stories: dict[int, np.ndarray] = {}
+
     def cluster() -> None:
         try:
-            assign_pending(session, should_stop=lambda: late(CLUSTER_RESERVE_S))
+            assign_pending(
+                session, should_stop=lambda: late(CLUSTER_RESERVE_S), touched=touched_stories
+            )
             left = int(
                 session.scalar(
                     select(func.count())
@@ -219,7 +224,8 @@ def _cycle(
     stage("embed", embed)
 
     def topics() -> None:
-        classify_recent(session)
+        # the stories the clustering wrote, with their centroid in memory (Task 29)
+        classify_recent(session, only=touched_stories)
 
     def retain() -> None:
         # articles that never joined a story are only "loose" when embedding and clustering did

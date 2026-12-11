@@ -6,7 +6,7 @@ import unicodedata
 
 from langdetect import DetectorFactory, LangDetectException, detect
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from now.models import Article
 from now.registry import SourceEntry
@@ -145,7 +145,9 @@ def _lang(text: str, fallback: str | None) -> str | None:
 
 def normalize_pending(session: Session, sources: dict[str, SourceEntry]) -> int:
     """Fill lang, agency and syndication_key on articles not yet normalized."""
-    rows = session.scalars(select(Article).where(Article.syndication_key.is_(None))).all()
+    rows = session.scalars(
+        select(Article).options(defer(Article.embedding)).where(Article.syndication_key.is_(None))
+    ).all()
     for art in rows:
         src = sources.get(art.source_id)
         art.lang = _lang(f"{art.title}. {art.extract}", src.language if src else None)

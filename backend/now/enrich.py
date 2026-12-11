@@ -5,7 +5,7 @@ import json
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from now.llm import (
     MAX_ARTICLES,
@@ -63,8 +63,11 @@ def enrich_story(
     """True when a summary was written; False when the story is empty or the cache is current.
     Only articles from `trusted_sources` (the curated registry) reach the prompt: the argument
     is required so that no caller can forget it and let imported sources inject text."""
-    query = select(Article).where(
-        Article.story_id == story_id, Article.source_id.in_(trusted_sources)
+    # the embedding (384 floats, about 4 KB) is never used here: do not download it (Task 29)
+    query = (
+        select(Article)
+        .options(defer(Article.embedding))
+        .where(Article.story_id == story_id, Article.source_id.in_(trusted_sources))
     )
     rows = session.scalars(
         query.order_by(Article.published_at, Article.id).limit(MAX_ARTICLES)
