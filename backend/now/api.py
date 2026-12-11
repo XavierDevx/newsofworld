@@ -2,6 +2,7 @@
 
 import hmac
 import ipaddress
+import math
 import os
 import threading
 from collections import OrderedDict, deque
@@ -13,7 +14,7 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import Engine, case, func, or_, select
+from sqlalchemy import DateTime, Engine, Float, case, cast, extract, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, defer
 
@@ -24,7 +25,14 @@ from now.models import StorySummary as StorySummaryRow
 from now.opml import normalize_feed_url, parse_opml, source_id_for
 from now.reader import ReaderFailed, ReaderRefused, RobotsCache, fetch_reader
 from now.registry import SourceEntry, load_registry
-from now.trend import ArticleRow, build_stats, trend_score
+from now.trend import (
+    DEFAULT_QUALITY,
+    HALF_LIFE_HOURS,
+    VELOCITY_CAP,
+    ArticleRow,
+    build_stats,
+    trend_score,
+)
 from now.urls import canonicalize_url
 
 # Task 13: "world" is everything, "chile" the stories mostly reported by Chilean outlets, the rest
@@ -173,6 +181,8 @@ def create_app(
     trusted_proxy_hops: int = 0,
     read_concurrency: int = READ_MAX_CONCURRENT,
     cache_ttl_s: float = 0.0,
+    exhaustive_ranking: bool = False,
+    ranking_batch: int | None = None,
 ) -> FastAPI:
     app = FastAPI(title="NOW: News of World")
     entries = {e.id: e for e in registry}
@@ -199,38 +209,10 @@ def create_app(
             "source": source_profile(a.source_id, rows.get(a.source_id), entries.get(a.source_id)),
         }
 
-    def ranked(
-        session: Session, hours: int, limit: int, section: Section, sort: Sort = "trend"
-    ) -> list[dict[str, Any]]:
-        at = clock()
-        in_window = (
-            Story.last_published_at >= at - timedelta(hours=hours),
-            Story.article_count > 0,
-        )
-        # the centroid (a 384-float vector) is only for the worker: never hydrate it here
-        query = select(Story).options(defer(Story.centroid)).where(*in_window)
-        if section == "chile":
-            # Chilean news = the story reads as Chilean (the worker's contest, Story.chile) AND at
-            # least half of its articles come from Chilean outlets. Neither alone is enough: a
-            # Chilean outlet covering a foreign story reads as foreign, and a foreign wire story
-            # that one Chilean outlet republished is under half. Only the window is scanned.
-            chilean = (
-                select(Article.story_id)
-                .join(Source, Source.id == Article.source_id)
-                .where(Article.story_id.in_(select(Story.id).where(*in_window)))
-                .group_by(Article.story_id)
-                .having(
-                    func.sum(case((Source.country == CHILE_COUNTRY, 1), else_=0)) * 2
-                    >= func.count()
-                )
-            )
-            query = query.where(Story.chile.is_(True), Story.id.in_(chilean))
-        elif section == "world":
-            # everything except sport, which lives in its own section (a story without a topic stays)
-            query = query.where(or_(Story.topic.is_(None), Story.topic != "sport"))
-        else:
-            query = query.where(Story.topic == section)
-        stories = session.scalars(query).all()
+    def scored_stories(
+        session: Session, stories: list[Story], at: datetime
+    ) -> list[tuple[float, dict[str, Any]]]:
+        """The score and the card of each story (those without articles are left out)."""
         if not stories:
             return []
         ids = [s.id for s in stories]
@@ -284,12 +266,118 @@ def create_app(
                     ),
                 )
             )
+        return scored
+
+    def top(
+        scored: list[tuple[float, dict[str, Any]]], limit: int, sort: Sort
+    ) -> list[dict[str, Any]]:
         if sort == "recent":
             # newest report first; the id breaks ties so the order is stable between requests
             scored.sort(key=lambda t: (t[1]["last_published_at"] or "", t[1]["id"]), reverse=True)
         else:
             scored.sort(key=lambda t: (-t[0], -t[1]["id"]))
         return [c for _, c in scored[:limit]]
+
+    def ranked(
+        session: Session, hours: int, limit: int, section: Section, sort: Sort = "trend"
+    ) -> list[dict[str, Any]]:
+        at = clock()
+        in_window = (
+            Story.last_published_at >= at - timedelta(hours=hours),
+            Story.article_count > 0,
+        )
+        # the centroid (a 384-float vector) is only for the worker: never hydrate it here
+        query = select(Story).options(defer(Story.centroid)).where(*in_window)
+        if section == "chile":
+            # Chilean news = the story reads as Chilean (the worker's contest, Story.chile) AND at
+            # least half of its articles come from Chilean outlets. Neither alone is enough: a
+            # Chilean outlet covering a foreign story reads as foreign, and a foreign wire story
+            # that one Chilean outlet republished is under half. Only the window is scanned.
+            chilean = (
+                select(Article.story_id)
+                .join(Source, Source.id == Article.source_id)
+                .where(Article.story_id.in_(select(Story.id).where(*in_window)))
+                .group_by(Article.story_id)
+                .having(
+                    func.sum(case((Source.country == CHILE_COUNTRY, 1), else_=0)) * 2
+                    >= func.count()
+                )
+            )
+            query = query.where(Story.chile.is_(True), Story.id.in_(chilean))
+        elif section == "world":
+            # everything except sport, which lives in its own section (a story without a topic stays)
+            query = query.where(or_(Story.topic.is_(None), Story.topic != "sport"))
+        else:
+            query = query.where(Story.topic == section)
+        # The score of a story needs all its articles and a week holds tens of thousands of stories:
+        # reading all of them for a list of 50 was about 18 MB per request (Task 31). The stories
+        # are visited from the best score they could have downwards, and the visit stops when no
+        # unseen story can beat the best `limit` already scored. `exhaustive_ranking` reads them
+        # all, the old way: the tests compare both.
+        if exhaustive_ranking:
+            return top(scored_stories(session, list(session.scalars(query).all()), at), limit, sort)
+        if sort == "recent":
+            # the newest report first does not depend on the score: the database orders and cuts
+            newest = (
+                query.where(
+                    Story.id.in_(select(Article.story_id).where(Article.story_id.is_not(None)))
+                )
+                .order_by(Story.last_published_at.desc(), Story.id.desc())
+                .limit(limit)
+            )
+            return top(
+                scored_stories(session, list(session.scalars(newest).all()), at), limit, sort
+            )
+        counts = (
+            select(
+                Article.story_id.label("sid"),
+                func.count().label("n"),
+                func.min(Article.published_at).label("first"),
+                func.max(Article.published_at).label("last"),
+            )
+            .where(Article.story_id.in_(select(Story.id).where(*in_window)))
+            .group_by(Article.story_id)
+            .subquery()
+        )
+        span_h = func.greatest(
+            cast(extract("epoch", counts.c.last - counts.c.first), Float) / 3600, 1.0
+        )
+        velocity = func.least(counts.c.n / span_h, VELOCITY_CAP) / VELOCITY_CAP
+        age_h = func.greatest(
+            cast(extract("epoch", literal(at, DateTime(timezone=True)) - counts.c.last), Float)
+            / 3600,
+            0.0,
+        )
+        # an upper bound of trend_score: the independent sources are at most the articles, the
+        # quality at most the best weight; the velocity and the age are the score's own
+        best = max([DEFAULT_QUALITY, *weights.values()])
+        bound = (
+            (func.ln(1 + counts.c.n) / math.log(2))
+            * (1 + velocity)
+            * best
+            * func.power(0.5, age_h / HALF_LIFE_HOURS)
+            * (1 + 1e-9)
+        )
+        ordered = (
+            query.join(counts, counts.c.sid == Story.id)
+            .add_columns(bound.label("bound"))
+            .order_by(bound.desc(), Story.id.desc())
+        )
+        batch = ranking_batch or max(limit * 4, 100)
+        got: dict[int, tuple[float, dict[str, Any]]] = {}
+        offset = 0
+        while True:
+            page = session.execute(ordered.offset(offset).limit(batch + 1)).all()
+            for score, card_ in scored_stories(session, [r[0] for r in page[:batch]], at):
+                got[card_["id"]] = (score, card_)
+            offset += batch
+            if len(page) <= batch:
+                break
+            if len(got) >= limit:
+                kth = sorted((v[0] for v in got.values()), reverse=True)[limit - 1]
+                if kth > float(page[batch][1]):
+                    break
+        return top(list(got.values()), limit, sort)
 
     lists: dict[tuple[int, int, str, str], tuple[datetime, list[dict[str, Any]]]] = {}
 

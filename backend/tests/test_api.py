@@ -21,6 +21,8 @@ def seed_story(
     age_h: float = 1.0,
     tag: str = "s",
     agency: str | None = None,
+    varied: bool = False,
+    gap_h: float = 1.0,
 ) -> Story:
     """A story with n articles spread over `sources`, the latest `age_h` hours old."""
     last = NOW - timedelta(hours=age_h)
@@ -35,8 +37,8 @@ def seed_story(
             source_id=sources[i % len(sources)],
             canonical_url=f"https://x.example/{tag}-{story.id}-{i}",
             title=f"{tag} story {story.id} article {i}",
-            published_at=last - timedelta(hours=n - 1 - i),
-            extract="extract",
+            published_at=last - timedelta(hours=(n - 1 - i) * gap_h),
+            extract=(" ".join(f"w{story.id}x{i}y{j}" for j in range(20)) if varied else "extract"),
             agency=agency,
             story_id=story.id,
         )
@@ -463,3 +465,134 @@ def test_a_kept_list_does_not_hide_a_story_detail(engine: Engine, session: Sessi
     story = seed_story(session, 2, ["gb-a", "gb-b"], tag="one")
     client.get("/digest")
     assert client.get(f"/stories/{story.id}").status_code == 200
+
+
+# ---------------------------------------------------------------- Task 31: bounded ranking
+
+
+def _random_world(session: Session, n_stories: int) -> list[SourceEntry]:
+    import random
+
+    rng = random.Random(31)
+    reg = [
+        make_source(id=f"s{i}", country=c, quality=q)
+        for i, (c, q) in enumerate(
+            [("GB", "high"), ("CL", "medium"), ("US", "low"), ("CL", "high"), ("FR", "medium")]
+        )
+    ]
+    for s in reg:
+        ensure_source(session, s)
+    session.commit()
+    ids = [e.id for e in reg]
+    for k in range(n_stories):
+        story = seed_story(
+            session,
+            rng.choice([1, 1, 1, 2, 3, 5, 9, 14]),
+            rng.sample(ids, rng.randint(1, len(ids))),
+            age_h=rng.uniform(0.2, 160),
+            tag=f"r{k}",
+            agency=rng.choice([None, None, "reuters", "afp"]),
+            varied=rng.random() < 0.6,
+        )
+        story.topic = rng.choice([None, "sport", "tech", "health", "business", "screen"])
+        story.chile = rng.random() < 0.3
+    session.commit()
+    return reg
+
+
+def test_the_bounded_ranking_gives_the_same_lists_as_reading_every_story(
+    engine: Engine, session: Session
+) -> None:
+    reg = _random_world(session, 450)
+    full = TestClient(create_app(engine, reg, now=lambda: NOW, exhaustive_ranking=True))
+    # a tiny batch makes the stop condition decide the result many times over
+    for batch in (None, 4, 9):
+        fast = TestClient(create_app(engine, reg, now=lambda: NOW, ranking_batch=batch))
+        for path in ("/digest", "/stories"):
+            for section in ("world", "chile", "sport", "tech", "health", "business", "screen"):
+                for sort in ("trend", "recent"):
+                    q = f"{path}?section={section}&sort={sort}"
+                    assert fast.get(q).json() == full.get(q).json(), (batch, q)
+
+
+def test_the_bounded_ranking_reads_far_fewer_articles_than_the_window_holds(
+    engine: Engine, session: Session
+) -> None:
+    reg = _random_world(session, 450)
+    total = session.query(Article).count()
+    seen = 0
+
+    def count(conn, cursor, statement, parameters, context, executemany):  # type: ignore[no-untyped-def]
+        nonlocal seen
+        if statement.lstrip().startswith("SELECT articles.id, articles.source_id"):
+            seen += max(cursor.rowcount, 0)
+
+    client = TestClient(create_app(engine, reg, now=lambda: NOW))
+    event.listen(engine, "after_cursor_execute", count)
+    try:
+        assert len(client.get("/stories").json()["stories"]) == 50
+    finally:
+        event.remove(engine, "after_cursor_execute", count)
+    assert 0 < seen < total / 2, (seen, total)
+
+
+def test_the_bounded_ranking_visits_more_stories_when_the_best_ones_are_not_the_biggest(
+    engine: Engine, session: Session
+) -> None:
+    """A story with many articles from one wire has a high bound but a low score: the visit must
+    go on until the bound of the unseen falls below the best scores."""
+    reg = [make_source(id="gb-a", quality="high"), make_source(id="gb-b", quality="high")]
+    for s in reg:
+        ensure_source(session, s)
+    session.commit()
+    for k in range(130):  # many articles, one wire: one independent source each
+        seed_story(session, 12, ["gb-a"], age_h=1.0, tag=f"wire{k}", agency="reuters")
+    real = [seed_story(session, 2, ["gb-a", "gb-b"], age_h=1.0, tag=f"real{k}") for k in range(5)]
+    fast = TestClient(create_app(engine, reg, now=lambda: NOW)).get("/digest").json()["stories"]
+    full = (
+        TestClient(create_app(engine, reg, now=lambda: NOW, exhaustive_ranking=True))
+        .get("/digest")
+        .json()["stories"]
+    )
+    assert fast == full
+    assert {s.id for s in real} <= {c["id"] for c in fast}
+
+
+def _same_lists(engine: Engine, reg: list[SourceEntry], batch: int) -> list[dict[str, object]]:
+    fast = TestClient(create_app(engine, reg, now=lambda: NOW, ranking_batch=batch))
+    full = TestClient(create_app(engine, reg, now=lambda: NOW, exhaustive_ranking=True))
+    got = fast.get("/digest").json()["stories"]
+    assert got == full.get("/digest").json()["stories"]
+    return got  # type: ignore[no-any-return]
+
+
+def test_a_story_with_many_independent_sources_that_is_older_is_not_missed(
+    engine: Engine, session: Session
+) -> None:
+    """Many fresh single-article stories fill the first pages; the older story with eight
+    independent sources scores higher, and only a bound that counts its sources finds it."""
+    reg = [make_source(id=f"o{i}", quality="high") for i in range(8)]
+    for s in reg:
+        ensure_source(session, s)
+    session.commit()
+    for k in range(24):
+        seed_story(session, 1, ["o0"], age_h=1.0, tag=f"fresh{k}", varied=True)
+    big = seed_story(session, 8, [e.id for e in reg], age_h=14.0, tag="big", varied=True, gap_h=1.0)
+    got = _same_lists(engine, reg, 2)
+    assert got[0]["id"] == big.id
+
+
+def test_a_burst_of_reports_that_is_not_the_biggest_story_is_not_missed(
+    engine: Engine, session: Session
+) -> None:
+    """The velocity (sources per hour) lifts a score up to twice: a bound without it misses a
+    burst that is behind slower stories of the same size."""
+    reg = [make_source(id=f"o{i}", quality="high") for i in range(2)]
+    for s in reg:
+        ensure_source(session, s)
+    session.commit()
+    burst = seed_story(session, 2, ["o0", "o1"], age_h=1.0, tag="burst", varied=True, gap_h=0.1)
+    for k in range(24):  # two sources over ten hours
+        seed_story(session, 2, ["o0", "o1"], age_h=1.0, tag=f"slow{k}", varied=True, gap_h=10.0)
+    got = _same_lists(engine, reg, 2)
+    assert got[0]["id"] == burst.id
