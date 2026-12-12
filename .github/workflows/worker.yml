@@ -7,14 +7,49 @@ on:
   schedule:
     - cron: "17 * * * *"   # every hour, off the hour (GitHub delays runs on the hour); was every three hours until 2026-12-09
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Run even inside the quiet hours"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
   group: worker
   cancel-in-progress: false   # a running cycle is never cut; the database lock also allows only one
 jobs:
+  # Quiet hours (Task 32): the free database has 5 GB of transfer a month and nobody reads the news
+  # between midnight and 7 am in Santiago (03:00 to 10:00 UTC in summer). The hour is checked here,
+  # before the environment and its secrets are touched. Repository variable NOW_QUIET_UTC, "start-end"
+  # in UTC hours, end excluded; "off" runs always; unset = 3-10. A manual run can force a cycle.
+  gate:
+    if: ${{ !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      skip: ${{ steps.hour.outputs.skip }}
+    steps:
+      - id: hour
+        env:
+          QUIET: ${{ vars.NOW_QUIET_UTC }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          quiet="${QUIET:-3-10}"
+          hour=$((10#$(date -u +%H)))
+          skip=false
+          if [ "$FORCE" != "true" ] && [[ "$quiet" =~ ^([0-9]{1,2})-([0-9]{1,2})$ ]]; then
+            start=$((10#${BASH_REMATCH[1]})); end=$((10#${BASH_REMATCH[2]}))
+            if [ "$start" -lt "$end" ]; then
+              [ "$hour" -ge "$start" ] && [ "$hour" -lt "$end" ] && skip=true
+            else
+              { [ "$hour" -ge "$start" ] || [ "$hour" -lt "$end" ]; } && skip=true
+            fi
+          fi
+          echo "hour=$hour quiet=$quiet skip=$skip"
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
   cycle:
-    if: ${{ !github.event.repository.fork }}   # a fork has no secrets and must not run it
+    needs: gate
+    if: ${{ !github.event.repository.fork && needs.gate.outputs.skip != 'true' }}   # a fork has no secrets and must not run it
     # secrets live in this environment, restricted to the main branch (docs/deployment.md): a branch
     # with an edited workflow cannot read them
     environment: production

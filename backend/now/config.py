@@ -33,8 +33,8 @@ class Settings:
     admin_token: str | None = field(default=None, repr=False)
     trusted_proxy_hops: int = 0
     # seconds the API keeps a ranked list before reading the database again (0 = never). The worker
-    # writes once an hour; every request used to read the whole window (Task 30)
-    api_cache_s: float = 300.0
+    # writes once an hour, so an hour is the longest a list can be stale (Task 30, 32)
+    api_cache_s: float = 3600.0
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> "Settings":
@@ -62,7 +62,7 @@ class Settings:
         prune_mode = (env.get("NOW_PRUNE") or "report").strip().lower()
         if prune_mode not in ("off", "report", "delete"):
             raise ValueError("NOW_PRUNE must be off, report or delete")
-        api_cache_s = float(env.get("NOW_API_CACHE_S", "300"))
+        api_cache_s = float(env.get("NOW_API_CACHE_S", "3600"))
         if not math.isfinite(api_cache_s) or api_cache_s < 0:
             raise ValueError("NOW_API_CACHE_S must be a number of seconds, 0 or more")
         return cls(

@@ -58,6 +58,7 @@ The first worker cycle with the Task 27 code was the one of **22:00 UTC on 2026-
 | 27 | Fixes from the independent review of Tasks 20 to 25 (migration 0005: `sources.outlet`, tombstones) | `task-27-review-fixes.md` |
 | 29 | Cut the data the worker reads from Neon (Neon warned at 82% of 5 GB of transfer on 2026-12-11) (merged 2026-12-11 10:58 Santiago as `0fa640b`; independent Opus review ordered after the merge) | `task-29-egress.md` |
 | 30 | Fixes from the Opus review of Task 29 (clustering equivalence, less transfer in topics/cluster/`/read`, API list cache `NOW_API_CACHE_S`, `CycleReport.notes`) (merged 2026-12-11 as `2de09b1`; **API deploy pending**) | `task-30-review-fixes.md` |
+| 32 | Summaries for stories that need one, API cache 3600 s, quiet hours 03:00-10:00 UTC in the worker workflow (`NOW_QUIET_UTC`) (branch `task-32-automation`, **merge only on Javier's word**) | `task-32-automation.md` |
 | 31 | The API ranks lists with a score upper bound in SQL instead of reading the whole 7-day window (measured locally: 18 MB to under 1 MB per `/stories`); fixes of its own Opus review (REPEATABLE READ snapshot, one rebuild per expired list, summaries only for listed stories) (merged 2026-12-11 as `ad7570b`; **API deploy pending**) | `task-31-api-ranking.md` |
 | 28 | Guardian and NYT feeds out (Javier: "Quita los ocho"); purge script for what was stored (merged; **purge pending**) | `task-28-remove-guardian-nyt.md` |
 | Home update (2026-12-10) | Home shows the day's five most covered stories; the word "independent" became "distinct" in the interface | ledger, `DESIGN.md` 5.1, 5.2, 5.14 |
@@ -188,3 +189,5 @@ Do not weaken these without asking Javier. The list is in `CLAUDE.md`; this is h
 8. **Be direct with the owner**: no cheap validation, point out gaps in the reasoning, show trade-offs with a recommendation, not a survey.
 9. **Commit messages** carry the decision and the reason; attribution lines come from the session's instructions.
 10. **Public repo**: no secrets, no personal data beyond what is already in the repository, no third-party text.
+
+**Neon reading (2026-12-12):** the Neon MCP connector can read the project's `data_transfer_bytes` with `describe_project` (project `royal-night-50608459`; the value rolls up about 1 minute past each hour). 4.923 GB of 5 GB at 19:10 UTC; one cycle 1.38 MB; the cap ends 2027-01-01. Without the Launch-then-Free reset in Billing (Javier's, two clicks) the allowance runs out in about a day and a half and the site goes down until 1 January. Check it first thing in the next session.

@@ -178,6 +178,27 @@ def test_changing_the_model_or_the_prompt_rebuilds_the_cached_summary(
     assert enrich_story(session, second, sid, trusted) is True and second.calls == 2
 
 
+def test_a_rebuilt_summary_is_stamped_again_so_it_is_not_picked_for_work_again(
+    session: Session,
+) -> None:
+    """Task 32: the candidate query compares the summary's date with the story's last article."""
+    from datetime import UTC, datetime, timedelta
+
+    from now.models import StorySummary as Row
+
+    sid = make_story(session)
+    trusted = {"src-a", "src-b", "src-c"}
+    enrich_story(session, _Tagged(GOOD, "gemini:model-1"), sid, trusted)
+    row = session.get(Row, sid)
+    assert row is not None
+    row.created_at = datetime.now(UTC) - timedelta(days=1)
+    session.commit()
+    assert enrich_story(session, _Tagged(GOOD, "gemini:model-2"), sid, trusted) is True
+    session.expire_all()
+    row = session.get(Row, sid)
+    assert row is not None and row.created_at > datetime.now(UTC) - timedelta(minutes=5)
+
+
 def test_an_empty_key_counts_as_missing() -> None:
     """An unset GitHub secret reaches the worker as an empty string, not as an absent variable."""
     import pytest
