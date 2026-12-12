@@ -4,7 +4,7 @@ import hashlib
 import json
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, defer
 
 from now.llm import (
@@ -97,5 +97,6 @@ def enrich_story(
         session.add(StorySummaryRow(story_id=story_id, content_hash=digest, summary_json=payload))
     else:
         existing.content_hash, existing.summary_json = digest, payload
+        existing.created_at = func.now()  # the candidate query compares it with the last article
     session.commit()
     return True

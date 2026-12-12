@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 import numpy as np
-from sqlalchemy import Connection, func, select, text
+from sqlalchemy import Connection, func, or_, select, text
 from sqlalchemy.orm import Session
 
 from now.cluster import assign_pending, embed_pending
@@ -22,6 +22,7 @@ from now.enrich import enrich_story
 from now.ingest import INGEST_BUDGET_S, USER_AGENT, DomainLimiter, ingest_sources
 from now.llm import LLMProvider, provider_from_env
 from now.models import Article, Source, Story
+from now.models import StorySummary as StorySummaryRow
 from now.normalize import normalize_pending
 from now.registry import SourceEntry, load_registry
 from now.retention import prune
@@ -201,7 +202,7 @@ def _cycle(
 
     def enrich() -> None:
         cutoff = datetime.now(UTC) - timedelta(hours=ENRICH_WINDOW_HOURS)
-        story_ids = enrich_candidates(session, cutoff, settings.enrich_limit)
+        story_ids = enrich_candidates(session, cutoff, settings.enrich_limit, trusted)
         for n, story_id in enumerate(story_ids):
             if late():
                 report.skipped.append(
@@ -304,16 +305,40 @@ def run_cycle(
     return report
 
 
-def enrich_candidates(session: Session, cutoff: datetime, limit: int) -> list[int]:
-    """The stories that get a summary this cycle: the ones with most articles first (a story many
-    outlets cover is the one the digest ranks high and the reader opens), the newest breaking ties.
-    Newest-first alone gave the slots to whichever single-article stories arrived last."""
+def enrich_candidates(
+    session: Session, cutoff: datetime, limit: int, trusted: set[str] | None = None
+) -> list[int]:
+    """The stories that get a summary this cycle: stories of two or more articles (a summary of one
+    article is no context) that have no summary yet or whose summary is older than their last
+    article, the ones with most articles first (a story many outlets cover is the one the digest
+    ranks high and the reader opens), the newest breaking ties. Stories with an up-to-date summary
+    are left out so the slots go to work that is needed: before, the 30 biggest stories took them
+    every cycle, almost all already summarised, and the stories the digest shows stayed without
+    one (Task 32). `trusted` leaves out stories with no article from the curated registry, which
+    `enrich_story` never summarises and would hold a slot for ever."""
+    query = (
+        select(Story.id)
+        .outerjoin(StorySummaryRow, StorySummaryRow.story_id == Story.id)
+        .where(
+            Story.last_published_at >= cutoff,
+            Story.article_count >= 2,
+            or_(
+                StorySummaryRow.story_id.is_(None),
+                StorySummaryRow.created_at < Story.last_published_at,
+            ),
+        )
+    )
+    if trusted is not None:
+        query = query.where(
+            select(Article.id)
+            .where(Article.story_id == Story.id, Article.source_id.in_(trusted))
+            .exists()
+        )
     return list(
         session.scalars(
-            select(Story.id)
-            .where(Story.last_published_at >= cutoff)
-            .order_by(Story.article_count.desc(), Story.last_published_at.desc(), Story.id.desc())
-            .limit(limit)
+            query.order_by(
+                Story.article_count.desc(), Story.last_published_at.desc(), Story.id.desc()
+            ).limit(limit)
         )
     )
 

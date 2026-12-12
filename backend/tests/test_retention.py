@@ -312,7 +312,7 @@ def test_loose_articles_wait_when_clustering_did_not_finish(session: Session) ->
 def test_the_api_cache_setting_is_read_and_checked() -> None:
     from now.config import Settings
 
-    assert Settings.from_env({}).api_cache_s == 300.0
+    assert Settings.from_env({}).api_cache_s == 3600.0
     assert Settings.from_env({"NOW_API_CACHE_S": "0"}).api_cache_s == 0.0
     assert Settings.from_env({"NOW_API_CACHE_S": "45.5"}).api_cache_s == 45.5
     for bad in ("-1", "nan", "inf", "soon"):
