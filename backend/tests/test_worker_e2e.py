@@ -493,6 +493,8 @@ def test_the_publish_stage_writes_the_snapshots_and_waits_until_the_next_one_is_
     first = run_cycle(on, Web().client(), FakeProvider())
     assert first.errors == [] and first.published["written"] > 0
     assert "list:digest:world:trend" in fake.rows and "sources" in fake.rows
+    # last stage: a slow publish cannot push retention out of the cycle
+    assert list(first.timings)[-2:] == ["retention", "publish"]
 
     soon = run_cycle(on, Web().client(), FakeProvider())
     assert soon.published == {} and soon.errors == []
