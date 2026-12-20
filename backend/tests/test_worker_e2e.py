@@ -467,3 +467,52 @@ def test_a_cycle_hands_the_new_vectors_to_the_cluster_stage_and_reports_notes(
     assert isinstance(embeddings, dict) and len(embeddings) == report.new_articles > 0
     assert report.notes == ["cluster: spy"]
     assert json.loads(json.dumps(asdict(report)))["notes"] == ["cluster: spy"]
+
+
+def _with_publish(settings: Settings, **more: object) -> Settings:
+    from tests.test_publish import SECRET
+
+    return replace(settings, d1_account="acc", d1_database="db", d1_token=SECRET, **more)  # type: ignore[arg-type]
+
+
+def test_the_publish_stage_writes_the_snapshots_and_waits_until_the_next_one_is_due(
+    tmp_path: Path, engine: Engine, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Task 33: off without D1 values; with them, a cycle ends by copying what the API would say
+    into D1, and a cycle that runs before `publish_every_min` has passed leaves it alone."""
+    from now import worker
+    from tests.test_publish import FakeD1
+
+    fake = FakeD1()
+    monkeypatch.setattr(worker, "D1", lambda *_a, **_k: fake.d1())
+    base = settings_for(tmp_path, three_sources())
+    off = run_cycle(base, Web().client(), FakeProvider())
+    assert "publish" not in off.timings and not fake.rows
+
+    on = _with_publish(base)
+    first = run_cycle(on, Web().client(), FakeProvider())
+    assert first.errors == [] and first.published["written"] > 0
+    assert "list:digest:world:trend" in fake.rows and "sources" in fake.rows
+
+    soon = run_cycle(on, Web().client(), FakeProvider())
+    assert soon.published == {} and soon.errors == []
+
+    always = run_cycle(_with_publish(base, publish_every_min=0.0), Web().client(), FakeProvider())
+    assert always.published["written"] == 0 and always.published["unchanged"] > 0
+
+
+def test_a_d1_failure_turns_the_cycle_red_without_losing_the_rest(
+    tmp_path: Path, engine: Engine, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from now import worker
+    from tests.test_publish import FakeD1
+
+    fake = FakeD1()
+    fake.fail = True
+    monkeypatch.setattr(worker, "D1", lambda *_a, **_k: fake.d1())
+    report = run_cycle(
+        _with_publish(settings_for(tmp_path, three_sources())), Web().client(), FakeProvider()
+    )
+    assert report.errors == ["stage publish: PublishError"]
+    assert report.new_articles > 0 and report.enriched > 0  # what came before is stored
+    assert exit_code(report) == 1

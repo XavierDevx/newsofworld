@@ -228,3 +228,15 @@ All three keep: worker in GitHub Actions, Gemini in the worker only, Netlify or 
 2. **History and repetition:** keep single-outlet stories 4 days (with a "context sources" exception) and cap sport and Film & TV at 8 days whatever their outlets? Or drop those sections or the gadget, game and car feeds after the measurement query?
 3. **Reader mode:** can it be paused (design A), or is it a must (design B)?
 4. Does Netlify's billing page show **credits**? If yes, the front end should move to Cloudflare static too.
+
+## 9. Implementation status (design A approved by Javier, 2026-12-20)
+
+**Step 4, the publish stage: built, not merged, not deployed.**
+
+- `backend/now/publish.py`: asks the API code itself (`create_app` through `TestClient`) for the 28 lists (digest and stories, 7 sections, trend and recent), the page of every listed story in English and Spanish (the Spanish page differs only in the summary, taken from the stored row, so the articles are read once), and `/sources`; writes them to D1 as `snapshots(key, body, hash, updated_at)`. Only rows whose hash changed are written; the hash ignores `score` (it decays with the clock and the front end does not show it); rows no list refers to are deleted; `meta:published` is written last and drives the cadence.
+- Worker: stage `publish` after `enrich`, on only when `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID` and `CLOUDFLARE_D1_TOKEN` are set (secrets in the `production` environment); `NOW_PUBLISH_EVERY_MIN` (default 60) is the shortest time between two snapshots; `skip_when_late`; a D1 failure turns the cycle red and loses nothing else.
+- Tests: 12 new (snapshot equals the API answer byte for byte as data, second publish writes nothing, deletions, cadence, token never in an error, settings with empty secrets, worker integration and failure). Full suite 550 passed; ruff and mypy clean.
+
+**Known gap against the budget of section 4.** The doc assumed one pass of at most 4 MB per cycle. This implementation reads the lists the way the API does (about 28 list reads, each up to ~0.9 MB in the Task 31 bench, which had artificial ties) plus one read per listed story page: the real cost per publish is **not measured** and could be several MB to ~25 MB. With the default cadence (hourly) that could exceed the 5 GB allowance; with `NOW_PUBLISH_EVERY_MIN=360` the same read would be about a quarter of that. It must be measured with the byte-counting bench (Task 30/31) before this goes live; until then publishing stays off by default.
+
+**Not built yet:** the Cloudflare Worker that serves the rows, the D1 database and token (Javier's account), the `netlify.toml` rewrite, the slimming migration (step 2), the section measurement query (step 3).

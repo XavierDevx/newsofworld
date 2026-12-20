@@ -24,6 +24,7 @@ from now.llm import LLMProvider, provider_from_env
 from now.models import Article, Source, Story
 from now.models import StorySummary as StorySummaryRow
 from now.normalize import normalize_pending
+from now.publish import D1, due, publish
 from now.registry import SourceEntry, load_registry
 from now.retention import prune
 from now.topics import classify_recent
@@ -57,6 +58,8 @@ class CycleReport:
     skipped: list[str] = field(default_factory=list)
     # what the retention rules deleted ("delete" mode) or would delete ("report" mode)
     retention: dict[str, int] = field(default_factory=dict)
+    # what the publish stage wrote to D1 (empty when it is off or the last snapshot is recent)
+    published: dict[str, int] = field(default_factory=dict)
     # things a green cycle should still say (an optimisation that fell back to the slow way)
     notes: list[str] = field(default_factory=list)
 
@@ -253,9 +256,28 @@ def _cycle(
         report.retention = result.as_dict()
         log.info("retention (%s): %s", settings.prune_mode, report.retention)
 
+    def publish_snapshots() -> None:
+        # a failure here makes the cycle red (the site would serve an old snapshot) but nothing
+        # else is lost: the next cycle tries again
+        assert settings.d1_account and settings.d1_database and settings.d1_token
+        d1 = D1(settings.d1_account, settings.d1_database, settings.d1_token, client)
+        at = datetime.now(UTC)
+        if not due(d1, at, settings.publish_every_min):
+            log.info("publish: the last snapshot is newer than %s min", settings.publish_every_min)
+            return
+        result = publish(session.get_bind(), registry, d1, at)  # type: ignore[arg-type]
+        report.published = {
+            "written": result.written,
+            "unchanged": result.unchanged,
+            "deleted": result.deleted,
+            "stories": result.stories,
+        }
+
     stage("cluster", cluster)
     stage("topics", topics, skip_when_late=True)
     stage("enrich", enrich, skip_when_late=True)
+    if settings.publish_enabled:
+        stage("publish", publish_snapshots, skip_when_late=True)
     if settings.prune_mode != "off":
         stage("retention", retain, skip_when_late=True)
 
