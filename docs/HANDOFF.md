@@ -122,7 +122,7 @@ Do not weaken these without asking Javier. The list is in `CLAUDE.md`; this is h
 
 ## 8. Pending
 
-- Task 35, T1 (Cloudflare Worker, config and unit tests in `cloudflare/`) is on branch `task-35-t1`, awaiting T2 to T4 and review; not merged.
+- Task 35, T1 to T4 (Cloudflare Worker, conformance test, local smoke, deploy workflow not run) are on branches `task-35-t1` and `task-35-t2-t4`, awaiting review; not merged.
 - Task 34, T1 (front-end fixes) and T2 (story header with outlets, countries and timing) are merged (2026-12-20, `fed5af7`); deploy to Netlify is Javier's. T3 to T6 wait for Javier's answers to the four questions in the document.
 - Task 33 (free hosting, design A, `docs/tasks/task-33-free-hosting.md`): **the publish stage is merged but off.** It copies the API's answers (21 lists, story pages in English and Spanish, sources) into Cloudflare D1 at the end of a cycle, every `NOW_PUBLISH_EVERY_MIN` minutes (default 90), reading about 5.3 MB of Neon each time. It switches on when the secrets `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID` and `CLOUDFLARE_D1_TOKEN` exist in the `production` environment. Context: Neon's 5 GB transfer allowance was passed (5.38 GB on 2026-12-20; the period resets 2027-01-01), its console asks for a paid plan, the site shows no news; Javier will not spend money. **Not built:** the Cloudflare Worker that serves the rows, the D1 database and token (his account), the `netlify.toml` rewrite, the slimming migration (retention on, `halfvec`, drop article embeddings), the section measurement query. Cause of the empty site not verified (Fly API or Neon refusing the API's connections).
 

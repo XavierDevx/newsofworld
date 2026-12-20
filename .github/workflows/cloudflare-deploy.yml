@@ -1,0 +1,118 @@
+name: cloudflare-deploy
+# Deploys the Worker of cloudflare/ (Task 35, plan section 3.1). It is written but was NOT run when it
+# was committed: it needs the secrets of the `production` environment, which are Javier's step J1.
+#
+# What it does, in order: tests, writes the real D1 database id into wrangler.toml on the runner
+# (masked, never committed: the checkout has no push credentials), `wrangler deploy`, then checks
+# /health on the workers.dev URL. Expected right after the first deploy: 503 {"status":"empty"} (the
+# database exists but nothing was published yet); after a publish: 200 {"status":"ok"}. Any other
+# answer fails the run.
+#
+# Secrets (environment `production`, which is restricted to `main`; no others are read here):
+#   CLOUDFLARE_ACCOUNT_ID       identifier, passed to wrangler only in the deploy step
+#   CLOUDFLARE_DEPLOY_TOKEN     Account / Workers Scripts / Edit; used only by `wrangler deploy`
+#   CLOUDFLARE_D1_DATABASE_ID   identifier, used only to fill wrangler.toml
+# The D1 token (CLOUDFLARE_D1_TOKEN, can read and delete every D1 database of the account) is never
+# named in this file, so this job never receives it: GitHub passes a job only the secrets its steps
+# name. The deploy token cannot touch D1 data.
+#
+# Triggers: a push to `main` that touches cloudflare/ (or this file) and a manual run. There is no
+# pull_request trigger and no input: nothing a contributor writes reaches a `run:` line, and a fork
+# or a branch never gets the secrets.
+#
+# Fallback if Javier prefers not to create the deploy token (plan section 3.2): delete this file and
+# connect the repository to the Worker in the Cloudflare dashboard (Workers Builds: root directory
+# `cloudflare`, deploy command `npx wrangler deploy`, builds of other branches off). Costs: the
+# Cloudflare GitHub app reads the repository, the database id must then be committed in wrangler.toml
+# and the setup lives in a dashboard that a pull request cannot review. Not recommended.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cloudflare/**"
+      - ".github/workflows/cloudflare-deploy.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cloudflare-deploy
+  cancel-in-progress: false   # a deploy that started is never cut half way
+jobs:
+  deploy:
+    # a manual run from another branch must not deploy it (the environment only lets `main` in as well)
+    if: ${{ github.ref == 'refs/heads/main' && !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Put the database id into wrangler.toml (masked)
+        env:
+          D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
+        run: |
+          if [ -z "$D1_DATABASE_ID" ]; then
+            echo "::error::the secret CLOUDFLARE_D1_DATABASE_ID is empty or missing in the production environment"
+            exit 1
+          fi
+          # mask first: wrangler prints its bindings, id included, and every later step is masked too
+          echo "::add-mask::$D1_DATABASE_ID"
+          if ! printf '%s' "$D1_DATABASE_ID" | grep -Eq '^[0-9A-Fa-f-]{36}$'; then
+            echo "::error::CLOUDFLARE_D1_DATABASE_ID is not a database id (36 characters: hex and dashes)"
+            exit 1
+          fi
+          grep -q '__D1_DATABASE_ID__' wrangler.toml
+          sed -i "s/__D1_DATABASE_ID__/${D1_DATABASE_ID}/" wrangler.toml
+          if grep -q '__D1_DATABASE_ID__' wrangler.toml; then
+            echo "::error::the placeholder is still in wrangler.toml"
+            exit 1
+          fi
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -o pipefail   # a failing wrangler must fail the step, not be hidden by tee
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::CLOUDFLARE_DEPLOY_TOKEN or CLOUDFLARE_ACCOUNT_ID is empty or missing in the production environment"
+            exit 1
+          fi
+          npx wrangler deploy 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+          # the Worker's public address, from wrangler's own output; only this exact shape is kept
+          url="$(grep -Eo 'https://now-api\.[a-z0-9-]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -n 1 || true)"
+          if [ -z "$url" ]; then
+            echo "::error::wrangler did not print the workers.dev address; check workers_dev in wrangler.toml and the subdomain of the account"
+            exit 1
+          fi
+          echo "WORKER_URL=$url" >> "$GITHUB_ENV"
+      - name: Smoke test /health
+        # no secret here: the Worker is public
+        run: |
+          ok=false
+          for i in $(seq 1 12); do
+            rm -f "$RUNNER_TEMP/health.json"
+            code="$(curl -sS --max-time 15 -o "$RUNNER_TEMP/health.json" -w '%{http_code}' "$WORKER_URL/health" || true)"
+            status="$(jq -r '.status // empty' "$RUNNER_TEMP/health.json" 2>/dev/null || true)"
+            echo "attempt $i: HTTP $code, status '$status'"
+            # empty = deployed, nothing published yet; ok = published and fresh
+            if { [ "$code" = 503 ] && [ "$status" = empty ]; } || { [ "$code" = 200 ] && [ "$status" = ok ]; }; then
+              ok=true
+              break
+            fi
+            sleep 5   # a new workers.dev address can take a few seconds to answer
+          done
+          if [ "$ok" != true ]; then
+            echo "::error::/health answered neither 503 'empty' nor 200 'ok' (last: HTTP $code, status '$status'); stale or unavailable means the data or the binding, not the code"
+            exit 1
+          fi
