@@ -1071,7 +1071,7 @@ test.describe("home, loading screen", () => {
   test("a digest that fails to load does not take the rest of the home with it", async ({ page }) => {
     await mockApi(page, { ...withRegistry, "/digest": () => ({ status: 500, body: { detail: "boom" } }) });
     await page.goto("/");
-    await expect(page.locator(".home-stories").getByText("Could not load this page. Try again.")).toBeVisible();
+    await expect(page.locator(".home-stories").getByText("Could not load today's stories. Check your connection, then try again.")).toBeVisible();
     await expect(page.locator(".manifesto p")).toHaveCount(5);
     await expect(page.getByText("5 outlets in 3 countries, in 3 languages.")).toBeVisible();
   });
@@ -1129,7 +1129,7 @@ test.describe("home, loading screen", () => {
   test("a registry that fails to load does not take the manifesto with it", async ({ page }) => {
     await mockApi(page, { "/sources": () => ({ status: 500, body: { detail: "boom" } }) });
     await page.goto("/");
-    await expect(page.getByText("Could not load this page. Try again.")).toBeVisible();
+    await expect(page.getByText("Could not load the sources summary. Check your connection, then try again.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
     await expect(page.locator(".manifesto p")).toHaveCount(5);
     await expect(page.getByRole("link", { name: "Read today's digest" })).toBeVisible();

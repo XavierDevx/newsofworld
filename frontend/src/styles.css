@@ -401,7 +401,8 @@ a:hover {
 /* titles are cut by the line only, never inside a word ("fictio-nal"); running text keeps its hyphens */
 .page-title,
 .item h2,
-.item h3 {
+.item h3,
+.state {
   hyphens: manual;
 }
 
@@ -537,6 +538,11 @@ a:hover {
 /* Claims and their source markers: the one distinctive element. */
 .claims > * + * {
   margin-top: 1rem;
+}
+
+/* a claim's last word and its markers: one unit for the line breaker */
+.keep {
+  white-space: nowrap;
 }
 
 .marker {

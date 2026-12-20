@@ -1,6 +1,24 @@
-import type { Article, Claim, SourceProfile, Summary } from "./types";
+import type { Article, Claim, CoverageMark, SourceProfile, Summary } from "./types";
 
 export type Lang = "en" | "es";
+
+/** Intl formatters are costly to build and a list builds the same ones for every row: one per language. */
+function cached<T>(make: (lang: string) => T): (lang: string) => T {
+  const made = new Map<string, T>();
+  return (lang) => {
+    let value = made.get(lang);
+    if (value === undefined) {
+      value = make(lang);
+      made.set(lang, value);
+    }
+    return value;
+  };
+}
+
+const relativeFormat = cached((lang) => new Intl.RelativeTimeFormat(lang, { numeric: "auto" }));
+const listFormat = cached((lang) => new Intl.ListFormat(lang, { style: "long", type: "conjunction" }));
+const regionNames = cached((lang) => new Intl.DisplayNames(lang, { type: "region" }));
+const languageNames = cached((lang) => new Intl.DisplayNames(lang, { type: "language" }));
 
 /** The language the reader wants the summaries in: the stored choice, else the interface language
  *  (Task 16). Once chosen it no longer follows the interface language. */
@@ -20,7 +38,7 @@ export function relativeTime(iso: string | null, now: Date, lang: Lang): string 
   const then = new Date(iso).getTime();
   if (Number.isNaN(then)) return "";
   const seconds = Math.max(0, Math.round((now.getTime() - then) / 1000));
-  const formatter = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
+  const formatter = relativeFormat(lang);
   if (seconds < 60) return formatter.format(0, "second");
   const minutes = Math.round(seconds / 60);
   if (minutes < 60) return formatter.format(-minutes, "minute");
@@ -146,7 +164,7 @@ export function outletsLine(
   const names = outlets.map((o) => o.name);
   const rest = (count ?? outlets.length) - outlets.length;
   if (rest > 0) names.push(more(rest));
-  return new Intl.ListFormat(lang, { style: "long", type: "conjunction" }).format(names);
+  return listFormat(lang).format(names);
 }
 
 /** One country by name ("Chile"), several as a count ("4 countries"), none as nothing. */
@@ -187,10 +205,43 @@ export function summarizeSources(
 /** A country's name in the interface language; the code itself when it is not a region code. */
 export function countryName(code: string, lang: string): string {
   try {
-    return new Intl.DisplayNames(lang, { type: "region" }).of(code) ?? code;
+    return regionNames(lang).of(code) ?? code;
   } catch {
     return code;
   }
+}
+
+/** A language's name in the interface language ("Spanish", "español"); the code itself when it is not a language code. */
+export function languageName(code: string, lang: string): string {
+  try {
+    return languageNames(lang).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** Marks closer than this (percent of the bar, about one dot) are drawn as one dot. */
+const MARK_GAP = 4;
+
+/** The marks of a row's mini bar with the ones that would overlap merged: a merged dot sits at the mean
+ *  of its marks and is hollow only when every mark in it is a wire copy. */
+export function mergeCloseMarks(marks: CoverageMark[] | null | undefined): CoverageMark[] {
+  const sorted = [...(marks ?? [])].sort((a, b) => a.at - b.at);
+  const groups: CoverageMark[][] = [];
+  for (const mark of sorted) {
+    const group = groups[groups.length - 1];
+    if (group && mark.at - group[0].at < MARK_GAP) group.push(mark);
+    else groups.push([mark]);
+  }
+  return groups.map((g) => ({ at: g.reduce((sum, m) => sum + m.at, 0) / g.length, wire: g.every((m) => m.wire) }));
+}
+
+/** A claim's text cut before its last word, so the word and the markers after it can be kept on one line.
+ *  A word too long to pin (a URL, a long compound) is left in the head: it may wrap like any other. */
+export function splitClaimTail(text: string): [head: string, tail: string] {
+  const match = /(\S+)(\s*)$/.exec(text);
+  if (!match || match[1].length > 24) return [text, ""];
+  return [text.slice(0, match.index), match[0]];
 }
 
 export interface CoverageDot {

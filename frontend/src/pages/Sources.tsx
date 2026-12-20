@@ -3,7 +3,7 @@ import { useLocation } from "react-router-dom";
 import { api } from "../api";
 import { Show } from "../components/Remote";
 import { useI18n } from "../i18n";
-import { safeDecode } from "../lib";
+import { countryName, languageName, safeDecode } from "../lib";
 import { useApi } from "../useApi";
 import { useTitle } from "../useTitle";
 
@@ -11,7 +11,7 @@ import { useTitle } from "../useTitle";
 const REGISTRY_LANG = "en";
 
 export function SourcesPage() {
-  const { t, label } = useI18n();
+  const { t, label, lang } = useI18n();
   useTitle(t("sourcesTitle"));
   const { state, reload } = useApi((signal) => api.sources(signal), "sources");
 
@@ -38,9 +38,9 @@ export function SourcesPage() {
                 {source.profile_available ? (
                   <dl>
                     <dt>{t("country")}</dt>
-                    <dd>{source.country}</dd>
+                    <dd>{source.country ? countryName(source.country, lang) : ""}</dd>
                     <dt>{t("language")}</dt>
-                    <dd>{source.language}</dd>
+                    <dd>{source.language ? languageName(source.language, lang) : ""}</dd>
                     <dt>{t("type")}</dt>
                     <dd>{label("type", source.type)}</dd>
                     <dt>{t("ownership")}</dt>

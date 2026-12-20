@@ -11,6 +11,7 @@ export function Show<T>({
   notFound,
   heading,
   label,
+  errorText,
   children,
 }: {
   state: Remote<T>;
@@ -20,6 +21,8 @@ export function Show<T>({
   heading?: boolean;
   /** Names the retry button when a page has several blocks that can fail ("Try again: Top stories"). */
   label?: string;
+  /** What failed, when only one block of a page did ("Could not load today's stories"); else the whole page's message. */
+  errorText?: string;
   children: (data: T) => ReactNode;
 }) {
   const { t } = useI18n();
@@ -35,9 +38,9 @@ export function Show<T>({
     return (
       <div role="alert">
         {heading ? (
-          <h1 className="page-title">{t("loadError")}</h1>
+          <h1 className="page-title">{errorText ?? t("loadError")}</h1>
         ) : (
-          <p className="state error">{t("loadError")}</p>
+          <p className="state error">{errorText ?? t("loadError")}</p>
         )}
         <p className="gap-above">
           <button type="button" onClick={retry} aria-label={label ? `${t("retry")}: ${label}` : undefined}>

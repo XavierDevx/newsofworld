@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { canGoBack, citedSources, claimSources, COVERAGE_ROWS, countriesLabel, coverageOf, formatSpan, outletsLine, paragraphs, parseSection, parseView, readStored, relativeTime, resolveLanguage, safeDecode, resolveSummaryLanguage, countryName, summarizeSources, safeHttpUrl, SECTIONS, writeStored } from "./lib";
+import { canGoBack, citedSources, claimSources, COVERAGE_ROWS, countriesLabel, coverageOf, formatSpan, outletsLine, paragraphs, parseSection, parseView, readStored, relativeTime, resolveLanguage, safeDecode, resolveSummaryLanguage, countryName, languageName, mergeCloseMarks, splitClaimTail, summarizeSources, safeHttpUrl, SECTIONS, writeStored } from "./lib";
 import type { Article, Summary } from "./types";
 
 const art = (id: number): Article => ({
@@ -302,5 +302,53 @@ describe("canGoBack", () => {
     expect(canGoBack({ idx: "3" })).toBe(false);
     expect(canGoBack({ idx: -1 })).toBe(false);
     expect(canGoBack("idx")).toBe(false);
+  });
+});
+
+describe("languageName", () => {
+  it("names a language in the interface language", () => {
+    expect(languageName("es", "en")).toBe("Spanish");
+    expect(languageName("es", "es")).toBe("español");
+    expect(languageName("en", "es")).toBe("inglés");
+    expect(languageName("pt", "en")).toBe("Portuguese");
+  });
+  it("shows the code itself when it is not a language code", () => {
+    expect(languageName("not a code!", "en")).toBe("not a code!");
+    expect(languageName("", "en")).toBe("");
+  });
+});
+
+describe("mergeCloseMarks", () => {
+  const m = (at: number, wire = false) => ({ at, wire });
+  it("keeps marks that are apart and the order", () => {
+    expect(mergeCloseMarks([m(0), m(30), m(100, true)])).toEqual([m(0), m(30), m(100, true)]);
+  });
+  it("merges marks closer than a dot into one, at their mean", () => {
+    expect(mergeCloseMarks([m(0), m(1), m(2), m(50)])).toEqual([m(1), m(50)]);
+  });
+  it("is hollow only when every merged mark is a wire", () => {
+    expect(mergeCloseMarks([m(10, true), m(11, true)])[0].wire).toBe(true);
+    expect(mergeCloseMarks([m(10, true), m(11, false)])[0].wire).toBe(false);
+  });
+  it("sorts unsorted input and handles empty and null", () => {
+    expect(mergeCloseMarks([m(50), m(0)]).map((x) => x.at)).toEqual([0, 50]);
+    expect(mergeCloseMarks([])).toEqual([]);
+    expect(mergeCloseMarks(null)).toEqual([]);
+  });
+});
+
+describe("splitClaimTail", () => {
+  it("splits the last word from the rest, keeping the space with the head", () => {
+    expect(splitClaimTail("A strong quake struck the coast.")).toEqual(["A strong quake struck the ", "coast."]);
+  });
+  it("has no head for a single word", () => {
+    expect(splitClaimTail("Quake.")).toEqual(["", "Quake."]);
+  });
+  it("does not pin a very long unbroken word, so it can still wrap", () => {
+    const long = "x".repeat(60);
+    expect(splitClaimTail(`See ${long}`)).toEqual([`See ${long}`, ""]);
+  });
+  it("ignores trailing white space", () => {
+    expect(splitClaimTail("One two  ")).toEqual(["One ", "two  "]);
   });
 });
