@@ -77,7 +77,6 @@ Two palettes, chosen by the system setting (`prefers-color-scheme`) unless the p
 | `border-strong` on `base` (a control's edge) | 3.0 | 3.9 |
 
 `text-3` on `sunken` is 4.3 (light) and 4.1 (dark), under AA, so `text-3` is never placed on `sunken`: a pressed row steps its metadata up to `text-2`. A hovered button keeps its fill and takes the `text-2` edge.
-| `border-strong` on `base` | 3.0 | 3.9 |
 
 Every text pair passes AA (4.5). If a hex changes, the table is recomputed in the same commit.
 
