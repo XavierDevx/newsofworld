@@ -1,0 +1,14 @@
+name = "now-api"
+main = "worker.js"
+compatibility_date = "2026-12-20"
+workers_dev = true
+preview_urls = false
+
+# The account id is never in this file: the deploy workflow passes it as CLOUDFLARE_ACCOUNT_ID.
+[[d1_databases]]
+binding = "DB"
+database_name = "now-snapshots"
+database_id = "__D1_DATABASE_ID__"   # placeholder; replaced from a secret at deploy time, never committed
+
+[observability]
+enabled = true   # only the Worker's own console.error lines matter (class name of a D1 failure)
