@@ -41,7 +41,7 @@ class Settings:
     d1_account: str | None = None
     d1_database: str | None = None
     d1_token: str | None = field(default=None, repr=False)
-    publish_every_min: float = 60.0
+    publish_every_min: float = 90.0
 
     @property
     def publish_enabled(self) -> bool:
@@ -76,7 +76,7 @@ class Settings:
         api_cache_s = float(env.get("NOW_API_CACHE_S", "3600"))
         if not math.isfinite(api_cache_s) or api_cache_s < 0:
             raise ValueError("NOW_API_CACHE_S must be a number of seconds, 0 or more")
-        publish_every = float(env.get("NOW_PUBLISH_EVERY_MIN") or "60")
+        publish_every = float(env.get("NOW_PUBLISH_EVERY_MIN") or "90")
         if not math.isfinite(publish_every) or publish_every < 0:
             raise ValueError("NOW_PUBLISH_EVERY_MIN must be a number of minutes, 0 or more")
         return cls(

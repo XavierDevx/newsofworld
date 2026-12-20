@@ -87,7 +87,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
           CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN }}
-          NOW_PUBLISH_EVERY_MIN: ${{ vars.NOW_PUBLISH_EVERY_MIN }}   # unset = 60
+          NOW_PUBLISH_EVERY_MIN: ${{ vars.NOW_PUBLISH_EVERY_MIN }}   # unset = 90
           NOW_PRUNE: ${{ vars.NOW_PRUNE }}            # unset = report (only counts); delete = deletes
           NOW_RETENTION: ${{ vars.NOW_RETENTION }}    # unset = 1:8,2:30,3:90
           NOW_EMBEDDER_REVISION: ${{ vars.NOW_EMBEDDER_REVISION }}   # a Hugging Face commit hash

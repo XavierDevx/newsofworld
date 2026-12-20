@@ -196,7 +196,7 @@ def test_the_stage_is_on_only_with_the_three_d1_values() -> None:
         "NOW_PUBLISH_EVERY_MIN": "",
     }
     assert not Settings.from_env(empty).publish_enabled
-    assert Settings.from_env(empty).publish_every_min == 60.0
+    assert Settings.from_env(empty).publish_every_min == 90.0
     full = {
         "CLOUDFLARE_ACCOUNT_ID": "a",
         "CLOUDFLARE_D1_DATABASE_ID": "d",
