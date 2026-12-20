@@ -244,6 +244,49 @@ export function splitClaimTail(text: string): [head: string, tail: string] {
   return [text.slice(0, match.index), match[0]];
 }
 
+export interface StoryFactsText {
+  outlets: (n: number) => string;
+  /** "10 outlets in 5 countries (Chile, …)" */
+  outletsIn: (outlets: string, place: string) => string;
+  countries: (n: number) => string;
+  firstReported: (moment: string) => string;
+  /** "8 distinct sources: 2 republished a wire" */
+  republished: (distinct: string, n: number) => string;
+  distinct: (n: number) => string;
+}
+
+/**
+ * What a story's header says beyond its title: how many outlets, from which countries, when the first
+ * one reported, and, only when the numbers differ, why there are fewer distinct sources than outlets.
+ * Everything comes from the API's own counts; a part the API did not send is left out.
+ */
+export function storyFacts(
+  story: { outlet_count?: number; independent_sources: number; countries?: string[]; first_published_at: string | null },
+  text: StoryFactsText,
+  lang: string,
+  moment: (ms: number, lang: string) => string = formatMoment,
+): string {
+  const countries = story.countries ?? [];
+  const names = countries.map((code) => countryName(code, lang));
+  const place =
+    countries.length === 0
+      ? ""
+      : countries.length === 1
+        ? names[0]
+        : `${text.countries(countries.length)} (${listFormat(lang).format(names)})`;
+  const ms = story.first_published_at ? Date.parse(story.first_published_at) : Number.NaN;
+  const first = Number.isFinite(ms) ? text.firstReported(moment(ms, lang)) : "";
+  const outlets = story.outlet_count ? text.outlets(story.outlet_count) : "";
+  const where = place ? (outlets ? text.outletsIn(outlets, place) : place) : outlets;
+  const sentences: string[] = [];
+  const reach = [where, first].filter(Boolean).join(", ");
+  if (reach) sentences.push(`${reach}.`);
+  // outlets that republished one wire count once: say so only when the two numbers really differ
+  const republished = (story.outlet_count ?? 0) - story.independent_sources;
+  if (republished > 0) sentences.push(`${text.republished(text.distinct(story.independent_sources), republished)}.`);
+  return sentences.join(" ");
+}
+
 export interface CoverageDot {
   id: number;
   /** 0 to 100 along the shared time axis */

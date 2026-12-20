@@ -398,10 +398,11 @@ a:hover {
   flex-wrap: wrap;
 }
 
-/* titles are cut by the line only, never inside a word ("fictio-nal"); running text keeps its hyphens */
+/* titles are cut by the line only, never inside a word ("fictio-nal"); so is the header line that explains "distinct"; running text keeps its hyphens */
 .page-title,
 .item h2,
 .item h3,
+.facts,
 .state {
   hyphens: manual;
 }

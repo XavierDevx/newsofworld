@@ -4,7 +4,7 @@ import { BackLink } from "../components/BackLink";
 import { CoverageTimeline } from "../components/CoverageTimeline";
 import { Show } from "../components/Remote";
 import { useI18n } from "../i18n";
-import { citedSources, claimSources, relativeTime, safeHttpUrl, splitClaimTail } from "../lib";
+import { citedSources, claimSources, relativeTime, safeHttpUrl, splitClaimTail, storyFacts } from "../lib";
 import type { Article, StoryDetail } from "../types";
 import { useApi } from "../useApi";
 import { useTitle } from "../useTitle";
@@ -57,6 +57,18 @@ function StoryBody({ story }: { story: StoryDetail }) {
   const claimsLang = story.summary?.lang ?? "en";
   const { numbers, cited, other } = citedSources(story.summary, story.articles);
   const articleLang = story.primary_article.source.language ?? undefined;
+  const facts = storyFacts(
+    story,
+    {
+      outlets: (n) => (n === 1 ? t("outletOne") : t("outletMany", { n })),
+      outletsIn: (outlets, place) => t("outletsIn", { outlets, place }),
+      countries: (n) => t("countriesMany", { n }),
+      firstReported: (moment) => t("storyFirstReported", { moment }),
+      republished: (distinct, n) => (n === 1 ? t("storyRepublishedOne", { distinct }) : t("storyRepublished", { distinct, n })),
+      distinct: (n) => distinctLabel(t, n),
+    },
+    lang,
+  );
 
   return (
     <>
@@ -69,6 +81,7 @@ function StoryBody({ story }: { story: StoryDetail }) {
             {distinctLabel(t, story.independent_sources)},{" "}
             {t("storyUpdated", { time: relativeTime(story.last_published_at, new Date(), lang) })}
           </p>
+          {facts ? <p className="meta facts gap-small">{facts}</p> : null}
         </div>
 
         {claims.length === 0 ? (

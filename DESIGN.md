@@ -164,6 +164,8 @@ Separated by a `border` hairline, not by cards. On hover or press the row takes 
 ### 5.2 Story header
 Headline, then the metadata line. The count says **distinct** sources: "5 distinct sources". The word distinct is not dropped for brevity: it is what tells a count of origins from a count of outlets, because a wire republished by thirty outlets is one source. (Amended 2026-12-10: the word was "independent", which read as a claim about the outlets' editorial independence when the outlets are established media; the count only says the copies were taken out.)
 
+Under the metadata line, one more line gives what the list row gives: the number of outlets, the countries by name (a single country alone, several as a count and a list) and the time of the first report. When there are fewer distinct sources than outlets it says why in the same line ("8 distinct sources: 2 republished a wire"), so the two numbers on the page never seem to disagree. It is built only from counts and names the API sends (`outlet_count`, `countries`, `first_published_at`, `independent_sources`); what the API does not send is left out.
+
 ### 5.3 Claim with source markers (the memorable element)
 Each claim is a sentence in reading type followed by small bracketed markers (`[1]`, `[2]`) in `accent`, set in the interface face at `s-1`. A marker is a real link to the cited article. Numbers here are references, so numbering is information: they match the numbered list of sources below the claims. A claim without a source gets the label **no source** (dashed underline, `no-source` colour) and no marker. This is how the product's central rule becomes visible without a badge or an icon.
 
