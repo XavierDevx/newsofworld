@@ -122,7 +122,7 @@ Do not weaken these without asking Javier. The list is in `CLAUDE.md`; this is h
 
 ## 8. Pending
 
-- Task 34, T1 (front-end fixes) and T2 (story header with outlets, countries and timing) are on branch `task-34-frontend-fixes`, awaiting review; not merged. T3 to T6 wait for Javier's answers.
+- Task 34, T1 (front-end fixes) and T2 (story header with outlets, countries and timing) are merged (2026-12-20, `fed5af7`); deploy to Netlify is Javier's. T3 to T6 wait for Javier's answers to the four questions in the document.
 
 **Reading a cycle** (the 22:00 UTC one is done, healthy): `gh run list --repo XavierDevx/newsofworld --workflow worker.yml --limit 3`, then `gh run view <id> --log`; `gh` works from the sandbox for this repository, not for `actions/*`. Look for success, errors only from routine feeds, and the `retention (report)` line. Do not switch retention to `delete`.
 
