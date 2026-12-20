@@ -24,6 +24,20 @@ FastAPI app and the Worker the same ~95 requests and fails on any difference in 
 `Content-Type`, `Allow` (405) or JSON body, except the divergences listed in the test with their
 reason. Without Node 22 it skips locally and fails in CI.
 
+## Rolling back a Worker release
+
+Either way, the previous Worker version goes live again; D1 data is not touched.
+
+- From GitHub: Actions > `cloudflare-deploy` > Run workflow > branch `main`, `action: rollback`. It needs the same three secrets as a deploy and runs `wrangler rollback`.
+- From a terminal with a deploy token: `cd cloudflare && CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... npx wrangler rollback --message "why"` (add a version id to go further back; `npx wrangler deployments list` shows them).
+- A failed smoke step says so in the run summary. If `/health` says `stale` or `unavailable`, the cause is the data or the D1 binding, and a rollback does not help (plan section 5.5).
+
+Until the secrets exist a run of the deploy workflow on `main` is green and skips everything (its first step writes a notice).
+
+## Supply chain
+
+CI and the deploy install with `npm ci --omit=optional` (wrangler's optional sharp/libvips, LGPL-3.0, are dev-only and not needed for the tests, `wrangler deploy` or the local smoke). `node check-licenses.mjs` fails CI if a production dependency has a licence outside MIT, Apache-2.0, BSD-2/3-Clause, ISC, 0BSD, CC0-1.0, BlueOak-1.0.0 or Python-2.0; the Worker has none. Actions in the deploy workflow and the `cloudflare` CI job are pinned by commit SHA; to update one, take the SHA of the new tag from the action's repository and change the comment with it. `wrangler.toml` turns off invocation logs (they record request URLs) and wrangler's telemetry.
+
 ## Local smoke with `wrangler dev --local` (no Cloudflare account, no token)
 
 1. Write a synthetic fixture (never real data) and keep it outside git:

@@ -228,6 +228,7 @@ Sizes: S ≤ 2 h of agent work, M ≤ half a day, L more. Sonnet implements, Hai
 | DP | Run the deploy workflow; read the smoke step (`/health` → 503 `empty` is the expected pass before any publish) | S | Sonnet (via `gh workflow run`), or Javier clicks Run | merge, J1 | J1 |
 | T5 | First publish procedure (§5.3) | S | Sonnet + Javier | DP, **2027-01-01 reset** | yes (cron on) |
 | T6 | Front end: hide "Read here" when `VITE_READER=off` (set in `netlify.toml` build env); `DESIGN.md` note | S | Sonnet | — | Javier confirms reader paused (Task 33 Q3) |
+|  | *Known user-visible gap until T6:* `/read` answers 404, so `pages/Reader.tsx` shows a failure with a "try again" button that cannot succeed. Not fixed in the Opus-review fixes on purpose (the front end waits for Javier). | | | | | |
 | T7 | Front end: staleness line (§1.5), `DESIGN.md` first | S | Sonnet | T1 | yes (wording and threshold) |
 | T8 | Netlify rewrite switch + docs (§5.4) | S | Sonnet | T5 green | merge OK |
 | V2 | Verify the switch from Javier's terminal output (curl list of §5.4) | S | Haiku reads, Javier runs | T8 | yes |
@@ -276,7 +277,7 @@ Publishing reads Neon (~5.3 MB); Neon is suspended until 2027-01-01 00:00 UTC. A
 | What broke | Undo |
 |---|---|
 | The switch (site empty or errors) | `git revert` of the `netlify.toml` commit on `main` (Netlify rebuilds; points back at Fly). Useful only while Fly is alive: check `https://newsofworld-api.fly.dev/digest` first |
-| A Worker release | Cloudflare dashboard, the Worker, Deployments, roll back to the previous version (Javier), or revert the commit under `cloudflare/` (the workflow redeploys) |
+| A Worker release | Cloudflare dashboard, the Worker, Deployments, roll back to the previous version (Javier), or revert the commit under `cloudflare/` (the workflow redeploys), or Actions > cloudflare-deploy > Run workflow > action: rollback (`wrangler rollback`, see `cloudflare/README.md`) |
 | Bad data in D1 | empty the table in the D1 console (`DELETE FROM snapshots;`) and force one publish (§5.3 step 2): everything is rewritten from Neon |
 | Cloudflare itself unusable | revert to Fly if alive; otherwise the site waits; Neon and the worker are unaffected |
 
@@ -293,7 +294,9 @@ Fly stays until stage 2 has served real data for **7 days** with `/health` green
 
 ### 5.7 Abuse and limits
 
-At 100 k requests in a UTC day the Worker answers error 1027 until 00:00 UTC; the front end shows "could not load, try again"; nothing is billed. Each Netlify edge hit (if caching is confirmed) is a request the Worker never sees, but anyone can call `*.workers.dev` directly and bypass Netlify: the quota can be burnt on purpose, and the outcome is the same one-day outage, not a bill. Optional hardening (§7.3) closes that. Netlify bandwidth on credit plans is counted whether or not the edge caches: that is an existing Netlify risk, unchanged by this plan.
+At 100 k requests in a UTC day the Worker answers error 1027 until 00:00 UTC; the front end shows "could not load, try again"; nothing is billed. Each Netlify edge hit (if caching is confirmed) is a request the Worker never sees, but anyone can call `*.workers.dev` directly and bypass Netlify: the quota can be burnt on purpose, and the outcome is the same one-day outage, not a bill. Optional hardening (§7.3) closes that.
+
+Accepted risks (Opus review, 2026-12-20): **unknown query parameters bypass the edge caches** (the Worker ignores them when answering, but Netlify and Cloudflare key their caches on the full URL, so `?x=1`, `?x=2`… each reach the Worker), and **`/health` is `no-store`** by design, so every call reaches the Worker. Both cost only Worker requests from the 100 k/day quota (the one-day outage above, no bill). Ignoring unknown parameters in the cache key, if the platforms allow it, is not done: no code change for this. Netlify bandwidth on credit plans is counted whether or not the edge caches: that is an existing Netlify risk, unchanged by this plan.
 
 ## 6. Content and policy invariants
 
