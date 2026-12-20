@@ -24,6 +24,7 @@ from now.llm import LLMProvider, provider_from_env
 from now.models import Article, Source, Story
 from now.models import StorySummary as StorySummaryRow
 from now.normalize import normalize_pending
+from now.publish import D1, due, publish
 from now.registry import SourceEntry, load_registry
 from now.retention import prune
 from now.topics import classify_recent
@@ -40,6 +41,8 @@ ENRICH_ERROR_PREFIX = "enrich story "
 # Time kept for the topics and the summaries: the clustering, which grows with the backlog (one
 # round trip to the database per article), stops this long before the cycle deadline.
 CLUSTER_RESERVE_S = 4 * 60.0
+# the publish stage stops writing this long before the cycle deadline (the report still has to print)
+PUBLISH_RESERVE_S = 60.0
 
 
 @dataclass
@@ -57,6 +60,8 @@ class CycleReport:
     skipped: list[str] = field(default_factory=list)
     # what the retention rules deleted ("delete" mode) or would delete ("report" mode)
     retention: dict[str, int] = field(default_factory=dict)
+    # what the publish stage wrote to D1 (empty when it is off or the last snapshot is recent)
+    published: dict[str, int] = field(default_factory=dict)
     # things a green cycle should still say (an optimisation that fell back to the slow way)
     notes: list[str] = field(default_factory=list)
 
@@ -253,11 +258,40 @@ def _cycle(
         report.retention = result.as_dict()
         log.info("retention (%s): %s", settings.prune_mode, report.retention)
 
+    def publish_snapshots() -> None:
+        # a failure here makes the cycle red (the site would serve an old snapshot) but nothing
+        # else is lost: the next cycle tries again
+        if not (settings.d1_account and settings.d1_database and settings.d1_token):
+            raise RuntimeError("publish stage without D1 settings")
+        d1 = D1(settings.d1_account, settings.d1_database, settings.d1_token, client)
+        at = datetime.now(UTC)
+        if not due(d1, at, settings.publish_every_min):
+            log.info("publish: the last snapshot is newer than %s min", settings.publish_every_min)
+            return
+        result = publish(
+            session.get_bind(),  # type: ignore[arg-type]
+            registry,
+            d1,
+            at,
+            stop=lambda: late(PUBLISH_RESERVE_S),
+        )
+        if result.partial:
+            report.skipped.append("publish: stopped at the deadline, the next cycle continues")
+        report.published = {
+            "written": result.written,
+            "unchanged": result.unchanged,
+            "deleted": result.deleted,
+            "stories": result.stories,
+        }
+
     stage("cluster", cluster)
     stage("topics", topics, skip_when_late=True)
     stage("enrich", enrich, skip_when_late=True)
     if settings.prune_mode != "off":
         stage("retention", retain, skip_when_late=True)
+    # last: a slow publish must never push retention out, and it stops itself before the deadline
+    if settings.publish_enabled:
+        stage("publish", publish_snapshots, skip_when_late=True)
 
 
 def run_cycle(

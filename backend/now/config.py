@@ -35,6 +35,17 @@ class Settings:
     # seconds the API keeps a ranked list before reading the database again (0 = never). The worker
     # writes once an hour, so an hour is the longest a list can be stale (Task 30, 32)
     api_cache_s: float = 3600.0
+    # Task 33: snapshots for the public site in Cloudflare D1. Off unless all three D1 values are
+    # set; `publish_every_min` is the shortest time between two snapshots (each one reads the
+    # database, so it is what keeps the Neon transfer inside its allowance)
+    d1_account: str | None = None
+    d1_database: str | None = None
+    d1_token: str | None = field(default=None, repr=False)
+    publish_every_min: float = 90.0
+
+    @property
+    def publish_enabled(self) -> bool:
+        return bool(self.d1_account and self.d1_database and self.d1_token)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> "Settings":
@@ -65,6 +76,9 @@ class Settings:
         api_cache_s = float(env.get("NOW_API_CACHE_S", "3600"))
         if not math.isfinite(api_cache_s) or api_cache_s < 0:
             raise ValueError("NOW_API_CACHE_S must be a number of seconds, 0 or more")
+        publish_every = float(env.get("NOW_PUBLISH_EVERY_MIN") or "90")
+        if not math.isfinite(publish_every) or publish_every < 0:
+            raise ValueError("NOW_PUBLISH_EVERY_MIN must be a number of minutes, 0 or more")
         return cls(
             database_url=url_from_env(env) or DEFAULT_URL,
             sources_path=Path(env.get("NOW_SOURCES", str(DEFAULT_SOURCES))),
@@ -77,6 +91,10 @@ class Settings:
             admin_token=token,
             trusted_proxy_hops=max(0, int(env.get("NOW_TRUSTED_PROXY_HOPS", "0"))),
             api_cache_s=api_cache_s,
+            d1_account=(env.get("CLOUDFLARE_ACCOUNT_ID") or "").strip() or None,
+            d1_database=(env.get("CLOUDFLARE_D1_DATABASE_ID") or "").strip() or None,
+            d1_token=(env.get("CLOUDFLARE_D1_TOKEN") or "").strip() or None,
+            publish_every_min=publish_every,
         )
 
 
