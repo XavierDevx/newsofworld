@@ -8,6 +8,8 @@ Updated 2026-12-12. **Everything built so far is merged into `main`.** Phase 1 (
 
 Task 34 (front-end audit, `docs/tasks/task-34-frontend-direction.md`): T1 (fixes F1 to F10) and T2 (story header) are merged on 2026-12-20 (`fed5af7`, verified: vitest 77, Playwright 122, build clean; the Netlify deploy is Javier's). T3 to T6 (new direction: Home with live stories, story time line, palette and font, Sources by country) wait for his answers to the four questions in the document. Task 33 (free hosting, design A, `docs/tasks/task-33-free-hosting.md`): the publish stage is merged on 2026-12-20 (reviewed by Opus, findings fixed, 556 tests), off until Javier sets the three Cloudflare secrets; it reads 5.3 MB of Neon per publish (measured, synthetic bench), default cadence 90 minutes. Not built yet: the Cloudflare Worker that serves the snapshots, the D1 database and token (Javier's account), the Netlify rewrite, the slimming migration, the section measurement query.
 
+Task 35 (`docs/tasks/task-35-cloudflare-worker.md`): T1 (the Worker, `wrangler.toml` and its unit tests in `cloudflare/`) is on branch `task-35-t1`, awaiting T2 to T4 and review; not merged.
+
 Next: Phase 2 (information graph and "how we got here" chains; no written plan yet, ask first), the language filter for the news, Task 6 labelling (needs Javier, to tune the 0.78 clustering threshold). **Read `docs/HANDOFF.md` first** (state, decisions, pending items, sandbox pitfalls, how to work) and then `docs/reviews/phase1-ledger.md`. Keep this paragraph and the ledger current in the same change as every merge. The strategy was decided in `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`.
 
 ## Core idea
