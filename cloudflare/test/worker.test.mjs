@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { beforeEach, afterEach, describe, it, mock } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -530,6 +531,18 @@ describe("/health", () => {
       assert.equal(res.status, 503);
       assert.deepEqual(json(text), { status: "unavailable", published_at: null, age_s: null });
       assert.equal(res.headers.get("cache-control"), "no-store");
+    } finally {
+      spy.mock.restore();
+    }
+  });
+
+  it("a database without the table (never published to) is empty, and logs nothing", async () => {
+    const spy = mock.method(console, "error", () => {});
+    try {
+      const { res, text } = await call("/health", { db: fakeD1(new DatabaseSync(":memory:")) });
+      assert.equal(res.status, 503);
+      assert.deepEqual(json(text), { status: "empty", published_at: null, age_s: null });
+      assert.equal(spy.mock.callCount(), 0);
     } finally {
       spy.mock.restore();
     }

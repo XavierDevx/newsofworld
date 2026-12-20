@@ -162,6 +162,9 @@ async function health(db, method) {
   try {
     stamp = await readSnapshot(db, META_KEY);
   } catch (err) {
+    // a database that exists but was never published to has no table yet (publish.py creates it):
+    // that is "empty", not a fault. The message is read only to tell the two apart, never logged.
+    if (/no such table/i.test(String(err?.message))) return reply(503, state("empty"), opts);
     console.error(String(err?.constructor?.name ?? "Error"));
     return reply(503, state("unavailable"), opts);
   }
