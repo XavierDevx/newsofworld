@@ -554,6 +554,50 @@ describe("/health", () => {
   });
 });
 
+// Error answers must never be cached for minutes unless they are the deliberate 300 s negative cache
+// (404 and 422 are the same for everyone until the next publish; anything that may heal is no-store).
+describe("Cache-Control on every class of answer", () => {
+  const BAD_SOURCES = () => fakeD1(makeDb({ sources: "not json", "meta:published": FRESH }));
+  const classes = [
+    ["200 snapshot", "/digest", {}, 200, CC_OK],
+    ["200 robots.txt", "/robots.txt", {}, 200, CC_OK],
+    ["404 unknown path", "/nope", {}, 404, CC_MISS],
+    ["404 story not found", "/stories/777", {}, 404, CC_MISS],
+    ["404 reader paused", "/read", {}, 404, CC_MISS],
+    ["405 wrong method", "/digest", { method: "POST" }, 405, "no-store"],
+    ["405 GET /sources/opml", "/sources/opml", {}, 405, "no-store"],
+    ["422 validation", "/digest?section=moon", {}, 422, CC_MISS],
+    ["503 empty (never published)", "/digest", { db: () => fakeD1(makeDb({})) }, 503, "no-store"],
+    ["503 unavailable", "/digest", { db: () => brokenD1(new Error("x")) }, 503, "no-store"],
+    ["503 incomplete (no list row)", "/digest?section=health", {}, 503, "no-store"],
+    ["503 incomplete (bad sources row)", "/sources", { db: BAD_SOURCES }, 503, "no-store"],
+    ["503 health", "/health", { db: () => fakeD1(makeDb({})) }, 503, "no-store"],
+  ];
+  for (const [name, path, opts, status, cache] of classes) {
+    it(`${name}: ${status}, ${cache}`, async () => {
+      const spy = mock.method(console, "error", () => {});
+      try {
+        const { db, ...rest } = opts;
+        const { res } = await call(path, { ...rest, ...(db ? { db: db() } : {}) });
+        assert.equal(res.status, status);
+        assert.equal(res.headers.get("cache-control"), cache);
+      } finally {
+        spy.mock.restore();
+      }
+    });
+  }
+
+  it("X-Snapshot-Published is copied only when it is an ISO-like stamp of 10 to 40 safe characters", async () => {
+    const stampOf = async (stamp) => (await call("/digest", { db: fakeD1(makeDb(rows({}, { stamp }))) })).res.headers.get("x-snapshot-published");
+    assert.equal(await stampOf("2026-12-21T11:30:00+00:00"), "2026-12-21T11:30:00+00:00");
+    assert.equal(await stampOf("2026-12-21"), "2026-12-21"); // 10 characters: the lower bound
+    assert.equal(await stampOf("2026-12-2"), null); // 9
+    assert.equal(await stampOf("2".repeat(40)), "2".repeat(40)); // 40: the upper bound
+    assert.equal(await stampOf("2".repeat(41)), null);
+    assert.equal(await stampOf("2026-12-21 11:30:00"), null); // a space is not in the safe set
+  });
+});
+
 describe("methods and unknown paths", () => {
   const known = ["/digest", "/stories", "/stories/5", "/sources", "/sources/opml", "/read", "/health", "/robots.txt"];
 
@@ -570,8 +614,12 @@ describe("methods and unknown paths", () => {
     }
   });
 
-  it("GET /sources/opml is 405 like FastAPI (the route exists for POST only)", async () => {
-    assert.equal((await call("/sources/opml")).res.status, 405);
+  it("GET /sources/opml is 405 with Allow: POST like FastAPI (the route exists for POST only)", async () => {
+    const { res, text } = await call("/sources/opml");
+    assert.equal(res.status, 405);
+    assert.equal(res.headers.get("allow"), "POST");
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    assert.deepEqual(json(text), { detail: "Method Not Allowed" });
   });
 
   it("a bad id on a known path with a bad method is 405 before validation, as in FastAPI", async () => {

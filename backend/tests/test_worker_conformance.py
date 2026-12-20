@@ -208,6 +208,7 @@ def _cases(snaps: dict[str, str], ids: dict[str, int]) -> list[tuple[str, str]]:
     get("/digest/")
     get("/stories/")
     get(f"/stories/{ids['both']}/")
+    get("/sources/opml")  # a POST-only route: 405 with Allow: POST on both sides
     cases.append(("POST", "/digest"))
     cases.append(("POST", "/stories/1"))
     cases.append(("POST", "/sources"))

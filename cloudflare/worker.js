@@ -213,7 +213,8 @@ export default {
       return reply(200, "User-agent: *\nDisallow: /\n", { method, cache: CACHE_OK, type: "text/plain; charset=utf-8" });
     }
     if (path === "/read") return problem(404, "reader mode is paused", { method, cache: CACHE_MISS });
-    if (path === "/sources/opml") return problem(405, "Method Not Allowed", { method, cache: NO_STORE, extra: { Allow: "GET" } });
+    // the API's route is POST-only, so FastAPI answers a GET with Allow: POST (the Worker never serves the POST)
+    if (path === "/sources/opml") return problem(405, "Method Not Allowed", { method, cache: NO_STORE, extra: { Allow: "POST" } });
 
     /** @type {object[]} */
     const errors = [];
