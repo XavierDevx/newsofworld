@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { canGoBack, citedSources, claimSources, COVERAGE_ROWS, countriesLabel, coverageOf, formatSpan, outletsLine, paragraphs, parseSection, parseView, readStored, relativeTime, resolveLanguage, safeDecode, resolveSummaryLanguage, countryName, summarizeSources, safeHttpUrl, SECTIONS, writeStored } from "./lib";
+import { canGoBack, citedSources, claimSources, COVERAGE_ROWS, countriesLabel, coverageOf, formatSpan, outletsLine, paragraphs, parseSection, parseView, readStored, relativeTime, resolveLanguage, safeDecode, resolveSummaryLanguage, countryName, languageName, mergeCloseMarks, splitClaimTail, storyFacts, summarizeSources, safeHttpUrl, SECTIONS, writeStored } from "./lib";
 import type { Article, Summary } from "./types";
 
 const art = (id: number): Article => ({
@@ -302,5 +302,89 @@ describe("canGoBack", () => {
     expect(canGoBack({ idx: "3" })).toBe(false);
     expect(canGoBack({ idx: -1 })).toBe(false);
     expect(canGoBack("idx")).toBe(false);
+  });
+});
+
+describe("languageName", () => {
+  it("names a language in the interface language", () => {
+    expect(languageName("es", "en")).toBe("Spanish");
+    expect(languageName("es", "es")).toBe("español");
+    expect(languageName("en", "es")).toBe("inglés");
+    expect(languageName("pt", "en")).toBe("Portuguese");
+  });
+  it("shows the code itself when it is not a language code", () => {
+    expect(languageName("not a code!", "en")).toBe("not a code!");
+    expect(languageName("", "en")).toBe("");
+  });
+});
+
+describe("mergeCloseMarks", () => {
+  const m = (at: number, wire = false) => ({ at, wire });
+  it("keeps marks that are apart and the order", () => {
+    expect(mergeCloseMarks([m(0), m(30), m(100, true)])).toEqual([m(0), m(30), m(100, true)]);
+  });
+  it("merges marks closer than a dot into one, at their mean", () => {
+    expect(mergeCloseMarks([m(0), m(1), m(2), m(50)])).toEqual([m(1), m(50)]);
+  });
+  it("is hollow only when every merged mark is a wire", () => {
+    expect(mergeCloseMarks([m(10, true), m(11, true)])[0].wire).toBe(true);
+    expect(mergeCloseMarks([m(10, true), m(11, false)])[0].wire).toBe(false);
+  });
+  it("sorts unsorted input and handles empty and null", () => {
+    expect(mergeCloseMarks([m(50), m(0)]).map((x) => x.at)).toEqual([0, 50]);
+    expect(mergeCloseMarks([])).toEqual([]);
+    expect(mergeCloseMarks(null)).toEqual([]);
+  });
+});
+
+describe("splitClaimTail", () => {
+  it("splits the last word from the rest, keeping the space with the head", () => {
+    expect(splitClaimTail("A strong quake struck the coast.")).toEqual(["A strong quake struck the ", "coast."]);
+  });
+  it("has no head for a single word", () => {
+    expect(splitClaimTail("Quake.")).toEqual(["", "Quake."]);
+  });
+  it("does not pin a very long unbroken word, so it can still wrap", () => {
+    const long = "x".repeat(60);
+    expect(splitClaimTail(`See ${long}`)).toEqual([`See ${long}`, ""]);
+  });
+  it("ignores trailing white space", () => {
+    expect(splitClaimTail("One two  ")).toEqual(["One ", "two  "]);
+  });
+});
+
+describe("storyFacts", () => {
+  const text = {
+    outlets: (n: number) => (n === 1 ? "1 outlet" : `${n} outlets`),
+    outletsIn: (outlets: string, place: string) => `${outlets} in ${place}`,
+    countries: (n: number) => `${n} countries`,
+    firstReported: (moment: string) => `first reported ${moment}`,
+    republished: (distinct: string, n: number) => `${distinct}: ${n} republished a wire`,
+    distinct: (n: number) => (n === 1 ? "1 distinct source" : `${n} distinct sources`),
+  };
+  const base = { outlet_count: 10, independent_sources: 8, countries: ["CL", "AR", "ES"], first_published_at: "2026-12-19T05:44:00Z" };
+  const moment = (ms: number) => `M${ms}`;
+  it("says outlets, the countries by name, the first report and why distinct is lower", () => {
+    expect(storyFacts(base, text, "en", moment)).toBe(
+      `10 outlets in 3 countries (Chile, Argentina, and Spain), first reported M${Date.parse(base.first_published_at)}. 8 distinct sources: 2 republished a wire.`,
+    );
+  });
+  it("names a single country and does not repeat it as a count", () => {
+    expect(storyFacts({ ...base, countries: ["CL"], outlet_count: 8 }, text, "en", moment)).toMatch(/^8 outlets in Chile, first reported M\d+\.$/);
+  });
+  it("states the wire difference only when it is greater than zero", () => {
+    expect(storyFacts({ ...base, outlet_count: 8 }, text, "en", moment)).not.toContain("wire");
+    expect(storyFacts({ ...base, outlet_count: 5, independent_sources: 8 }, text, "en", moment)).not.toContain("wire");
+  });
+  it("uses the interface language for the country names and the list", () => {
+    expect(storyFacts({ ...base, countries: ["GB", "CL"] }, text, "es", moment)).toContain("2 countries (Reino Unido y Chile)");
+  });
+  it("leaves out what the API did not send", () => {
+    expect(storyFacts({ ...base, countries: undefined }, text, "en", moment)).toMatch(/^10 outlets, first reported/);
+    expect(storyFacts({ ...base, first_published_at: null }, text, "en", moment)).not.toContain("first reported");
+    expect(storyFacts({ ...base, outlet_count: undefined, first_published_at: null, countries: [] }, text, "en", moment)).toBe("");
+  });
+  it("does not break on an unreadable date", () => {
+    expect(storyFacts({ ...base, first_published_at: "not a date" }, text, "en", moment)).not.toContain("first reported");
   });
 });

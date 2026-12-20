@@ -4,7 +4,7 @@ import { BackLink } from "../components/BackLink";
 import { CoverageTimeline } from "../components/CoverageTimeline";
 import { Show } from "../components/Remote";
 import { useI18n } from "../i18n";
-import { citedSources, claimSources, relativeTime, safeHttpUrl } from "../lib";
+import { citedSources, claimSources, relativeTime, safeHttpUrl, splitClaimTail, storyFacts } from "../lib";
 import type { Article, StoryDetail } from "../types";
 import { useApi } from "../useApi";
 import { useTitle } from "../useTitle";
@@ -57,6 +57,18 @@ function StoryBody({ story }: { story: StoryDetail }) {
   const claimsLang = story.summary?.lang ?? "en";
   const { numbers, cited, other } = citedSources(story.summary, story.articles);
   const articleLang = story.primary_article.source.language ?? undefined;
+  const facts = storyFacts(
+    story,
+    {
+      outlets: (n) => (n === 1 ? t("outletOne") : t("outletMany", { n })),
+      outletsIn: (outlets, place) => t("outletsIn", { outlets, place }),
+      countries: (n) => t("countriesMany", { n }),
+      firstReported: (moment) => t("storyFirstReported", { moment }),
+      republished: (distinct, n) => (n === 1 ? t("storyRepublishedOne", { distinct }) : t("storyRepublished", { distinct, n })),
+      distinct: (n) => distinctLabel(t, n),
+    },
+    lang,
+  );
 
   return (
     <>
@@ -69,6 +81,7 @@ function StoryBody({ story }: { story: StoryDetail }) {
             {distinctLabel(t, story.independent_sources)},{" "}
             {t("storyUpdated", { time: relativeTime(story.last_published_at, new Date(), lang) })}
           </p>
+          {facts ? <p className="meta facts gap-small">{facts}</p> : null}
         </div>
 
         {claims.length === 0 ? (
@@ -78,31 +91,36 @@ function StoryBody({ story }: { story: StoryDetail }) {
             {claims.map((claim, index) => {
               // decided from what really resolves, not from `supported` alone
               const sources = claimSources(claim, story.articles);
+              // the last word travels with the markers: "[3] [4]" never starts a line of its own
+              const [head, tail] = splitClaimTail(claim.text);
               return (
                 <p className="read" key={index} lang={claimsLang}>
-                  {claim.text}
-                  {sources.length > 0 ? (
-                    sources.map((article) => {
-                      const n = numbers.get(article.id);
-                      return (
-                        <a
-                          key={article.id}
-                          className="marker"
-                          href={safeHttpUrl(article.url) ?? undefined}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          lang={lang}
-                          aria-label={t("markerLabel", { n: n ?? 0, outlet: article.source.name, title: article.title })}
-                        >
-                          [{n}]
-                        </a>
-                      );
-                    })
-                  ) : (
-                    <span className="no-source" lang={lang}>
-                      {t("noSource")}
-                    </span>
-                  )}
+                  {head}
+                  <span className="keep">
+                    {tail}
+                    {sources.length > 0 ? (
+                      sources.map((article) => {
+                        const n = numbers.get(article.id);
+                        return (
+                          <a
+                            key={article.id}
+                            className="marker"
+                            href={safeHttpUrl(article.url) ?? undefined}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            lang={lang}
+                            aria-label={t("markerLabel", { n: n ?? 0, outlet: article.source.name, title: article.title })}
+                          >
+                            [{n}]
+                          </a>
+                        );
+                      })
+                    ) : (
+                      <span className="no-source" lang={lang}>
+                        {t("noSource")}
+                      </span>
+                    )}
+                  </span>
                 </p>
               );
             })}
