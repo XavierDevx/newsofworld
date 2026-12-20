@@ -242,3 +242,16 @@ All three keep: worker in GitHub Actions, Gemini in the worker only, Netlify or 
 **Not built yet:** the Cloudflare Worker that serves the rows, the D1 database and token (Javier's account), the `netlify.toml` rewrite, the slimming migration (step 2), the section measurement query (step 3).
 
 **Opus review of the publish stage (2026-12-20): no Critical, four Important, all fixed.** (1) The cadence drifted to twice the setting (the stamp is the stage's start time): 15 minutes of slack (`CADENCE_SLACK_MIN`). (2) The stage could run past the deadline and starve retention: it is now the last stage, checks the deadline before each write (`PUBLISH_RESERVE_S`) and ends `partial` without deleting or stamping, so the next cycle continues (hashes make what was written free). The Cloudflare API rate limit for D1 is not verified. (3) `list:stories:*:recent` was never asked by the front end: dropped (21 lists, not 28). (4) A dead D1 no longer costs a read of Neon: D1 is asked (schema, known hashes) before the build. Minor, also fixed: only a 404 drops a story page (any other status is a fault), only the keys this stage owns are deleted, the API's `httpx` client is closed, an `assert` became an explicit error, a body over 1.5 MB is skipped with a warning, secret names in section 7. Accepted: the summaries for the Spanish pages are read in a second session (the cycle lock keeps the worker from writing meanwhile); `TestClient` runs in production code.
+
+**Measured transfer of one publish (2026-12-20, Sonnet agent, commit `5cd9087`).** Synthetic bench (20,000 stories, 30,687 articles, 138 sources, 300 summaries; byte-counting TCP proxy between the code and Postgres; scripts were in the session scratchpad, not in the repo):
+
+| Run | MB read from Postgres | SQL statements | Seconds |
+|---|---|---|---|
+| `build_snapshots`, unique timestamps | **5.32** | 1,501 | 6.9 |
+| `publish()` first run (706 rows written to D1) | 5.32 | 1,501 | 7.0 |
+| `publish()` second run (nothing written) | 5.32 | 1,501 | 7.2 |
+| after +400 articles, +100 stories (a normal hour) | 4.66 | 1,382 | 5.4 |
+
+Split of the 5.32 MB: the 21 lists 3.76 MB (71 %, about 179 KB each), the story pages 1.31 MB (342 requests), sources 0.02 MB, the rest about 0.2 MB. Bodies: 706 keys, 4.53 MB (lists 1.27, pages 3.19); the largest is 112 KB. Ties in the timestamps did not make it worse (5.1 MB). Uploaded to D1: 0.79 MB on the first run.
+
+Against the budget: the design asked at most 4 MB per publish (3.98 MB for 527 cycles in 2.1 GB); the real 5.3 MB is **about 33 % over**. Hourly publishing is 527 × 5.32 MB = **2.8 GB** a month, plus the worker's 0.74 GB = about **3.5 GB of the 5 GB** (70 %; the design wanted a 40 % margin). Every 90 minutes is about 1.9 + 0.74 = 2.6 GB (about 48 % margin). The bench is synthetic and uniform over 7 days: real traffic and clustering may differ, and the real database is larger than the bench (the reads are of the top of each list, so it should not scale with the size, but that is not measured). The first `publish` in production is the measurement that counts: compare `data_transfer_bytes` before and after.
