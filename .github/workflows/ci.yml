@@ -43,16 +43,17 @@ jobs:
   cloudflare:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: cloudflare/package-lock.json
-      - run: cd cloudflare && npm ci
+      - run: cd cloudflare && npm ci --omit=optional   # wrangler's optional sharp/libvips (LGPL) stay out of CI
       - run: cd cloudflare && npm audit --audit-level=high
       - run: cd cloudflare && npm test
+      - run: cd cloudflare && node check-licenses.mjs
   api-image:
     runs-on: ubuntu-latest
     services:

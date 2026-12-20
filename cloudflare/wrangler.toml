@@ -3,6 +3,7 @@ main = "worker.js"
 compatibility_date = "2026-12-20"
 workers_dev = true
 preview_urls = false
+send_metrics = false   # no usage telemetry to Cloudflare from wrangler
 
 # The account id is never in this file: the deploy workflow passes it as CLOUDFLARE_ACCOUNT_ID.
 [[d1_databases]]
@@ -10,5 +11,10 @@ binding = "DB"
 database_name = "now-snapshots"
 database_id = "__D1_DATABASE_ID__"   # placeholder; replaced from a secret at deploy time, never committed
 
+# Plan section 7: no request URL in any log. Invocation logs record the request URL, so they are off;
+# the Worker's own console.error (class name of a D1 failure only) is the one line it can write.
 [observability]
-enabled = true   # only the Worker's own console.error lines matter (class name of a D1 failure)
+enabled = true
+
+[observability.logs]
+invocation_logs = false

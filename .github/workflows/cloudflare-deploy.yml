@@ -17,8 +17,18 @@ name: cloudflare-deploy
 # name. The deploy token cannot touch D1 data.
 #
 # Triggers: a push to `main` that touches cloudflare/ (or this file) and a manual run. There is no
-# pull_request trigger and no input: nothing a contributor writes reaches a `run:` line, and a fork
-# or a branch never gets the secrets.
+# pull_request trigger, so a fork or a branch never gets the secrets. The one input is a choice
+# (deploy | rollback): it is compared in `if:` conditions and never written into a `run:` line.
+#
+# Until Javier creates the secrets (step J1) a run on main is GREEN, not red: the first step checks
+# that the three secrets exist and, if one is missing, writes a notice and every later step is skipped.
+#
+# Rollback: Actions > cloudflare-deploy > Run workflow > action: rollback (from `main`). It runs
+# `wrangler rollback` to the previous Worker version. The same is cloudflare/README.md "Rolling back".
+#
+# Supply chain: the actions are pinned by commit SHA (the tag is in the comment; `v7` moves, the SHA
+# does not) because this job sits next to a token that can edit Workers; `npm ci --omit=optional`
+# leaves out wrangler's optional sharp/libvips binaries (LGPL-3.0, dev-only, not needed to deploy).
 #
 # Fallback if Javier prefers not to create the deploy token (plan section 3.2): delete this file and
 # connect the repository to the Worker in the Cloudflare dashboard (Workers Builds: root directory
@@ -32,8 +42,16 @@ on:
       - "cloudflare/**"
       - ".github/workflows/cloudflare-deploy.yml"
   workflow_dispatch:
+    inputs:
+      action:
+        description: "deploy the Worker, or roll it back to its previous version"
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
 permissions:
   contents: read
+env:
+  WRANGLER_SEND_METRICS: "false"   # no usage telemetry from wrangler, in any step
 concurrency:
   group: cloudflare-deploy
   cancel-in-progress: false   # a deploy that started is never cut half way
@@ -48,23 +66,43 @@ jobs:
       run:
         working-directory: cloudflare
     steps:
-      - uses: actions/checkout@v7
+      - name: Are the Cloudflare secrets set?
+        id: gate
+        # The only step that reads all three. A missing secret is a notice and a green run, never a
+        # red one: Javier creates them in step J1. Only presence is tested; no value is ever printed.
+        env:
+          CLOUDFLARE_DEPLOY_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
+        run: |
+          missing=""
+          [ -n "$CLOUDFLARE_DEPLOY_TOKEN" ] || missing="$missing CLOUDFLARE_DEPLOY_TOKEN"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          [ -n "$CLOUDFLARE_D1_DATABASE_ID" ] || missing="$missing CLOUDFLARE_D1_DATABASE_ID"
+          if [ -n "$missing" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Cloudflare deploy skipped::missing secrets in the production environment:$missing. Nothing was deployed; this run is green on purpose (plan step J1)."
+            echo "Cloudflare deploy skipped: missing secrets:$missing" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: ${{ steps.gate.outputs.ready == 'true' }}
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: ${{ steps.gate.outputs.ready == 'true' }}
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: cloudflare/package-lock.json
-      - run: npm ci
+          # no `cache:` here: this job holds secrets, and a restored cache is code it did not build
+      - run: npm ci --omit=optional
+        if: ${{ steps.gate.outputs.ready == 'true' }}
       - run: npm test
+        if: ${{ steps.gate.outputs.ready == 'true' && inputs.action != 'rollback' }}
       - name: Put the database id into wrangler.toml (masked)
+        if: ${{ steps.gate.outputs.ready == 'true' }}
         env:
           D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
         run: |
-          if [ -z "$D1_DATABASE_ID" ]; then
-            echo "::error::the secret CLOUDFLARE_D1_DATABASE_ID is empty or missing in the production environment"
-            exit 1
-          fi
           # mask first: wrangler prints its bindings, id included, and every later step is masked too
           echo "::add-mask::$D1_DATABASE_ID"
           if ! printf '%s' "$D1_DATABASE_ID" | grep -Eq '^[0-9A-Fa-f-]{36}$'; then
@@ -78,16 +116,13 @@ jobs:
             exit 1
           fi
       - name: Deploy
+        id: deploy
+        if: ${{ steps.gate.outputs.ready == 'true' && inputs.action != 'rollback' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WRANGLER_SEND_METRICS: "false"
         run: |
           set -o pipefail   # a failing wrangler must fail the step, not be hidden by tee
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::CLOUDFLARE_DEPLOY_TOKEN or CLOUDFLARE_ACCOUNT_ID is empty or missing in the production environment"
-            exit 1
-          fi
           npx wrangler deploy 2>&1 | tee "$RUNNER_TEMP/deploy.log"
           # the Worker's public address, from wrangler's own output; only this exact shape is kept
           url="$(grep -Eo 'https://now-api\.[a-z0-9-]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -n 1 || true)"
@@ -97,6 +132,8 @@ jobs:
           fi
           echo "WORKER_URL=$url" >> "$GITHUB_ENV"
       - name: Smoke test /health
+        id: smoke
+        if: ${{ steps.gate.outputs.ready == 'true' && inputs.action != 'rollback' }}
         # no secret here: the Worker is public
         run: |
           ok=false
@@ -116,3 +153,16 @@ jobs:
             echo "::error::/health answered neither 503 'empty' nor 200 'ok' (last: HTTP $code, status '$status'); stale or unavailable means the data or the binding, not the code"
             exit 1
           fi
+      - name: What to do after a failed smoke test
+        if: ${{ steps.gate.outputs.ready == 'true' && failure() && steps.deploy.outcome == 'success' && steps.smoke.outcome == 'failure' }}
+        run: |
+          {
+            echo "### The Worker was deployed but /health failed"
+            echo "The new version is live. If the failure is the code, roll back: Actions > cloudflare-deploy > Run workflow > action: rollback (or: cd cloudflare && npx wrangler rollback). If it is the data or the D1 binding, a rollback does not help: see plan section 5.5."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Roll back to the previous Worker version
+        if: ${{ steps.gate.outputs.ready == 'true' && inputs.action == 'rollback' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler rollback --message "rollback from GitHub Actions run $GITHUB_RUN_ID" --yes
