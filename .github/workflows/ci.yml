@@ -19,6 +19,10 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
+      # Node 22 for tests/test_worker_conformance.py (runs cloudflare/worker.js over node:sqlite);
+      # in CI a missing Node fails that test instead of skipping it
+      - uses: actions/setup-node@v7
+        with: { node-version: "22" }
       - run: pip install uv && cd backend && uv venv .venv && uv pip install -e ".[dev]"
       - run: make check
   frontend:
@@ -34,6 +38,22 @@ jobs:
       - run: cd frontend && npm ci && npx playwright install --with-deps chromium
       - run: cd frontend && npm audit --audit-level=high
       - run: make frontend
+  # The Cloudflare Worker (Task 35): its own unit tests and the audit of wrangler, its one dependency.
+  # No secrets and no Cloudflare account: the tests run on Node. The deploy is a separate workflow.
+  cloudflare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+      - run: cd cloudflare && npm ci --omit=optional   # wrangler's optional sharp/libvips (LGPL) stay out of CI
+      - run: cd cloudflare && npm audit --audit-level=high
+      - run: cd cloudflare && npm test
+      - run: cd cloudflare && node check-licenses.mjs
   api-image:
     runs-on: ubuntu-latest
     services:

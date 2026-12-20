@@ -10,4 +10,6 @@ The built front end redistributes the following third-party work (and the logo, 
 
 Development-only tools (Vite, Vitest, Playwright, axe-core) are not distributed with the app.
 
+The `cloudflare/` tooling (wrangler and miniflare, and wrangler's optional sharp/libvips binaries, which are LGPL-3.0) is development-only: it is not distributed, and the optional packages are not installed in CI or in the deploy workflow (`npm ci --omit=optional`). The Worker itself has no runtime dependencies; `cloudflare/check-licenses.mjs` fails CI if one with a licence outside MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, CC0-1.0, BlueOak-1.0.0 or Python-2.0 is ever added.
+
 This is not legal advice.
