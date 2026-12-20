@@ -67,6 +67,7 @@ jobs:
         working-directory: cloudflare
     steps:
       - name: Are the Cloudflare secrets set?
+        working-directory: .   # runs before checkout: `cloudflare/` does not exist yet
         id: gate
         # The only step that reads all three. A missing secret is a notice and a green run, never a
         # red one: Javier creates them in step J1. Only presence is tested; no value is ever printed.

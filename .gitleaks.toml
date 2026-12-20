@@ -1,3 +1,10 @@
 title = "NOW gitleaks"
 [extend]
 useDefault = true
+
+# Fake token used only to check that publish errors never print the real one.
+[[allowlists]]
+description = "Fake D1 token in the publish tests"
+paths = ['''backend/tests/test_publish\.py''']
+regexTarget = "line"
+regexes = ['''^SECRET = ''']
