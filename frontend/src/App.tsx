@@ -1,5 +1,6 @@
 import { Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
+import { NotFound } from "./components/NotFound";
 import { useI18n } from "./i18n";
 import { ReaderPage } from "./pages/Reader";
 import { HomePage } from "./pages/Home";
@@ -7,10 +8,12 @@ import { SettingsPage } from "./pages/Settings";
 import { SourcesPage } from "./pages/Sources";
 import { StoryPage } from "./pages/Story";
 import { StoriesRedirect, StoryList } from "./pages/StoryList";
+import { useTitle } from "./useTitle";
 
-function NotFound() {
+function UnknownPage() {
   const { t } = useI18n();
-  return <h1 className="page-title">{t("notFound")}</h1>;
+  useTitle(t("notFoundTitle"));
+  return <NotFound title={t("notFound")} hint={t("notFoundHint")} />;
 }
 
 export function App() {
@@ -24,7 +27,7 @@ export function App() {
         <Route path="sources" element={<SourcesPage />} />
         <Route path="read" element={<ReaderPage />} />
         <Route path="settings" element={<SettingsPage />} />
-        <Route path="*" element={<NotFound />} />
+        <Route path="*" element={<UnknownPage />} />
       </Route>
     </Routes>
   );

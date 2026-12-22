@@ -16,6 +16,30 @@ export class ApiError extends Error {
 /** The API answered 200 with something the screens cannot render (version skew, a proxy error page). */
 export class ShapeError extends Error {}
 
+/** No answer within the limit: the browser would otherwise wait for minutes. */
+export class TimeoutError extends Error {}
+
+export const TIMEOUT_MS = 15_000;
+/** The reader fetches the publisher's page before it answers. */
+const READ_TIMEOUT_MS = 30_000;
+
+/** The API's own 404 bodies for a story; any other 404 (a removed host, a proxy) says nothing about it. */
+const GONE = ["story not found", "story has no articles"];
+
+/** 404 from the API itself: there is no such story; 422: its id is not even a number. Neither can succeed on retry. */
+export function isGone(error: Error): boolean {
+  if (!(error instanceof ApiError)) return false;
+  return error.status === 422 || (error.status === 404 && GONE.includes(error.detail as string));
+}
+
+/** Why a load failed, as far as the visitor can act on it: their connection, our service, or anything else. */
+export function failureOf(error: Error, online: boolean): "offline" | "down" | "other" {
+  if (!online) return "offline";
+  if (error instanceof ApiError) return error.status >= 500 || error.status === 404 ? "down" : "other";
+  // fetch rejects with a TypeError when there is no answer at all
+  return error instanceof TimeoutError || error instanceof TypeError ? "down" : "other";
+}
+
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -36,6 +60,7 @@ function checkCard(c: unknown): void {
   // Task 15 fields: absent on an older API, but never malformed
   check(c.outlets === undefined || (Array.isArray(c.outlets) && c.outlets.every((o) => isObj(o) && typeof o.name === "string")), "outlets");
   check(c.outlet_count === undefined || typeof c.outlet_count === "number", "outlet_count");
+  check(c.wire_outlet_count === undefined || typeof c.wire_outlet_count === "number", "wire_outlet_count");
   check(c.countries === undefined || (Array.isArray(c.countries) && c.countries.every((x) => typeof x === "string")), "countries");
   check(
     c.coverage === undefined ||
@@ -82,7 +107,39 @@ const checkRead = (v: unknown): void => {
   check(isObj(v) && typeof v.text === "string" && (v.title === null || typeof v.title === "string"), "reader page");
 };
 
-async function getJson<T>(path: string, signal?: AbortSignal, validate?: (value: unknown) => void): Promise<T> {
+async function getJson<T>(
+  path: string,
+  signal?: AbortSignal,
+  validate?: (value: unknown) => void,
+  annotate?: (body: T, headers: Headers) => void,
+  limit: number = TIMEOUT_MS,
+): Promise<T> {
+  // one controller for both ways out: the page was left, or the answer (body included) took too long
+  const controller = new AbortController();
+  let late = false;
+  const leave = () => controller.abort();
+  signal?.addEventListener("abort", leave);
+  if (signal?.aborted) leave();
+  const timer = setTimeout(() => {
+    late = true;
+    controller.abort();
+  }, limit);
+  try {
+    return await request(path, controller.signal, validate, annotate);
+  } catch (error) {
+    throw late ? new TimeoutError("timed out") : error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", leave);
+  }
+}
+
+async function request<T>(
+  path: string,
+  signal: AbortSignal,
+  validate?: (value: unknown) => void,
+  annotate?: (body: T, headers: Headers) => void,
+): Promise<T> {
   const response = await fetch(`${BASE}${path}`, { signal, headers: { accept: "application/json" } });
   if (!response.ok) {
     let detail: unknown = null;
@@ -95,6 +152,7 @@ async function getJson<T>(path: string, signal?: AbortSignal, validate?: (value:
   }
   const body: unknown = await response.json();
   validate?.(body);
+  annotate?.(body as T, response.headers);
   return body as T;
 }
 
@@ -112,7 +170,9 @@ function listPath(view: View, section: Section): string {
 export const api = {
   /** Today = the last 24 h by coverage, Latest = the last 24 h newest first, Week = 7 days by coverage. */
   list: (view: View, section: Section, signal?: AbortSignal) =>
-    getJson<StoryList>(listPath(view, section), signal, checkList),
+    getJson<StoryList>(listPath(view, section), signal, checkList, (body, headers) => {
+      body.published_at = headers.get("x-snapshot-published"); // only the snapshot Worker sends it
+    }),
   /** `lang` is the summary language asked for; English is the API's default. */
   story: (id: string, lang: Lang, signal?: AbortSignal) =>
     getJson<StoryDetail>(`/stories/${encodeURIComponent(id)}${lang === "en" ? "" : `?lang=${lang}`}`, signal, checkStory),
@@ -129,5 +189,5 @@ export const api = {
     return { sources: all, total };
   },
   read: (url: string, signal?: AbortSignal) =>
-    getJson<ReaderPage>(`/read?url=${encodeURIComponent(url)}`, signal, checkRead),
+    getJson<ReaderPage>(`/read?url=${encodeURIComponent(url)}`, signal, checkRead, undefined, READ_TIMEOUT_MS),
 };

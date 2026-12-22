@@ -35,3 +35,7 @@ def get_engine(url: str | None = None) -> Engine:
     return create_engine(
         normalize_url(url or url_from_env(os.environ) or DEFAULT_URL), pool_pre_ping=True
     )
+
+
+# pg advisory lock: one writer of stories at a time (a worker cycle, or a purge)
+CYCLE_LOCK_KEY = 7_204_001

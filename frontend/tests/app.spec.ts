@@ -571,7 +571,7 @@ test("errors say what happened and offer a retry", async ({ page }) => {
   let fail = true;
   await mockApi(page, { "/digest": () => (fail ? { status: 500, body: {} } : { status: 200, body: { stories: [], end: true } }) });
   await page.goto("/digest");
-  await expect(page.getByRole("alert")).toContainText("Could not load this page. Try again.");
+  await expect(page.getByRole("alert")).toContainText("The news service is not answering.");
   fail = false;
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("No stories in this period. Check again later.")).toBeVisible();
@@ -649,7 +649,7 @@ test("the interface language is switchable and stored, and the lang attribute fo
   await page.locator("fieldset").first().getByLabel("Español").check();
   await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
-  await page.getByRole("link", { name: "Resumen" }).click();
+  await page.getByRole("link", { name: "Portada" }).click();
   await expect(page.getByText("3 fuentes distintas, hace 2 horas")).toBeVisible();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "es"); // stored on the device
@@ -665,7 +665,7 @@ test("the browser language is the default interface language", async ({ browser 
   const page = await context.newPage();
   await mockApi(page);
   await page.goto("/digest");
-  await expect(page.getByRole("heading", { level: 1, name: "Resumen" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Portada" })).toBeVisible();
   await context.close();
 });
 
@@ -745,6 +745,7 @@ test("keyboard: skip link, visible focus, and focus moves to the page on a route
 
   // a focused control shows a real outline
   await page.goto("/digest");
+  await expect(page.locator("a.item").first()).toBeVisible();
   await page.keyboard.press("Tab"); // skip link
   await page.keyboard.press("Tab"); // logo
   const outline = await page.evaluate(() => {
@@ -1071,7 +1072,7 @@ test.describe("home, loading screen", () => {
   test("a digest that fails to load does not take the rest of the home with it", async ({ page }) => {
     await mockApi(page, { ...withRegistry, "/digest": () => ({ status: 500, body: { detail: "boom" } }) });
     await page.goto("/");
-    await expect(page.locator(".home-stories").getByText("Could not load today's stories. Check your connection, then try again.")).toBeVisible();
+    await expect(page.locator(".home-stories").getByText("Could not load today's stories. The news service is not answering.")).toBeVisible();
     await expect(page.locator(".manifesto p")).toHaveCount(5);
     await expect(page.getByText("5 outlets in 3 countries, in 3 languages.")).toBeVisible();
   });
@@ -1113,7 +1114,7 @@ test.describe("home, loading screen", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Una historia, todas las fuentes." })).toBeVisible();
     await expect(page.getByText("5 medios en 3 países, en 3 idiomas.")).toBeVisible();
     await expect(page.locator(".countries li")).toHaveText(["Chile 2", "Brasil 1", "Reino Unido 1"]);
-    await expect(page.getByRole("link", { name: "Leer el resumen de hoy" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Leer la portada de hoy" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Historias destacadas de hoy" })).toBeVisible();
     await expect(page.locator(".home-stories a.item .meta").first()).toContainText("3 fuentes distintas");
   });
@@ -1129,7 +1130,7 @@ test.describe("home, loading screen", () => {
   test("a registry that fails to load does not take the manifesto with it", async ({ page }) => {
     await mockApi(page, { "/sources": () => ({ status: 500, body: { detail: "boom" } }) });
     await page.goto("/");
-    await expect(page.getByText("Could not load the sources summary. Check your connection, then try again.")).toBeVisible();
+    await expect(page.getByText("Could not load the sources summary. The news service is not answering.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
     await expect(page.locator(".manifesto p")).toHaveCount(5);
     await expect(page.getByRole("link", { name: "Read today's digest" })).toBeVisible();
@@ -1146,7 +1147,7 @@ test.describe("home, loading screen", () => {
     const splash = page.locator("#root > .splash");
     await expect(splash).toBeVisible();
     await expect(splash).toHaveAttribute("role", "status");
-    await expect(splash).toHaveText("Loading…");
+    await expect(splash.locator(".visually-hidden")).toHaveText("Loading…");
     await expect(splash.locator("svg.loading-mark")).toBeVisible();
     const box = await splash.boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(600); // it fills the window
@@ -1241,7 +1242,7 @@ test.describe("a story and the reader have a Back link", () => {
   });
 
   test("it is there while the story loads, when it fails and when it does not exist", async ({ page }) => {
-    await mockApi(page, { "/stories/99": () => ({ status: 404, body: { detail: "no" } }) });
+    await mockApi(page, { "/stories/99": () => ({ status: 404, body: { detail: "story not found" } }) });
     await page.goto("/story/99");
     await expect(page.getByText("This story does not exist.")).toBeVisible();
     await expect(back(page)).toBeVisible();
@@ -1531,9 +1532,9 @@ test.describe("weather in the header", () => {
     await expect(page).toHaveURL(/\/settings#weather$/);
   });
 
-  test("axe: no violations with a place chosen, with results listed, in both palettes", async ({ browser }) => {
+  test("axe: no violations with a place chosen, with results listed, in both palettes", async ({ browser, baseURL }) => {
     for (const scheme of ["light", "dark"] as const) {
-      const context = await browser.newContext({ colorScheme: scheme, baseURL: "http://127.0.0.1:4173" });
+      const context = await browser.newContext({ colorScheme: scheme, baseURL });
       const page = await context.newPage();
       await mockApi(page);
       await mockWeather(page);

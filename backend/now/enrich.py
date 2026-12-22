@@ -20,6 +20,8 @@ from now.models import StorySummary as StorySummaryRow
 from now.trend import ArticleRow
 
 NO_SOURCE = "no source"
+# of the MAX_ARTICLES a summary reads: how the story began; the rest are its latest reports
+FIRST_ARTICLES = 4
 
 
 def to_public_json(summary: StorySummary, valid_ids: set[int]) -> dict[str, Any]:
@@ -69,9 +71,17 @@ def enrich_story(
         .options(defer(Article.embedding))
         .where(Article.story_id == story_id, Article.source_id.in_(trusted_sources))
     )
-    rows = session.scalars(
-        query.order_by(Article.published_at, Article.id).limit(MAX_ARTICLES)
+    # how it began and where it stands: with only the earliest reports, a long story could never
+    # change its summary (Task 36)
+    first = session.scalars(
+        query.order_by(Article.published_at, Article.id).limit(FIRST_ARTICLES)
     ).all()
+    latest = session.scalars(
+        query.where(Article.id.not_in([a.id for a in first]))
+        .order_by(Article.published_at.desc(), Article.id.desc())
+        .limit(MAX_ARTICLES - FIRST_ARTICLES)
+    ).all()
+    rows = [*first, *reversed(latest)]
     if not rows:
         return False
     articles = [
@@ -83,6 +93,10 @@ def enrich_story(
     digest = content_hash(articles, f"{PROMPT_VERSION}|{getattr(provider, 'model_id', '')}")
     existing = session.get(StorySummaryRow, story_id)
     if existing is not None and existing.content_hash == digest:
+        # checked and current: without the new stamp the story would be a candidate for ever and
+        # keep a slot of every cycle (Task 36)
+        existing.created_at = func.now()
+        session.commit()
         return False
     summary = summarize_story(provider, articles)
     payload = to_public_json(summary, {a.id for a in articles})

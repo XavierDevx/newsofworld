@@ -57,6 +57,8 @@ READ_MAX_CONCURRENT = 4  # a read can take ~60 s: never let them fill the shared
 SOURCES_PAGE_MAX = 500
 QUALITY_WEIGHT = {"high": 1.0, "medium": 0.7, "low": 0.4}
 CARD_OUTLETS = 3  # outlet names a list row shows before "and N more"
+# the in-process cache of story pages and source pages (Task 36): how many of each are kept
+DETAIL_CACHE_MAX = 200
 CARD_COVERAGE_DOTS = 24  # at most this many marks in the mini coverage bar of a row
 NO_COUNTRY = {"INT"}  # international, not a country to count
 
@@ -151,7 +153,39 @@ class _Scored:
     story: Story
     arts: list[Article]
     independent: int
+    wire_outlets: int
     sources: dict[str, Source]
+
+
+class _TtlCache:
+    """The last `max_items` answers, each for `ttl_s` seconds (0 = keep nothing). Errors raised by
+    `build` are not kept."""
+
+    def __init__(self, ttl_s: float, max_items: int, clock: Callable[[], datetime]) -> None:
+        self.ttl_s, self.max_items, self.clock = ttl_s, max_items, clock
+        self._items: OrderedDict[tuple[Any, ...], tuple[datetime, dict[str, Any]]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def get(self, key: tuple[Any, ...], build: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+        if self.ttl_s <= 0:
+            return build()
+        at = self.clock()
+        with self._lock:
+            hit = self._items.get(key)
+            if hit is not None and (at - hit[0]).total_seconds() < self.ttl_s:
+                self._items.move_to_end(key)
+                return hit[1]
+        value = build()
+        with self._lock:
+            self._items[key] = (at, value)
+            self._items.move_to_end(key)
+            while len(self._items) > self.max_items:
+                self._items.popitem(last=False)
+        return value
+
+    def clear(self) -> None:
+        with self._lock:
+            self._items.clear()
 
 
 def _iso(dt: datetime | None) -> str | None:
@@ -261,7 +295,14 @@ def create_app(
             ]
             stats = build_stats(rows, weights)
             scored.append(
-                _Scored(trend_score(stats, at), story, arts, stats.independent_sources, sources)
+                _Scored(
+                    trend_score(stats, at),
+                    story,
+                    arts,
+                    stats.independent_sources,
+                    stats.wire_outlets,
+                    sources,
+                )
             )
         return scored
 
@@ -291,6 +332,7 @@ def create_app(
                 p.story,
                 p.arts,
                 p.independent,
+                p.wire_outlets,
                 p.score,
                 p.sources,
                 summaries.get(p.story.id),
@@ -439,6 +481,9 @@ def create_app(
             lists[key] = (at, result)
             return result
 
+    story_pages = _TtlCache(cache_ttl_s, DETAIL_CACHE_MAX, clock)
+    source_pages = _TtlCache(cache_ttl_s, DETAIL_CACHE_MAX, clock)
+
     def outlet_key(source_id: str, sources: dict[str, Source]) -> str:
         """The outlet a feed belongs to: the id of its main feed when it is a section of one
         (Task 27), else itself. The registry is the truth, the database row covers a feed that is
@@ -473,7 +518,9 @@ def create_app(
         ordered = sorted(per_country, key=lambda c: (-per_country[c], c))
         return [{"id": i, "name": n} for i, n in outlets.items()], ordered
 
-    def coverage_marks(arts: list[Article]) -> list[dict[str, Any]] | None:
+    def coverage_marks(
+        arts: list[Article], sources: dict[str, Source]
+    ) -> list[dict[str, Any]] | None:
         """The articles as marks on the story's own time axis (0 = first report, 100 = last), the
         mini version of the timeline on the story page. None when there is nothing to draw: fewer
         than two outlets with a dated article, or all at the same instant (DESIGN.md 5.12)."""
@@ -481,7 +528,7 @@ def create_app(
             ((a.published_at, a.id, a) for a in arts if a.published_at is not None),
             key=lambda t: (t[0], t[1]),
         )
-        if len({a.source_id for _, _, a in dated}) < 2:
+        if len({outlet_key(a.source_id, sources) for _, _, a in dated}) < 2:
             return None
         start, end = dated[0][0], dated[-1][0]
         if end == start:
@@ -502,6 +549,7 @@ def create_app(
         story: Story,
         arts: list[Article],
         independent: int,
+        wire_outlets: int,
         score: float,
         sources: dict[str, Source],
         summary: dict[str, Any] | None,
@@ -515,10 +563,11 @@ def create_app(
             "outlets": outlets[:CARD_OUTLETS],
             "outlet_count": len(outlets),
             "countries": countries,
-            "coverage": coverage_marks(arts),
+            "coverage": coverage_marks(arts, sources),
             "title": primary.title,
             "primary_article": article_json(primary, sources),
             "independent_sources": independent,
+            "wire_outlet_count": wire_outlets,
             "article_count": len(arts),
             "first_published_at": _iso(story.first_published_at),
             "last_published_at": _iso(story.last_published_at),
@@ -554,6 +603,9 @@ def create_app(
         session: Annotated[Session, Depends(get_session)],
         lang: SummaryLang = "en",
     ) -> dict[str, Any]:
+        return story_pages.get((story_id, lang), lambda: story_page(session, story_id, lang))
+
+    def story_page(session: Session, story_id: int, lang: SummaryLang) -> dict[str, Any]:
         story = session.get(Story, story_id, options=[defer(Story.centroid)])
         if story is None:
             raise HTTPException(404, "story not found")
@@ -586,6 +638,7 @@ def create_app(
             story,
             list(arts),
             stats.independent_sources,
+            stats.wire_outlets,
             trend_score(stats, clock()),
             sources,
             summary_row.summary_json if summary_row else None,
@@ -601,6 +654,9 @@ def create_app(
     ) -> dict[str, Any]:
         """Curated sources first (with their feed_url), then imported ones. Imported feeds show
         only their host: their URL can carry a private token."""
+        return source_pages.get((limit, offset), lambda: source_page(session, limit, offset))
+
+    def source_page(session: Session, limit: int, offset: int) -> dict[str, Any]:
         extra = select(Source).where(Source.id.not_in(list(entries))).order_by(Source.id)
         total = len(registry) + int(
             session.scalar(
@@ -679,6 +735,7 @@ def create_app(
                 else:
                     created += 1
             session.commit()
+        source_pages.clear()
         return {"created": created, "skipped": skipped}
 
     @app.get("/read")

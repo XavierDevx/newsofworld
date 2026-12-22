@@ -7,6 +7,13 @@
     <meta name="theme-color" content="#F2EDE0" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1E1E1E" media="(prefers-color-scheme: dark)" />
     <meta name="description" content="Understand the context of the news, and check where each claim comes from." />
+    <!-- static, so every shared link has the same preview; the address is the public site's -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="NOW" />
+    <meta property="og:title" content="NOW: News of World" />
+    <meta property="og:description" content="Understand the context of the news, and check where each claim comes from." />
+    <meta property="og:image" content="https://now-newsofworld.netlify.app/icon-512.png" />
+    <meta name="twitter:card" content="summary" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -18,8 +25,12 @@
       <div class="splash" role="status">
         <svg class="loading-mark" viewBox="0 0 160 60" aria-hidden="true" focusable="false"><line class="lm-line" x1="4" y1="30" x2="110" y2="30" /><circle class="lm-dot" cx="132" cy="30" r="22" /></svg>
         <span class="visually-hidden">Loading…</span>
+        <p class="splash-note splash-slow">Still loading? Reload the page. <span lang="es">¿Sigue cargando? Recarga la página.</span></p>
       </div>
     </div>
+    <noscript>
+      <p class="splash-note">NOW needs JavaScript. <span lang="es">NOW necesita JavaScript.</span></p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -466,6 +466,13 @@ describe("headers", () => {
     }
   });
 
+  it("tells Netlify that the query string is part of the cache key, on every answer", async () => {
+    for (const p of ["/digest", "/digest?section=chile", "/stories/5?lang=es", "/sources", "/nope", "/digest?section=moon", "/health"]) {
+      const { res } = await call(p);
+      assert.equal(res.headers.get("netlify-vary"), "query", p);
+    }
+  });
+
   it("an old snapshot is still served, with its old stamp and no Age header", async () => {
     const old = "2026-12-19T01:00:00+00:00";
     const db = fakeD1(makeDb(rows({}, { stamp: old })));

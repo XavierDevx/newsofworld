@@ -36,9 +36,18 @@ To switch it on: read the `retention` numbers of a few cycles, then set the repo
 
 - It does not look at the story's age by `published_at` of the first article, but by the newest: a story that keeps getting articles stays.
 - A story that only two outlets covered 31 days ago is deleted even if it would have been a good antecedent. That is the price of the storage limit; the rule is a setting.
-- Outlets are counted from the stories' articles when the story is checked; articles removed earlier do not lower a count that was already above the line.
+- Outlets are counted from the stories' articles when the story is checked. **Correction (Task 36):** articles removed earlier do lower the count, so purging a source can shorten the time a story is kept. The purge dry run says how many stories retention would then delete (`stories_newly_expired`).
 - Independently reviewed 2026-12-10 (Opus, clean context; findings OPUS-1..7, fixed or accepted in `docs/tasks/task-27-review-fixes.md`). Deleting data is the change in this project that most deserves the other person's review before `NOW_PRUNE=delete` is set.
 
 ## Tests
 
 `tests/test_retention.py` (rules and boundaries, outlets not articles, what goes with a story, report mode deletes nothing, loose articles, the raw layer, the batch limit, the settings) and four in `test_worker_e2e.py` (default counts, delete, off, skipped when late). Mutants caught: articles counted as outlets, summaries kept, report mode deleting, raw layer kept, loose articles kept, no batch limit, boundary moved. One mutant (the starting value of the keep time) is equivalent and cannot be caught.
+
+## Changes from the retention review (Task 36, `docs/reviews/retention-purge-review.md`)
+
+- The report also gives `expired_stories` and `expired_articles`: everything past its keep time, not only the 2,000 stories of one cycle (I1).
+- A story's age is that of its newest article when that is newer than `last_published_at`. Each chunk locks its stories and checks them again before deleting, and stops if the cycle lock is lost (M3).
+- When embedding or clustering did not finish, no story is deleted either (M4).
+- In `delete` mode nothing is deleted when every feed failed or the newest article is more than a day from the clock; the report says so under `skipped` (M2).
+- The log line of the stage names the rules in use (M1). Still valid and still dangerous: `NOW_RETENTION=1:8`; leave the variable unset.
+- Not decided: an exception for "context sources" (I3, Javier). Not done: backup and mode in the report (I2), database space (M6).

@@ -55,6 +55,8 @@ export interface StoryCard {
   outlets?: { id: string; name: string }[];
   outlet_count?: number;
   countries?: string[];
+  /** Outlets that used a wire agency (audit I5); older snapshots lack it. */
+  wire_outlet_count?: number;
   coverage?: CoverageMark[] | null;
   article_count: number;
   first_published_at: string | null;
@@ -67,6 +69,8 @@ export interface StoryDetail extends StoryCard {
 }
 
 export interface StoryList {
+  /** The `X-Snapshot-Published` header, not part of the body: when the snapshot was taken (Task 35). */
+  published_at?: string | null;
   stories: StoryCard[];
   end: boolean;
 }

@@ -25,6 +25,13 @@
   status = 200
   force = true
 
+# a missing build file is an error, not the app: answered with 200 it could be kept as a script.
+# Not forced, so a file that exists is served
+[[redirects]]
+  from = "/assets/*"
+  to = "/index.html"
+  status = 404
+
 # single-page app: any other path is a screen of the app
 [[redirects]]
   from = "/*"

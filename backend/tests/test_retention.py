@@ -1,9 +1,11 @@
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import Engine, func, select, update
 from sqlalchemy.orm import Session
 
+from now import retention
 from now.ingest import FeedItem, ensure_source, store_items
 from now.models import Article, DeletedUrl, RawItem, Story, StorySummary
 from now.retention import DEFAULT_RULES, days_to_keep, parse_rules, prune
@@ -318,3 +320,64 @@ def test_the_api_cache_setting_is_read_and_checked() -> None:
     for bad in ("-1", "nan", "inf", "soon"):
         with pytest.raises(ValueError):
             Settings.from_env({"NOW_API_CACHE_S": bad})
+
+
+def test_the_report_gives_the_real_totals_behind_the_batch(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(retention, "PRUNE_BATCH", 2)
+    for k in range(7):
+        story(session, f"s{k}", 1, 20 + k, articles=2)
+    result = prune(session, NOW, DEFAULT_RULES, delete_rows=False)
+    assert (result.stories, result.articles) == (2, 4)
+    assert (result.expired_stories, result.expired_articles) == (7, 14)
+
+
+def test_a_story_with_a_recent_article_is_kept_whatever_its_stored_date(session: Session) -> None:
+    sid = story(session, "s", 1, 40)
+    session.add(
+        Article(
+            source_id="src-0",
+            canonical_url="https://a.example/fresh",
+            title="fresh",
+            extract="",
+            published_at=NOW - timedelta(hours=1),
+            story_id=sid,
+        )
+    )
+    session.commit()
+    run(session)
+    assert alive(session, sid)
+
+
+def test_a_story_that_got_news_after_it_was_chosen_is_not_deleted(
+    session: Session, engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sid = story(session, "s", 1, 9)
+    real, chosen = retention._expired_stories, []
+
+    def another_writer(*args: Any, **kwargs: Any) -> list[int]:
+        ids = real(*args, **kwargs)
+        if not chosen:
+            chosen.append(1)
+            with Session(engine) as other:
+                other.execute(update(Story).where(Story.id == sid).values(last_published_at=NOW))
+                other.commit()
+        return ids
+
+    monkeypatch.setattr(retention, "_expired_stories", another_writer)
+    run(session)
+    session.expire_all()
+    assert alive(session, sid)
+
+
+def test_no_chunk_is_deleted_without_the_lock(session: Session) -> None:
+    sid = story(session, "s", 1, 9)
+    prune(session, NOW, DEFAULT_RULES, delete_rows=True, still_locked=lambda: False)
+    assert alive(session, sid) and session.scalar(select(func.count()).select_from(Article)) == 1
+
+
+def test_stories_wait_when_clustering_did_not_finish(session: Session) -> None:
+    sid = story(session, "s", 1, 9)
+    prune(session, NOW, DEFAULT_RULES, delete_rows=True, delete_loose=False)
+    assert alive(session, sid)

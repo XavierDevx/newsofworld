@@ -204,6 +204,8 @@ export function summarizeSources(
 
 /** A country's name in the interface language; the code itself when it is not a region code. */
 export function countryName(code: string, lang: string): string {
+  // the registry's mark for an outlet with no country of its own
+  if (code === "INT") return lang === "es" ? "Internacional" : "International";
   try {
     return regionNames(lang).of(code) ?? code;
   } catch {
@@ -250,8 +252,10 @@ export interface StoryFactsText {
   outletsIn: (outlets: string, place: string) => string;
   countries: (n: number) => string;
   firstReported: (moment: string) => string;
-  /** "8 distinct sources: 2 republished a wire" */
-  republished: (distinct: string, n: number) => string;
+  /** "8 distinct sources: repeated texts count once" */
+  republished: (distinct: string) => string;
+  /** "2 outlets used a wire" */
+  wire: (n: number) => string;
   distinct: (n: number) => string;
 }
 
@@ -261,7 +265,13 @@ export interface StoryFactsText {
  * Everything comes from the API's own counts; a part the API did not send is left out.
  */
 export function storyFacts(
-  story: { outlet_count?: number; independent_sources: number; countries?: string[]; first_published_at: string | null },
+  story: {
+    outlet_count?: number;
+    wire_outlet_count?: number;
+    independent_sources: number;
+    countries?: string[];
+    first_published_at: string | null;
+  },
   text: StoryFactsText,
   lang: string,
   moment: (ms: number, lang: string) => string = formatMoment,
@@ -281,9 +291,13 @@ export function storyFacts(
   const sentences: string[] = [];
   const reach = [where, first].filter(Boolean).join(", ");
   if (reach) sentences.push(`${reach}.`);
-  // outlets that republished one wire count once: say so only when the two numbers really differ
-  const republished = (story.outlet_count ?? 0) - story.independent_sources;
-  if (republished > 0) sentences.push(`${text.republished(text.distinct(story.independent_sources), republished)}.`);
+  // The wire count is the API's; it is never derived from the two numbers. Without one, fewer distinct
+  // sources than outlets is explained by what is known: repeated texts count once.
+  const fewer = (story.outlet_count ?? 0) > story.independent_sources;
+  const distinct = text.distinct(story.independent_sources);
+  const wired = story.wire_outlet_count ?? 0;
+  if (wired > 0) sentences.push(`${fewer ? `${distinct}: ` : ""}${text.wire(wired)}.`);
+  else if (fewer) sentences.push(`${text.republished(distinct)}.`);
   return sentences.join(" ");
 }
 
@@ -300,6 +314,8 @@ export interface CoverageRow {
   /** ms after the story's first report */
   offsetMs: number;
   dots: CoverageDot[];
+  /** only section feeds reported it here: `source.name` is a section's, not the outlet's */
+  unnamed: boolean;
 }
 
 export interface Coverage {
@@ -323,16 +339,23 @@ export function coverageOf(articles: Article[]): Coverage | null {
     .map((a) => ({ a, ms: a.published_at ? Date.parse(a.published_at) : Number.NaN }))
     .filter((x) => Number.isFinite(x.ms))
     .sort((x, y) => x.ms - y.ms || x.a.id - y.a.id);
-  const outlets = new Set(dated.map((x) => x.a.source.id));
+  // a section feed belongs to its outlet, as in the header's count (the API's `outlet`)
+  const keyOf = (a: Article) => a.source.outlet ?? a.source.id;
+  const outlets = new Set(dated.map((x) => keyOf(x.a)));
   if (outlets.size < 2) return null;
   const startMs = dated[0].ms;
   const endMs = dated[dated.length - 1].ms;
   if (endMs === startMs) return null;
   const rows = new Map<string, CoverageRow>();
   for (const { a, ms } of dated) {
-    const row = rows.get(a.source.id) ?? { source: a.source, offsetMs: ms - startMs, dots: [] };
+    const key = keyOf(a);
+    const row = rows.get(key) ?? { source: { ...a.source, id: key }, offsetMs: ms - startMs, dots: [], unnamed: true };
+    if (a.source.id === key) {
+      row.source = a.source; // the main feed, so its name
+      row.unnamed = false;
+    }
     row.dots.push({ id: a.id, at: ((ms - startMs) / (endMs - startMs)) * 100, wire: Boolean(a.agency) });
-    rows.set(a.source.id, row);
+    rows.set(key, row);
   }
   const all = [...rows.values()]; // insertion order = order of first article
   const shown = all.slice(0, COVERAGE_ROWS);
@@ -372,4 +395,15 @@ export function formatMoment(ms: number, lang: string): string {
 export function canGoBack(historyState: unknown): boolean {
   const idx = (historyState as { idx?: unknown } | null)?.idx;
   return typeof idx === "number" && idx > 0;
+}
+
+/** A snapshot older than this is worth saying: 7 quiet hours, the 90-minute cadence and slack. */
+export const STALE_AFTER_H = 9;
+
+/** The whole hours since the snapshot was published when it is older than that; else null. A missing
+ *  or unreadable stamp (a live API sends none) is null too. */
+export function staleHours(published: string | null | undefined, now: number): number | null {
+  if (!published) return null;
+  const age = now - Date.parse(published);
+  return age > STALE_AFTER_H * 3_600_000 ? Math.floor(age / 3_600_000) : null; // NaN compares false
 }

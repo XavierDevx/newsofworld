@@ -12,12 +12,12 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 import numpy as np
-from sqlalchemy import Connection, func, or_, select, text
+from sqlalchemy import Connection, func, select, text
 from sqlalchemy.orm import Session
 
 from now.cluster import assign_pending, embed_pending
 from now.config import Settings, quiet_http_loggers
-from now.db import get_engine, url_from_env
+from now.db import CYCLE_LOCK_KEY, get_engine, url_from_env
 from now.enrich import enrich_story
 from now.ingest import INGEST_BUDGET_S, USER_AGENT, DomainLimiter, ingest_sources
 from now.llm import LLMProvider, provider_from_env
@@ -31,7 +31,6 @@ from now.topics import classify_recent
 
 log = logging.getLogger("now.worker")
 
-CYCLE_LOCK_KEY = 7_204_001  # pg advisory lock: one cycle at a time (clustering is not re-entrant)
 ENRICH_WINDOW_HOURS = 72
 # The run is red when MORE than this share of the stories it tried to summarise failed: a few
 # provider hiccups (a 429, an output that fails validation) are routine, a dead key or a wrong
@@ -80,9 +79,21 @@ def _db_only_sources(session: Session, known: set[str]) -> list[SourceEntry]:
             country=r.country,
             language=r.language,
             type=r.type,
+            outlet=r.outlet,  # else a removed section would count as one more outlet (Task 36)
         )
         for r in rows
     ]
+
+
+def _retention_held(session: Session, report: CycleReport, at: datetime) -> str | None:
+    """Why nothing should be deleted now. With nothing coming in, deleting only empties the
+    database; a clock far from the news would expire all of it."""
+    if "all feeds failed" in report.errors:
+        return "every feed failed"
+    newest = session.scalar(select(func.max(Article.published_at)))
+    if newest is None or abs(at - newest) > timedelta(days=1):
+        return "no article from the last day"
+    return None
 
 
 def _max_id(session: Session, column: object) -> int:
@@ -246,17 +257,29 @@ def _cycle(
         clustered = not any(
             e.startswith(("stage normalize", "stage embed", "stage cluster")) for e in report.errors
         ) and not any(sk.startswith("cluster") for sk in report.skipped)
+        at = datetime.now(UTC)
+        delete_rows = settings.prune_mode == "delete"
+        if delete_rows and (held := _retention_held(session, report, at)):
+            report.skipped.append(f"retention: nothing deleted, {held}")
+            log.warning("retention: nothing deleted, %s", held)
+            delete_rows = False
         result = prune(
             session,
-            datetime.now(UTC),
+            at,
             settings.retention_rules,
-            delete_rows=settings.prune_mode == "delete",
+            delete_rows=delete_rows,
             delete_loose=clustered,
+            still_locked=lock_ok,
         )
         if not clustered:
-            log.warning("retention: articles without a story kept, clustering did not finish")
+            log.warning("retention: stories and loose articles kept, clustering did not finish")
         report.retention = result.as_dict()
-        log.info("retention (%s): %s", settings.prune_mode, report.retention)
+        log.info(
+            "retention (%s, rules %s): %s",
+            settings.prune_mode,
+            settings.retention_rules,
+            report.retention,
+        )
 
     def publish_snapshots() -> None:
         # a failure here makes the cycle red (the site would serve an old snapshot) but nothing
@@ -277,7 +300,11 @@ def _cycle(
         )
         if result.partial:
             report.skipped.append("publish: stopped at the deadline, the next cycle continues")
+        if result.oversized:
+            # the old copy stays in D1: the publish is not as complete as it looks
+            report.skipped.append(f"publish: {result.oversized} rows too big, not updated")
         report.published = {
+            "oversized": result.oversized,
             "written": result.written,
             "unchanged": result.unchanged,
             "deleted": result.deleted,
@@ -344,23 +371,20 @@ def enrich_candidates(
 ) -> list[int]:
     """The stories that get a summary this cycle: stories of two or more articles (a summary of one
     article is no context) that have no summary yet or whose summary is older than their last
-    article, the ones with most articles first (a story many outlets cover is the one the digest
+    article. Outdated summaries get at most a third of the slots while stories without one are
+    waiting (a long, live story is outdated again every cycle, Task 36); either group takes the
+    slots the other leaves. In both, and in the result, the ones with most articles go first (a story many outlets cover is the one the digest
     ranks high and the reader opens), the newest breaking ties. Stories with an up-to-date summary
     are left out so the slots go to work that is needed: before, the 30 biggest stories took them
     every cycle, almost all already summarised, and the stories the digest shows stayed without
     one (Task 32). `trusted` leaves out stories with no article from the curated registry, which
     `enrich_story` never summarises and would hold a slot for ever."""
     query = (
-        select(Story.id)
+        select(Story.id, Story.article_count, Story.last_published_at)
         .outerjoin(StorySummaryRow, StorySummaryRow.story_id == Story.id)
-        .where(
-            Story.last_published_at >= cutoff,
-            Story.article_count >= 2,
-            or_(
-                StorySummaryRow.story_id.is_(None),
-                StorySummaryRow.created_at < Story.last_published_at,
-            ),
-        )
+        .where(Story.last_published_at >= cutoff, Story.article_count >= 2)
+        .order_by(Story.article_count.desc(), Story.last_published_at.desc(), Story.id.desc())
+        .limit(limit)
     )
     if trusted is not None:
         query = query.where(
@@ -368,13 +392,15 @@ def enrich_candidates(
             .where(Article.story_id == Story.id, Article.source_id.in_(trusted))
             .exists()
         )
-    return list(
-        session.scalars(
-            query.order_by(
-                Story.article_count.desc(), Story.last_published_at.desc(), Story.id.desc()
-            ).limit(limit)
-        )
-    )
+    missing = session.execute(query.where(StorySummaryRow.story_id.is_(None))).all()
+    outdated = session.execute(
+        query.where(StorySummaryRow.created_at < Story.last_published_at)
+    ).all()
+    refresh = max((limit + 1) // 3, limit - len(missing))  # rounded: a limit of 2 refreshes 1
+    picked = [*outdated[:refresh]]
+    picked += missing[: limit - len(picked)]
+    picked.sort(key=lambda r: (r.article_count, r.last_published_at, r.id), reverse=True)
+    return [r.id for r in picked]
 
 
 def exit_code(report: CycleReport) -> int:

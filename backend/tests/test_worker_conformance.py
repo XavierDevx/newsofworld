@@ -118,7 +118,8 @@ def _seed(session: Session, reg: list[SourceEntry]) -> dict[str, int]:
         )
     )
     bare = seed_story(session, 1, ["gb-a"], tag="bare", age_h=5)
-    chile = seed_story(session, 2, ["cl-a"], tag="chile", age_h=4)
+    # with a wire credit, so that the field both sides must agree on is not always 0
+    chile = seed_story(session, 2, ["cl-a"], tag="chile", age_h=4, agency="EFE")
     old = seed_story(session, 2, ["gb-a", "cl-a"], tag="old", age_h=24 * 20)  # outside the lists
     session.commit()
     ids.update(both=both.id, only_en=only_en.id, bare=bare.id, chile=chile.id, old=old.id)
@@ -258,6 +259,7 @@ def test_the_worker_answers_like_the_api(
     snaps = build_snapshots(engine, reg, NOW)
     assert json.loads(snaps["sources"])["total"] == len(reg) > SOURCES_PAGE_MAX
     rows = {**snaps, META_KEY: NOW.isoformat()}
+    assert json.loads(snaps[f"story:{ids['chile']}:en"])["wire_outlet_count"] == 1
     cases = _cases(snaps, ids)
     fixture = {
         "rows": rows,
