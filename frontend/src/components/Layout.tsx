@@ -58,9 +58,9 @@ export function Layout() {
             <ThemeButton />
           </div>
         </header>
-        <div className="weather-strip">
+        <aside className="weather-strip" aria-label={t("weatherTitle")}>
           <WeatherChip where="strip" />
-        </div>
+        </aside>
         <RouteChange />
         <main id="content" className="page" tabIndex={-1} data-layout={layout}>
           <ErrorBoundary key={pathname} resetKey={search}>

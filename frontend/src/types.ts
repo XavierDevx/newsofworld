@@ -55,6 +55,8 @@ export interface StoryCard {
   outlets?: { id: string; name: string }[];
   outlet_count?: number;
   countries?: string[];
+  /** Outlets that used a wire agency (audit I5); older snapshots lack it. */
+  wire_outlet_count?: number;
   coverage?: CoverageMark[] | null;
   article_count: number;
   first_published_at: string | null;

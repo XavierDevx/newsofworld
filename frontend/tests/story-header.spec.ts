@@ -14,7 +14,7 @@ test.describe("T2 story header", () => {
     await page.goto("/story/1");
     const facts = page.locator(".story-top .facts");
     await expect(facts).toHaveText(
-      `5 outlets in 3 countries (United Kingdom, Spain, and Chile), first reported ${moment(detail.first_published_at, "en")}. 3 distinct sources: 2 republished a wire.`,
+      `5 outlets in 3 countries (United Kingdom, Spain, and Chile), first reported ${moment(detail.first_published_at, "en")}. 3 distinct sources: repeated texts count once.`,
     );
     await expect(page.locator(".story-top .meta").first()).toHaveText(/3 distinct sources, updated 2 hours ago/);
   });
@@ -24,7 +24,7 @@ test.describe("T2 story header", () => {
     await mockApi(page);
     await page.goto("/story/1");
     await expect(page.locator(".story-top .facts")).toHaveText(
-      `5 medios en 3 países (Reino Unido, España y Chile), primer reporte ${moment(detail.first_published_at, "es")}. 3 fuentes distintas: 2 republicaron un cable.`,
+      `5 medios en 3 países (Reino Unido, España y Chile), primer reporte ${moment(detail.first_published_at, "es")}. 3 fuentes distintas: los textos repetidos cuentan una vez.`,
     );
   });
 

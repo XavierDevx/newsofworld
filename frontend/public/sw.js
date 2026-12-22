@@ -9,9 +9,28 @@ const SHELL = ["/favicon.svg", "/logo.svg", "/manifest.webmanifest"];
 // Only a complete, same-origin success is ever stored: a 503 during a rollout must not stick.
 const cacheable = (response) => response.ok && response.type === "basic";
 
+// The app shell is HTML. A text file or an image opened as a page must never become the offline app.
+const isPage = (response) => cacheable(response) && (response.headers.get("content-type") || "").startsWith("text/html");
+
+// The shell and the script and styles it names, so that one visit is enough to work offline. The page
+// that installs the worker loaded them before the worker could see the requests. Best effort: a failure
+// here must not stop the install.
+async function storeShell(cache) {
+  const response = await fetch("/");
+  if (!isPage(response)) return;
+  const html = await response.clone().text();
+  await cache.addAll([...new Set(html.match(/\/assets\/[^"']+/g) || [])]);
+  await cache.put("/", response);
+}
+
 self.addEventListener("install", (event) => {
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
+  event.waitUntil(
+    caches.open(CACHE).then(async (cache) => {
+      await cache.addAll(SHELL);
+      await storeShell(cache).catch(() => undefined);
+    }),
+  );
 });
 
 self.addEventListener("activate", (event) => {
@@ -33,7 +52,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (cacheable(response)) {
+          if (isPage(response)) {
             const copy = response.clone();
             event.waitUntil(caches.open(CACHE).then((cache) => cache.put("/", copy)));
           }
@@ -46,7 +65,9 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/assets/")) {
     // built files carry a content hash in their name: cache first is safe
     event.respondWith(
-      caches.match(request).then(
+      // ignoreVary: the server varies on request headers (Origin) that the install's fetch does not send,
+      // and a file named after its content is the same whatever asked for it
+      caches.match(request, { ignoreVary: true }).then(
         (hit) =>
           hit ||
           fetch(request).then((response) => {

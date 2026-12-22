@@ -73,14 +73,14 @@ test.describe("T1 fixes: content", () => {
     await page.goto("/sources");
     await expect(page.getByRole("heading", { name: "Odd C" })).toBeVisible();
     const values = (term: string) => page.locator(`dt:text-is("${term}") + dd`).allTextContents();
-    expect(await values("Country")).toEqual(["Chile", "United Kingdom", "INT"]); // a code that is no region stays as it came
+    expect(await values("Country")).toEqual(["Chile", "United Kingdom", "International"]);
     const langs = await values("Language");
     expect(langs.slice(0, 2)).toEqual(["Spanish", "English"]);
     expect(langs).not.toContain("es");
     await es(page);
     await page.goto("/sources");
     await expect(page.getByRole("heading", { name: "Odd C" })).toBeVisible();
-    expect(await values("País")).toEqual(["Chile", "Reino Unido", "INT"]);
+    expect(await values("País")).toEqual(["Chile", "Reino Unido", "Internacional"]);
     expect((await values("Idioma")).slice(0, 2)).toEqual(["español", "inglés"]);
   });
 
@@ -91,8 +91,8 @@ test.describe("T1 fixes: content", () => {
       "/sources": () => ({ status: 500, body: {} }),
     });
     await page.goto("/");
-    await expect(page.locator(".home-stories [role=alert]")).toHaveText(/Could not load today's stories\. Check your connection, then try again\./);
-    await expect(page.locator(".home-sources [role=alert]")).toHaveText(/Could not load the sources summary\. Check your connection, then try again\./);
+    await expect(page.locator(".home-stories [role=alert]")).toHaveText(/Could not load today's stories\. The news service is not answering\./);
+    await expect(page.locator(".home-sources [role=alert]")).toHaveText(/Could not load the sources summary\. The news service is not answering\./);
     await expect(page.getByText("Could not load this page")).toHaveCount(0);
     fail = false;
     await page.getByRole("button", { name: "Try again: Top stories today" }).click();
@@ -104,14 +104,14 @@ test.describe("T1 fixes: content", () => {
     await es(page);
     await mockApi(page, { "/digest": () => ({ status: 500, body: {} }), "/sources": () => ({ status: 500, body: {} }) });
     await page.goto("/");
-    await expect(page.locator(".home-stories [role=alert]")).toContainText("No se pudieron cargar las historias de hoy. Revisa tu conexión y vuelve a intentarlo.");
-    await expect(page.locator(".home-sources [role=alert]")).toContainText("No se pudo cargar el resumen de fuentes. Revisa tu conexión y vuelve a intentarlo.");
+    await expect(page.locator(".home-stories [role=alert]")).toContainText("No se pudieron cargar las historias de hoy. El servicio de noticias no responde.");
+    await expect(page.locator(".home-sources [role=alert]")).toContainText("No se pudo cargar el resumen de fuentes. El servicio de noticias no responde.");
   });
 
   test("F7: a page that fails as a whole keeps the page message", async ({ page }) => {
     await mockApi(page, { "/digest": () => ({ status: 500, body: {} }) });
     await page.goto("/digest");
-    await expect(page.getByRole("alert")).toContainText("Could not load this page. Try again.");
+    await expect(page.getByRole("alert")).toContainText("The news service is not answering.");
   });
 
   test("F8: dots that would pile up in a row's bar are drawn as one", async ({ page }) => {

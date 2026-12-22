@@ -1,9 +1,9 @@
 import { Link, useParams } from "react-router-dom";
-import { api } from "../api";
+import { api, isGone } from "../api";
 import { BackLink } from "../components/BackLink";
 import { CoverageTimeline } from "../components/CoverageTimeline";
 import { NotFound } from "../components/NotFound";
-import { isGone, Show } from "../components/Remote";
+import { Show } from "../components/Remote";
 import { useI18n } from "../i18n";
 import { citedSources, claimSources, relativeTime, safeHttpUrl, splitClaimTail, storyFacts } from "../lib";
 import type { Article, StoryDetail } from "../types";
@@ -30,6 +30,17 @@ export function ReadHere({ article }: { article: Article }) {
   );
 }
 
+/** Said, not drawn: the link opens another tab (the space keeps it a separate word). */
+function NewTab() {
+  const { t, lang } = useI18n();
+  return (
+    <span className="visually-hidden" lang={lang}>
+      {" "}
+      {t("opensNewTab")}
+    </span>
+  );
+}
+
 function ArticleLink({ article }: { article: Article }) {
   const href = safeHttpUrl(article.url);
   if (!href) {
@@ -48,6 +59,7 @@ function ArticleLink({ article }: { article: Article }) {
       lang={article.source.language ?? undefined}
     >
       {article.title}
+      <NewTab />
     </a>
   );
 }
@@ -66,7 +78,8 @@ function StoryBody({ story }: { story: StoryDetail }) {
       outletsIn: (outlets, place) => t("outletsIn", { outlets, place }),
       countries: (n) => t("countriesMany", { n }),
       firstReported: (moment) => t("storyFirstReported", { moment }),
-      republished: (distinct, n) => (n === 1 ? t("storyRepublishedOne", { distinct }) : t("storyRepublished", { distinct, n })),
+      republished: (distinct) => t("storyRepublished", { distinct }),
+      wire: (n) => (n === 1 ? t("wireOne") : t("wireMany", { n })),
       distinct: (n) => distinctLabel(t, n),
     },
     lang,
@@ -111,7 +124,7 @@ function StoryBody({ story }: { story: StoryDetail }) {
                             target="_blank"
                             rel="noopener noreferrer"
                             lang={lang}
-                            aria-label={t("markerLabel", { n: n ?? 0, outlet: article.source.name, title: article.title })}
+                            aria-label={`${t("markerLabel", { n: n ?? 0, outlet: article.source.name, title: article.title })} ${t("opensNewTab")}`}
                           >
                             [{n}]
                           </a>
@@ -151,7 +164,7 @@ function StoryBody({ story }: { story: StoryDetail }) {
         </section>
       )}
 
-      <CoverageTimeline articles={story.articles} />
+      <CoverageTimeline articles={story.articles} outlets={story.outlets} />
 
       {other.length > 0 && (
         <section className="section" aria-labelledby="other-h">
@@ -178,7 +191,9 @@ function StoryBody({ story }: { story: StoryDetail }) {
 export function StoryPage() {
   const { id = "" } = useParams();
   const { t, summaryLang } = useI18n();
-  const { state, reload } = useApi((signal) => api.story(id, summaryLang, signal), `story-${id}-${summaryLang}`);
+  const { state, reload } = useApi((signal) => api.story(id, summaryLang, signal), `story-${id}-${summaryLang}`, {
+    refresh: true,
+  });
   const gone = state.status === "error" && isGone(state.error);
   useTitle(state.status === "ok" ? state.data.title : gone ? t("storyNotFoundTitle") : "");
   return (

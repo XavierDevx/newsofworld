@@ -73,6 +73,7 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 4.5rem; /* what scrolls into view (focus, a profile) clears the sticky header */
 }
 
 body {
@@ -635,7 +636,6 @@ a:hover {
   font-family: var(--font-read);
   font-size: var(--s2);
   font-weight: 600;
-  scroll-margin-top: 5rem;
 }
 
 .profile dl {
@@ -741,6 +741,9 @@ legend {
 @media (max-width: 23rem) {
   .header-inner {
     flex-wrap: wrap;
+  }
+  html {
+    scroll-padding-top: 8rem; /* the two-row header */
   }
   .theme-button {
     margin-left: auto; /* alone on the second row, at the right where it is on the first */
@@ -1000,6 +1003,34 @@ legend {
   margin-top: 0.25rem;
 }
 
+/* A link on a line of its own is 24 px tall or more (WCAG 2.5.8). */
+.licenses a,
+.timeline .who a,
+.home-stories > p a,
+.home-sources > p a {
+  display: inline-block;
+  padding: 0.25rem 0;
+}
+
+/* Without the script (DESIGN.md 5.15). No script: say so instead of loading for ever. */
+.splash-note {
+  padding: 0 1rem;
+  text-align: center;
+  color: var(--text-2);
+}
+
+/* A script that never arrives: advice appears after a while. CSS alone, since no script runs. */
+.splash-slow {
+  visibility: hidden;
+  animation: reveal 0s 15s forwards;
+}
+
+@keyframes reveal {
+  to {
+    visibility: visible;
+  }
+}
+
 /* Not found (DESIGN.md 5.18): the line that never reaches its dot, then what happened and the ways on. */
 .lost-line {
   display: block;
@@ -1176,7 +1207,16 @@ legend {
   min-height: 100dvh;
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 1.5rem;
   background: var(--base);
+}
+
+/* no script, no app: the noscript message stands alone (after .splash, which it overrides) */
+@media (scripting: none) {
+  .splash {
+    display: none;
+  }
 }
 
 .loading {
@@ -1257,5 +1297,11 @@ legend {
 @media (min-width: 36rem) {
   .home-title {
     font-size: 2.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-slow {
+    animation: reveal 0s 15s forwards !important;
   }
 }

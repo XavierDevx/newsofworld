@@ -359,14 +359,15 @@ describe("storyFacts", () => {
     outletsIn: (outlets: string, place: string) => `${outlets} in ${place}`,
     countries: (n: number) => `${n} countries`,
     firstReported: (moment: string) => `first reported ${moment}`,
-    republished: (distinct: string, n: number) => `${distinct}: ${n} republished a wire`,
+    republished: (distinct: string) => `${distinct}: repeated texts count once`,
+    wire: (n: number) => `${n} used a wire`,
     distinct: (n: number) => (n === 1 ? "1 distinct source" : `${n} distinct sources`),
   };
   const base = { outlet_count: 10, independent_sources: 8, countries: ["CL", "AR", "ES"], first_published_at: "2026-12-19T05:44:00Z" };
   const moment = (ms: number) => `M${ms}`;
   it("says outlets, the countries by name, the first report and why distinct is lower", () => {
     expect(storyFacts(base, text, "en", moment)).toBe(
-      `10 outlets in 3 countries (Chile, Argentina, and Spain), first reported M${Date.parse(base.first_published_at)}. 8 distinct sources: 2 republished a wire.`,
+      `10 outlets in 3 countries (Chile, Argentina, and Spain), first reported M${Date.parse(base.first_published_at)}. 8 distinct sources: repeated texts count once.`,
     );
   });
   it("names a single country and does not repeat it as a count", () => {
@@ -408,5 +409,52 @@ describe("staleHours", () => {
 
   it("is null without a usable stamp, or for one in the future", () => {
     for (const stamp of [null, undefined, "", "not a date", ago(-H)]) expect(staleHours(stamp, now)).toBeNull();
+  });
+});
+
+describe("audit M4 and I6", () => {
+  it("names INT as international, in both languages", () => {
+    expect(countryName("INT", "en")).toBe("International");
+    expect(countryName("INT", "es")).toBe("Internacional");
+  });
+
+  it("draws one row per outlet, not per section feed, under the main feed's name when it is there", () => {
+    const from = (id: number, source: string, name: string, outlet: string | null, hour: number): Article => ({
+      ...art(id),
+      published_at: `2026-12-09T0${hour}:00:00Z`,
+      source: { ...art(id).source, id: source, name, outlet },
+    });
+    const rows = coverageOf([
+      from(1, "bbc-world", "BBC World", "bbc", 1),
+      from(2, "wire", "Wire", null, 2),
+      from(3, "bbc", "BBC", null, 3),
+    ])!.rows;
+    expect(rows.map((r) => [r.source.id, r.source.name, r.dots.length])).toEqual([["bbc", "BBC", 2], ["wire", "Wire", 1]]);
+  });
+});
+
+describe("storyFacts: the wire count is the API's own (I5)", () => {
+  const text = {
+    outlets: (n: number) => `${n} outlets`,
+    outletsIn: (o: string, p: string) => `${o} in ${p}`,
+    countries: (n: number) => `${n} countries`,
+    firstReported: (m: string) => `first ${m}`,
+    republished: (d: string) => `${d}: repeated texts count once`,
+    wire: (n: number) => `${n} used a wire`,
+    distinct: (n: number) => `${n} distinct`,
+  };
+  const facts = (distinct: number, wire?: number) =>
+    storyFacts({ outlet_count: 7, independent_sources: distinct, wire_outlet_count: wire, first_published_at: null }, text, "en");
+
+  it("says how many outlets used a wire only when the API counted some", () => {
+    expect(facts(5, 3)).toBe("7 outlets. 5 distinct: 3 used a wire.");
+    expect(facts(7, 1)).toBe("7 outlets. 1 used a wire.");
+  });
+
+  it("says only that repeated texts count once when the count is zero or missing", () => {
+    for (const wire of [0, undefined]) {
+      expect(facts(5, wire)).toBe("7 outlets. 5 distinct: repeated texts count once.");
+      expect(facts(7, wire)).toBe("7 outlets.");
+    }
   });
 });

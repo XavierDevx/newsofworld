@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Navigate, useLocation, useSearchParams } from "react-router-dom";
+import { WeekLink } from "../components/WeekLink";
 import { api } from "../api";
 import { Show } from "../components/Remote";
 import { SectionFilter } from "../components/SectionFilter";
@@ -38,7 +39,7 @@ export function StoryList() {
       setParams(next, { replace: true });
     }
   }, [rawSection, rawView, section, view, params, setParams]);
-  const { state, reload } = useApi((signal) => api.list(view, section, signal), `${view}:${section}`);
+  const { state, reload } = useApi((signal) => api.list(view, section, signal), `${view}:${section}`, { refresh: true });
   const intro = view === "today" ? t("digestIntro") : view === "latest" ? t("introLatest") : t("introWeek");
   return (
     <>
@@ -57,9 +58,12 @@ export function StoryList() {
             <>
               {stale === null ? null : <p className="meta">{t("staleNews", { n: stale })}</p>}
               {data.stories.length === 0 ? (
-                <p className="state">
-                  {section === "world" ? t("empty") : t("emptySection", { section: t(`section_${section}`) })}
-                </p>
+                <>
+                  <p className="state">
+                    {section === "world" ? t("empty") : t("emptySection", { section: t(`section_${section}`) })}
+                  </p>
+                  {view === "week" ? null : <WeekLink section={section} />}
+                </>
               ) : (
                 <>
                   <ul className="items">

@@ -1,6 +1,7 @@
 import { useLocation, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { BackLink } from "../components/BackLink";
+import { retryKeepingFocus } from "../components/Remote";
 import { READER } from "../features";
 import { useI18n } from "../i18n";
 import { paragraphs, safeHttpUrl } from "../lib";
@@ -22,6 +23,7 @@ function OriginalLink({ href }: { href: string | null }) {
     <p>
       <a href={href} target="_blank" rel="noopener noreferrer">
         {t("openOriginal")}
+        <span className="visually-hidden"> {t("opensNewTab")}</span>
       </a>
     </p>
   );
@@ -41,9 +43,12 @@ function ReaderBody() {
   if (!url) return <h1 className="page-title">{t("readerMissing")}</h1>;
   if (state.status === "loading") {
     return (
-      <p className="state" role="status">
-        {t("loading")}
-      </p>
+      <>
+        <h1 className="visually-hidden">{t("readerTitle")}</h1>
+        <p className="state" role="status">
+          {t("loading")}
+        </p>
+      </>
     );
   }
   if (state.status === "error") {
@@ -59,7 +64,7 @@ function ReaderBody() {
         <div className="gap-above actions">
           <OriginalLink href={original} />
           {!refused && (
-            <button type="button" onClick={reload}>
+            <button type="button" onClick={(e) => retryKeepingFocus(e, reload)}>
               {t("retry")}
             </button>
           )}
