@@ -2,7 +2,8 @@
 # the API with the prefix removed, because the API's paths (/stories/12) collide with the pages'.
 # Response headers (CSP, caching) live in frontend/public/_headers, which the e2e suite tests.
 #
-# The host below must be the Fly app in fly.toml.
+# The API is the Cloudflare Worker of cloudflare/ (Task 35), which serves the published snapshots.
+# Going back to the Fly app of fly.toml: docs/deployment.md, "Rolling back the switch to the Worker".
 [build]
   base = "frontend"
   command = "npm ci && npm run build"
@@ -10,9 +11,12 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # The Worker has no reader mode (/read answers 404): no "Read here" link (frontend/src/features.ts).
+  VITE_READER = "off"
 
-# the administrator endpoint is not part of the public site: every visitor shares one rate-limit
-# bucket behind the rewrite, so anyone could lock the owner out of it. Call the API host directly.
+# the administrator endpoint is not part of the public site: with the Fly API every visitor shares one
+# rate-limit bucket behind the rewrite, so anyone could lock the owner out of it. Call the API host
+# directly. The Worker has no such endpoint; the rule stays so a rollback cannot expose it.
 [[redirects]]
   from = "/api/sources/opml"
   to = "/index.html"
@@ -21,7 +25,7 @@
 
 [[redirects]]
   from = "/api/*"
-  to = "https://newsofworld-api.fly.dev/:splat"
+  to = "https://now-api.newsofworld.workers.dev/:splat"
   status = 200
   force = true
 

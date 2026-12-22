@@ -6,6 +6,8 @@ Licence: CC BY-NC-SA 4.0 (documentation). Topology and reasons: [architecture.md
 
 Order matters: database, API (it runs the migrations), worker, front end.
 
+**The public site is served from snapshots (Task 35).** The front end's `/api/*` goes to the Cloudflare Worker `https://now-api.newsofworld.workers.dev`, which answers from the D1 rows the worker cycle publishes; it does not reach the database. Its deployment is `.github/workflows/cloudflare-deploy.yml` and `cloudflare/README.md`, its secrets are listed in section 9 of `docs/tasks/task-35-cloudflare-worker.md`. Section 2 (Fly.io) stays for the rollback below and until Fly is retired.
+
 ## 0. What you need
 
 - Accounts: [Neon](https://neon.tech), [Fly.io](https://fly.io) (with `flyctl` installed) and [Netlify](https://www.netlify.com).
@@ -33,7 +35,7 @@ fly secrets set NOW_ADMIN_TOKEN="$(openssl rand -hex 32)"     # optional; withou
 fly deploy --ha=false
 ```
 
-`--ha=false` keeps one machine: by default a first deploy may create two, and the API's rate limiter keeps its counters in memory, so two machines would double every limit. `fly deploy` builds `backend/Dockerfile`, runs `alembic upgrade head` as the release command (a failed migration stops the deploy) and starts the API. If you changed the app name, change the host in `netlify.toml` to the same one.
+`--ha=false` keeps one machine: by default a first deploy may create two, and the API's rate limiter keeps its counters in memory, so two machines would double every limit. `fly deploy` builds `backend/Dockerfile`, runs `alembic upgrade head` as the release command (a failed migration stops the deploy) and starts the API. If you changed the app name and want the site to read this API (section 4), use that host in `netlify.toml`.
 
 Check:
 
@@ -80,17 +82,35 @@ The log is public in a public repository. The report holds counts and error clas
 
 New site from Git, this repository. **Set Project configuration, General, Visitor access, Project visibility to Public for this project:** an account whose team default is Private answers every request, the check below included, with a 401 and a Netlify login page. `netlify.toml` sets the build (`frontend`, `npm ci && npm run build`, publish `dist`), the `/api/*` rewrite to the API and the single-page fallback. `frontend/public/_headers` carries the CSP and the caching rules.
 
+`netlify.toml` also sets `VITE_READER = "off"` in the build environment: the Worker has no reader mode, so the built site shows no "Read here" link and `/read` says reading is paused. Unset it (with the rewrite pointing at an API that has `/read`) to bring the reader back.
+
 Check, replacing the host:
 
 ```bash
-curl -s https://<site>/api/digest                      # the same JSON as step 2
+curl -s https://<site>/api/health                      # {"status":"ok","published_at":"…","age_s":N}
+curl -sI "https://<site>/api/digest?section=chile" | grep -iE "^(HTTP|cache-control|x-snapshot-published|cache-status|age)"
+curl -sI "https://<site>/api/digest?section=chile" | grep -iE "^(cache-status|age)"   # second call: a Netlify hit?
+curl -s -o /dev/null -w "%{http_code}\n" https://<site>/api/stories/abc   # 422
 curl -sI https://<site>/ | grep -i -E "content-security-policy|referrer-policy"
 curl -sI https://<site>/sw.js | grep -i cache-control  # no-cache
 curl -sI https://<site>/story/1 | head -1              # 200: the app's fallback
-curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Authorization: Bearer x" -H "Content-Type: text/xml" --data '<opml/>' https://<site>/api/sources/opml   # 404: the administrator endpoint is not on the site
+curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Content-Type: text/xml" --data '<opml/>' https://<site>/api/sources/opml   # 404 from Netlify
 ```
 
+`x-snapshot-published` must be present on the list: the front end reads it to say the news is old (over 9 hours). `Cache-Status` naming Netlify Edge with `hit` on the second call means Netlify caches the proxied answers; if not, everything still works, each visit is a Worker request (100,000 a day free). Then open the site and read a story in Spanish.
+
 A POST with no body or form content type gets Netlify's own `400 Bad request, missing form` (its form handler answers before the redirect rules); it never reaches the API either.
+
+### Rolling back the switch to the Worker
+
+| What broke | Undo |
+|---|---|
+| The switch (site empty or errors) | `git revert` of the `netlify.toml` commit on `main`: Netlify rebuilds, `/api` points at Fly again and `VITE_READER` is unset. Useful only while the Fly app answers: check `curl -s https://newsofworld-api.fly.dev/digest` first |
+| A Worker release | Actions > `cloudflare-deploy` > Run workflow > `action: rollback`, or the Cloudflare dashboard (the Worker, Deployments), or revert the commit under `cloudflare/` (the workflow redeploys). See `cloudflare/README.md` |
+| Bad data in D1 | in the D1 console `DELETE FROM snapshots;`, then force one publish (repository variable `NOW_PUBLISH_EVERY_MIN=0`, one worker run, delete the variable): everything is rewritten from the database |
+| Cloudflare itself unusable | revert to Fly if it answers; otherwise the site waits. The database and the worker are unaffected |
+
+Keep Fly until the Worker has served real data for 7 days with `/api/health` green. For monitoring, an hourly cron job on `GET https://<site>/api/health` with failure e-mail: 503 means the snapshot is older than 9 hours, missing, or D1 is down.
 
 ## 5. Secrets in the history
 
@@ -106,6 +126,8 @@ Merging to `main` changes two things at once: the worker (its next scheduled run
 
 | Need | Command or place |
 |---|---|
+| Snapshot age and D1 reachability | `GET https://<site>/api/health` |
+| Undo the switch to the Worker | section 4, "Rolling back the switch to the Worker" |
 | API logs | `fly logs` |
 | Roll back the API | `fly releases`, then `fly deploy --image <previous image>` |
 | Stop the API | `fly scale count 0` |

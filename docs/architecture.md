@@ -12,8 +12,9 @@ flowchart LR
     subgraph Neon[Neon]
         DB[(PostgreSQL + pgvector)]
     end
-    subgraph Fly[Fly.io]
-        A[Read API<br/>FastAPI, no ML, no LLM key]
+    subgraph CF[Cloudflare]
+        A[Read Worker<br/>no LLM key, read only]
+        D[(D1 snapshots)]
     end
     subgraph Netlify[Netlify]
         S[Static front end<br/>React PWA]
@@ -22,16 +23,16 @@ flowchart LR
     F[RSS / Atom feeds] -->|guarded fetch| W
     W <-->|direct connection| DB
     W -->|only the worker<br/>calls the LLM| L{{Gemini / DeepSeek}}
-    A -->|reads| DB
+    W -->|publish| D
+    A -->|reads| D
     U((Browser)) -->|HTML, JS, CSS| S
     U -->|/api/...| P --> A
-    A -.->|reader mode, on demand,<br/>never stored| X[Publisher page]
 ```
 
 | Piece | Where | Why there |
 |---|---|---|
 | Database | Neon (PostgreSQL with pgvector) | free tier, `pgvector` available, scales to zero |
-| Read API | Fly.io, one small machine (`--ha=false`) that stops when idle | a plain container; the image has no ML libraries, so it stays small |
+| Read API | a Cloudflare Worker (`cloudflare/`) over D1 rows the worker publishes (Task 35) | free, and a visit never reads the database. The FastAPI app (`backend/now/api.py`) builds what is published, runs locally and on Fly, the rollback |
 | Worker | GitHub Actions on a schedule | the multilingual embedding model needs far more memory than the API machine; the runner has it, and it costs nothing in a public repository |
 | Front end | Netlify, static files | a CDN, never sleeps; the one rewrite makes the browser see a single origin |
 
@@ -39,15 +40,17 @@ flowchart LR
 
 - **Keys.** The LLM key exists only in the worker's secrets. The API container has no LLM key and no code path that calls one: what a reader reads is never sent to an LLM.
 - **Weight.** The API needs `fastapi`, `sqlalchemy` and a few parsers. The worker adds `torch` and `sentence-transformers`. Splitting them keeps the API image around 400 MB instead of several GB and lets it run on 512 MB.
-- **Failure.** A worker that fails or is delayed does not take the site down: the API keeps serving the last digest. The page says how old a story is.
+- **Failure.** A worker that fails or is delayed does not take the site down: the Worker keeps serving the last snapshot. The page says how old a story is, and the Digest says when the whole snapshot is over 9 hours old.
 
 ## Request path
 
 1. The browser loads static files from Netlify (CSP `default-src 'none'`, `connect-src 'self'` plus the three weather hosts of Task 19, `Referrer-Policy: no-referrer`). If the visitor chose a place for the weather, the browser also calls Open-Meteo (forecast and city search) and BigDataCloud (the name of a position) directly, not through the API; only then, and only with the place's rounded coordinates.
-2. The front end calls `/api/digest`; Netlify forwards it to `https://<app>.fly.dev/digest`, removing the `/api` prefix. The API's paths (`/stories/12`) would otherwise collide with the pages'.
-3. The API reads from Neon and answers JSON. Nothing is cached by the service worker (it holds only the app shell).
+2. The front end calls `/api/digest`; Netlify forwards it to `https://now-api.newsofworld.workers.dev/digest`, removing the `/api` prefix. The API's paths (`/stories/12`) would otherwise collide with the pages'.
+3. The Worker reads the stored row from D1 and answers JSON. Nothing is cached by the service worker (it holds only the app shell). There is no reader mode on this path: `/read` answers 404 and the site is built with `VITE_READER=off`.
 
 ## Rate limiting behind two proxies
+
+This is about the FastAPI app on Fly, which applies again after a rollback. The Worker has no per-client limit: its bound is the free daily quota.
 
 The API limits `/read` and failed admin logins per client. Between the browser and the API there are two proxies, Netlify's rewrite and Fly's edge, so `NOW_TRUSTED_PROXY_HOPS=1`: the API trusts only the last `X-Forwarded-For` entry. **If Fly appends the address it saw to that header** (which is what the setting assumes), a client cannot forge that entry, and it is Netlify's address, so all visitors share one rate-limit bucket. That direction is safe (an abuser can use up the shared allowance, never bypass it) and is an accepted limit; the reader also has a hard cap of 4 concurrent reads, and the administrator endpoint is not exposed through the site, because a shared bucket would let any visitor lock the owner out of it.
 
