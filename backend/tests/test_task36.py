@@ -237,3 +237,24 @@ def test_a_missing_asset_is_a_404_not_the_app() -> None:
     rule = rules[froms.index("/assets/*")]
     assert rule["status"] == 404 and not rule.get("force")  # an existing file is still served
     assert froms.index("/assets/*") < froms.index("/*")
+
+
+# ---------------------------------------------------------------- Task 36
+
+
+def test_lists_and_story_pages_say_how_many_outlets_used_a_wire(
+    session: Session, engine: Engine
+) -> None:
+    story = add_story(session, ["one", "one-science", "two"])
+    for article in session.query(Article):
+        article.agency = "AFP"
+    session.commit()
+    client = TestClient(create_app(engine, REG, now=lambda: NOW))
+    card = client.get("/digest").json()["stories"][0]
+    page = client.get(f"/stories/{story.id}").json()
+    assert card["wire_outlet_count"] == page["wire_outlet_count"] == 2 == card["outlet_count"]
+    snaps = publish.build_snapshots(engine, REG, NOW)
+    for key in ("list:digest:world:trend", "list:stories:world:trend"):
+        assert json.loads(snaps[key])["stories"][0]["wire_outlet_count"] == 2
+    for lang in ("en", "es"):
+        assert json.loads(snaps[f"story:{story.id}:{lang}"])["wire_outlet_count"] == 2
