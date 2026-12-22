@@ -245,6 +245,8 @@ Total: 11 implementation tasks (T1 to T11, of which T10 and T11 are conditional)
 
 T1 to T4, review, merge, J1, DP. The Worker runs on `workers.dev` with an empty table; `/health` says `empty` (503). Nothing visible changes for visitors (Netlify still points at Fly). Adding the D1 secrets turns the publish stage on: while Neon refuses (over quota) the cycle fails before it reaches publish, as it does today. If the cron is paused (Task 33 §5 step 1), nothing runs at all.
 
+**Correction (2026-12-22):** Neon was still answering and worker cycles were completing, so adding the three D1 secrets would start publishing at once. `CLOUDFLARE_D1_TOKEN` is therefore added on 2027-01-01, not before; the Worker was deployed with the other three secrets.
+
 ### 5.2 Why not publish before the reset
 
 Publishing reads Neon (~5.3 MB); Neon is suspended until 2027-01-01 00:00 UTC. A synthetic seed into the real D1 is not worth a token in the sandbox: T3 already proves the Worker on `workerd` with realistic rows.
