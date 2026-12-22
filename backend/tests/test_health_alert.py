@@ -110,7 +110,7 @@ def test_one_blip_is_not_an_alert():
 
 
 def test_skipped_cycles_do_not_count_as_success():
-    skipped = ((1, "skipped"), (2, "skipped"), (12, "success"))
+    skipped = ((1, "skipped"), (2, "skipped"), (14, "success"))
     assert run(Fake(runs=skipped)) == 1
     assert run(Fake(runs=((1, "skipped"), (2, "success")))) == 0
 
