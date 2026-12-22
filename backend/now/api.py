@@ -153,6 +153,7 @@ class _Scored:
     story: Story
     arts: list[Article]
     independent: int
+    wire_outlets: int
     sources: dict[str, Source]
 
 
@@ -294,7 +295,14 @@ def create_app(
             ]
             stats = build_stats(rows, weights)
             scored.append(
-                _Scored(trend_score(stats, at), story, arts, stats.independent_sources, sources)
+                _Scored(
+                    trend_score(stats, at),
+                    story,
+                    arts,
+                    stats.independent_sources,
+                    stats.wire_outlets,
+                    sources,
+                )
             )
         return scored
 
@@ -324,6 +332,7 @@ def create_app(
                 p.story,
                 p.arts,
                 p.independent,
+                p.wire_outlets,
                 p.score,
                 p.sources,
                 summaries.get(p.story.id),
@@ -540,6 +549,7 @@ def create_app(
         story: Story,
         arts: list[Article],
         independent: int,
+        wire_outlets: int,
         score: float,
         sources: dict[str, Source],
         summary: dict[str, Any] | None,
@@ -557,6 +567,7 @@ def create_app(
             "title": primary.title,
             "primary_article": article_json(primary, sources),
             "independent_sources": independent,
+            "wire_outlet_count": wire_outlets,
             "article_count": len(arts),
             "first_published_at": _iso(story.first_published_at),
             "last_published_at": _iso(story.last_published_at),
@@ -627,6 +638,7 @@ def create_app(
             story,
             list(arts),
             stats.independent_sources,
+            stats.wire_outlets,
             trend_score(stats, clock()),
             sources,
             summary_row.summary_json if summary_row else None,

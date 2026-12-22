@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, defer
 
 from now.models import Article
 from now.registry import SourceEntry
+from now.trend import OWN_AGENCY
 
 DetectorFactory.seed = 0
 
@@ -41,15 +42,6 @@ _ALIASES = {
     "agence france presse": "AFP",
 }
 _LONG_FORMS = "Associated Press|Agence France-Presse|Agence France Presse"
-# An agency's own registry entry is one origin with the republishers that carry its dateline.
-# Without this a wire counts twice: "src:europa-press" and "agency:Europa Press" (T13-3).
-OWN_AGENCY = {
-    "ansa-english": "ANSA",
-    "xinhua-english": "Xinhua",
-    "europa-press": "Europa Press",
-    "agencia-brasil": "Agência Brasil",
-    "prensa-latina": "Prensa Latina",
-}
 CREDIT_WINDOW = 100  # a "según AFP" / "by AP" credit only counts at the head of the text
 # Datelines open the text: "LONDON (Reuters) - ...", "MADRID (EFE).- ...", "Berlín, 8 dic (dpa) - ...",
 # "NEW YORK (AP) _ ...", "MOSCOW, December 8. /TASS/. ...", "Washington (AFP) - ..." or a bare

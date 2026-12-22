@@ -8,6 +8,15 @@ from datetime import datetime
 HALF_LIFE_HOURS = 12.0
 VELOCITY_CAP = 5.0
 DEFAULT_QUALITY = 0.7
+# An agency's own registry entry is one origin with the republishers that carry its dateline.
+# Without this a wire counts twice: "src:europa-press" and "agency:Europa Press" (T13-3).
+OWN_AGENCY = {
+    "ansa-english": "ANSA",
+    "xinhua-english": "Xinhua",
+    "europa-press": "Europa Press",
+    "agencia-brasil": "Agência Brasil",
+    "prensa-latina": "Prensa Latina",
+}
 
 
 @dataclass
@@ -33,6 +42,7 @@ class StoryStats:
     first_published_at: datetime
     last_published_at: datetime
     quality: float = 1.0
+    wire_outlets: int = 0
 
 
 SIMILARITY = 0.5  # Jaccard of word 3-shingles: a rewritten lede of the same wire still matches
@@ -57,10 +67,9 @@ def _same_text(x: frozenset[str], y: frozenset[str]) -> bool:
     return len(x & y) / len(x | y) >= SIMILARITY
 
 
-def independent_source_count(articles: list[ArticleRow]) -> int:
-    """Distinct origins. Articles with the same syndication key or a near-identical text are
-    copies of one report; a copy group is one origin per attributed agency, else one origin
-    when it spans several outlets, else the outlet itself."""
+def _copy_groups(articles: list[ArticleRow]) -> list[list[ArticleRow]]:
+    """The articles grouped into copies of one report: the same syndication key or a
+    near-identical text."""
     articles = sorted(articles, key=lambda a: (a.published_at, a.id))[:MAX_ARTICLES]
     parent = list(range(len(articles)))
 
@@ -105,8 +114,12 @@ def independent_source_count(articles: list[ArticleRow]) -> int:
     groups: dict[int, list[ArticleRow]] = {}
     for i, a in enumerate(articles):
         groups.setdefault(find(i), []).append(a)
+    return list(groups.values())
+
+
+def _origins(groups: list[list[ArticleRow]]) -> int:
     origins: set[str] = set()
-    for group in groups.values():
+    for group in groups:
         agencies = {a.agency for a in group if a.agency}
         if agencies:
             origins |= {f"agency:{x}" for x in agencies}
@@ -117,9 +130,32 @@ def independent_source_count(articles: list[ArticleRow]) -> int:
     return len(origins)
 
 
+def _wire_outlets(groups: list[list[ArticleRow]]) -> int:
+    used: set[str] = set()
+    for group in groups:
+        agencies = {a.agency for a in group if a.agency}
+        # an agency's own feed did not take its own wire from anyone
+        used |= {a.outlet_key for a in group if agencies - {OWN_AGENCY.get(a.outlet_key)}}
+    return len(used)
+
+
+def independent_source_count(articles: list[ArticleRow]) -> int:
+    """Distinct origins: a copy group is one origin per attributed agency, else one origin
+    when it spans several outlets, else the outlet itself."""
+    return _origins(_copy_groups(articles))
+
+
+def wire_outlet_count(articles: list[ArticleRow]) -> int:
+    """Outlets with at least one article that is a wire: credited to an agency, or a copy of one
+    that is (Task 36). A lower bound: a credit the normalizer does not know is missed."""
+    return _wire_outlets(_copy_groups(articles))
+
+
 def build_stats(articles: list[ArticleRow], quality: dict[str, float]) -> StoryStats:
+    groups = _copy_groups(articles)  # once for both counts
     return StoryStats(
-        independent_sources=independent_source_count(articles),
+        independent_sources=_origins(groups),
+        wire_outlets=_wire_outlets(groups),
         first_published_at=min(a.published_at for a in articles),
         last_published_at=max(a.published_at for a in articles),
         quality=sum(quality.get(a.source_id, DEFAULT_QUALITY) for a in articles) / len(articles),
