@@ -314,10 +314,15 @@ def _canonical_or_none(url: str) -> str | None:
     return canonical if len(canonical.encode()) <= MAX_URL_BYTES else None
 
 
+# how far ahead a feed's date may be and still be believed (clocks drift): a later one would sit on
+# top of "Latest" and keep the story asking for a new summary
+FUTURE_SLACK = timedelta(minutes=10)
+
+
 def _effective_date(published_at: datetime | None, now: datetime) -> datetime | None:
-    """Undated or future-dated (feed bug) items take the fetch time; items older than
+    """Undated items, and items dated more than FUTURE_SLACK ahead (feed bug), take the fetch time; items older than
     MAX_ITEM_AGE_DAYS are not news and are skipped (None)."""
-    if published_at is None or published_at > now + timedelta(days=1):
+    if published_at is None or published_at > now + FUTURE_SLACK:
         return now
     if published_at < now - timedelta(days=MAX_ITEM_AGE_DAYS):
         return None

@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 import numpy as np
-from sqlalchemy import Connection, func, or_, select, text
+from sqlalchemy import Connection, func, select, text
 from sqlalchemy.orm import Session
 
 from now.cluster import assign_pending, embed_pending
@@ -277,7 +277,11 @@ def _cycle(
         )
         if result.partial:
             report.skipped.append("publish: stopped at the deadline, the next cycle continues")
+        if result.oversized:
+            # the old copy stays in D1: the publish is not as complete as it looks
+            report.skipped.append(f"publish: {result.oversized} rows too big, not updated")
         report.published = {
+            "oversized": result.oversized,
             "written": result.written,
             "unchanged": result.unchanged,
             "deleted": result.deleted,
@@ -344,23 +348,20 @@ def enrich_candidates(
 ) -> list[int]:
     """The stories that get a summary this cycle: stories of two or more articles (a summary of one
     article is no context) that have no summary yet or whose summary is older than their last
-    article, the ones with most articles first (a story many outlets cover is the one the digest
+    article. Outdated summaries get at most a third of the slots while stories without one are
+    waiting (a long, live story is outdated again every cycle, Task 36); either group takes the
+    slots the other leaves. In both, and in the result, the ones with most articles go first (a story many outlets cover is the one the digest
     ranks high and the reader opens), the newest breaking ties. Stories with an up-to-date summary
     are left out so the slots go to work that is needed: before, the 30 biggest stories took them
     every cycle, almost all already summarised, and the stories the digest shows stayed without
     one (Task 32). `trusted` leaves out stories with no article from the curated registry, which
     `enrich_story` never summarises and would hold a slot for ever."""
     query = (
-        select(Story.id)
+        select(Story.id, Story.article_count, Story.last_published_at)
         .outerjoin(StorySummaryRow, StorySummaryRow.story_id == Story.id)
-        .where(
-            Story.last_published_at >= cutoff,
-            Story.article_count >= 2,
-            or_(
-                StorySummaryRow.story_id.is_(None),
-                StorySummaryRow.created_at < Story.last_published_at,
-            ),
-        )
+        .where(Story.last_published_at >= cutoff, Story.article_count >= 2)
+        .order_by(Story.article_count.desc(), Story.last_published_at.desc(), Story.id.desc())
+        .limit(limit)
     )
     if trusted is not None:
         query = query.where(
@@ -368,13 +369,15 @@ def enrich_candidates(
             .where(Article.story_id == Story.id, Article.source_id.in_(trusted))
             .exists()
         )
-    return list(
-        session.scalars(
-            query.order_by(
-                Story.article_count.desc(), Story.last_published_at.desc(), Story.id.desc()
-            ).limit(limit)
-        )
-    )
+    missing = session.execute(query.where(StorySummaryRow.story_id.is_(None))).all()
+    outdated = session.execute(
+        query.where(StorySummaryRow.created_at < Story.last_published_at)
+    ).all()
+    refresh = max((limit + 1) // 3, limit - len(missing))  # rounded: a limit of 2 refreshes 1
+    picked = [*outdated[:refresh]]
+    picked += missing[: limit - len(picked)]
+    picked.sort(key=lambda r: (r.article_count, r.last_published_at, r.id), reverse=True)
+    return [r.id for r in picked]
 
 
 def exit_code(report: CycleReport) -> int:

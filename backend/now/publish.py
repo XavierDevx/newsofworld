@@ -64,6 +64,7 @@ class PublishResult:
     deleted: int = 0
     stories: int = 0
     partial: bool = False
+    oversized: int = 0  # rows over MAX_BODY_BYTES: not written, D1 keeps the old copy
 
 
 class D1:
@@ -226,7 +227,7 @@ def publish(
     known = {r["key"]: r["hash"] for r in d1.query("SELECT key, hash FROM snapshots")}
     snapshots = build_snapshots(engine, registry, at)
     stamp = at.isoformat()
-    written = unchanged = 0
+    written = unchanged = oversized = 0
     for key, body in snapshots.items():
         digest = _digest(body)
         if known.get(key) == digest:
@@ -234,10 +235,11 @@ def publish(
             continue
         if len(body.encode("utf-8")) > MAX_BODY_BYTES:
             log.warning("publish: %s is over the D1 row limit, skipped", key.split(":")[0])
+            oversized += 1
             continue
         if stop is not None and stop():
             log.warning("publish: stopped at the deadline after %d writes", written)
-            return PublishResult(written, unchanged, 0, 0, partial=True)
+            return PublishResult(written, unchanged, 0, 0, partial=True, oversized=oversized)
         _upsert(d1, key, body, digest, stamp)
         written += 1
     stale = sorted(k for k in known if k not in snapshots and k.startswith(OWNED))
@@ -248,4 +250,4 @@ def publish(
     _upsert(d1, META_KEY, stamp, _digest(stamp), stamp)
     stories = sum(1 for k in snapshots if k.startswith("story:") and k.endswith(":en"))
     log.info("publish: %d written, %d unchanged, %d deleted", written, unchanged, len(stale))
-    return PublishResult(written, unchanged, len(stale), stories)
+    return PublishResult(written, unchanged, len(stale), stories, oversized=oversized)

@@ -120,6 +120,7 @@ One statement per request: `SELECT key, body FROM snapshots WHERE key IN (?1, ?2
 |---|---|
 | `Content-Type` | `application/json` (`text/plain; charset=utf-8` for robots) |
 | `Cache-Control` | 200 lists, stories, sources: `public, max-age=60, s-maxage=600`. 404 and 422: `public, max-age=60, s-maxage=300` (absorbs scans; a story published later shows within 5 min). 503, 405, `/health`: `no-store` |
+| `Netlify-Vary` | `query`, on every answer: the whole query string is part of Netlify's cache key, so one section's list cannot be served for another (Task 36). Source: Netlify's [cache key variations](https://www.netlify.com/blog/netlify-cache-key-variations/) post and [caching guide](https://www.netlify.com/knowledge-base/how-to-control-cdn-caching-on-netlify/), read **only as search-result summaries** (the sites are blocked from the sandbox): **unverified** on a real proxied answer; the two-section check of §5.4 is what verifies it |
 | `X-Snapshot-Published` | the stamp, when it exists (ISO 8601, UTC) |
 | `X-Content-Type-Options` | `nosniff` |
 | `X-Robots-Tag` | `noindex` |
@@ -209,6 +210,8 @@ If Javier prefers not to create the deploy token: in the Cloudflare dashboard he
 
 ### 3.3 Neon and D1 budgets (from Task 33, unchanged)
 
+**Correction (Task 36):** with hourly cycles the 90-minute setting publishes every second cycle, that is every two hours: about 9 publishes a day outside the quiet hours (about 12 with extra scheduled runs), not 16. At 5.3 MB each that is about 1.4 to 1.9 GB a month, so Neon is about 2.2 to 2.6 GB with the worker (computed, not measured). The figures below were estimated for 16.
+
 Publish every 90 min ≈ 1.9 GB/month of Neon transfer + worker 0.74 GB ≈ 2.6 GB of 5 GB. D1 writes ≈ 16 publishes/day × ~200 changed rows × 2 (index) ≈ 6.4 k of 100 k/day; first publish ≈ 1.4 k. D1 reads ≈ 2 per request + ~706 per publish (`SELECT key, hash`): even 100 k requests are 200 k of 5 M. Storage ≈ 5 MB of bodies.
 
 ## 4. Order of work and who does it
@@ -266,12 +269,16 @@ Publishing reads Neon (~5.3 MB); Neon is suspended until 2027-01-01 00:00 UTC. A
 2. Javier runs, and pastes the output (no secret in it):
    ```bash
    curl -s https://now-newsofworld.netlify.app/api/health
-   curl -sI "https://now-newsofworld.netlify.app/api/digest?section=chile" | grep -iE "^(HTTP|cache-control|x-snapshot-published|cache-status|age)"
-   curl -sI "https://now-newsofworld.netlify.app/api/digest?section=chile" | grep -iE "^(cache-status|age)"   # second call: a Netlify hit?
+   curl -s -D - -o /dev/null "https://now-newsofworld.netlify.app/api/digest?section=chile" | grep -iE "^(HTTP|cache-control|netlify-vary|x-snapshot-published|cache-status|age)"
+   curl -s -D - -o /dev/null "https://now-newsofworld.netlify.app/api/digest?section=chile" | grep -iE "^(cache-status|age)"   # second call: a Netlify hit?
+   # two sections must give two different lists (first chile, so a shared cache entry would show)
+   for s in chile tech; do curl -s "https://now-newsofworld.netlify.app/api/digest?section=$s" | sha256sum; done
    curl -s -o /dev/null -w "%{http_code}\n" https://now-newsofworld.netlify.app/api/stories/abc   # 422
    curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Content-Type: text/xml" --data '<opml/>' https://now-newsofworld.netlify.app/api/sources/opml   # 404 from Netlify
    ```
-   The second `curl -sI` tells whether Netlify caches proxied answers (`Cache-Status` naming Netlify Edge with `hit`). If not, the plan still works; only the abuse margin is smaller.
+   **The two hashes must differ** (unless both lists are empty). If they are equal, roll back (§5.5): Netlify is ignoring the query string despite `Netlify-Vary`. The requests are GET on purpose: `curl -sI` sends HEAD, which the Worker refuses with 405 (Task 36). Uptime monitors must use GET too.
+
+   The second `curl` tells whether Netlify caches proxied answers (`Cache-Status` naming Netlify Edge with `hit`). If not, the plan still works; only the abuse margin is smaller.
 3. Javier opens the site and reads a story in Spanish.
 
 ### 5.5 Rollback
@@ -298,7 +305,7 @@ Fly stays until stage 2 has served real data for **7 days** with `/health` green
 
 At 100 k requests in a UTC day the Worker answers error 1027 until 00:00 UTC; the front end shows "could not load, try again"; nothing is billed. Each Netlify edge hit (if caching is confirmed) is a request the Worker never sees, but anyone can call `*.workers.dev` directly and bypass Netlify: the quota can be burnt on purpose, and the outcome is the same one-day outage, not a bill. Optional hardening (§7.3) closes that.
 
-Accepted risks (Opus review, 2026-12-20): **unknown query parameters bypass the edge caches** (the Worker ignores them when answering, but Netlify and Cloudflare key their caches on the full URL, so `?x=1`, `?x=2`… each reach the Worker), and **`/health` is `no-store`** by design, so every call reaches the Worker. Both cost only Worker requests from the 100 k/day quota (the one-day outage above, no bill). Ignoring unknown parameters in the cache key, if the platforms allow it, is not done: no code change for this. Netlify bandwidth on credit plans is counted whether or not the edge caches: that is an existing Netlify risk, unchanged by this plan.
+Accepted risks (Opus review, 2026-12-20): **unknown query parameters bypass the edge caches** (the Worker ignores them when answering, but Cloudflare keys on the full URL and Netlify is told to with `Netlify-Vary: query`, so `?x=1`, `?x=2`… each reach the Worker), and **`/health` is `no-store`** by design, so every call reaches the Worker. Both cost only Worker requests from the 100 k/day quota (the one-day outage above, no bill). Ignoring unknown parameters in the cache key, if the platforms allow it, is not done: no code change for this. Netlify bandwidth on credit plans is counted whether or not the edge caches: that is an existing Netlify risk, unchanged by this plan.
 
 ## 6. Content and policy invariants
 

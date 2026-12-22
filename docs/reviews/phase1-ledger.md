@@ -113,3 +113,7 @@ Opus review of Tasks 30 and 31 (2026-12-11; Javier: "Has la revisión con Opus, 
 Tasks 30 and 31 merged to `main` on 2026-12-11 (`2de09b1`, `ad7570b`) after the Opus review and its fixes (CI green on the final commit); the API deploy is Javier's and was pending. Next check: Neon's usage page, two readings a few cycles apart.
 
 Task 32, automation (2026-12-12; Javier: "Haz los tres"). From the cycle logs and Neon's API: a cycle costs 1.38 MB of transfer, the API about nothing without visits, 4.923 of 5 GB used, and the summary stage re-checked the same 30 cached stories each cycle (0.5 written per cycle). Changes: summary candidates are multi-article stories that need a summary, API list cache 3600 s, quiet hours 03:00 to 10:00 UTC in the workflow (`NOW_QUIET_UTC`). Accepted limits in `docs/tasks/task-32-automation.md`. Needs the API deployed for the cache. **No independent review** (small, no data-policy change).
+
+## Task 36: backend fixes from the audit (branch `task-36-fixes-backend`, not merged)
+
+See `docs/tasks/task-36-fixes-backend.md`. Waiting for the independent review (ingestion and summary selection changed). Accepted or open limits: a story whose summary keeps failing or comes back empty stays a candidate every cycle; `Netlify-Vary` on a proxied answer is unverified; `robots.txt` needs a file in `frontend/public`.
