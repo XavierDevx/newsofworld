@@ -67,6 +67,8 @@ export interface StoryDetail extends StoryCard {
 }
 
 export interface StoryList {
+  /** The `X-Snapshot-Published` header, not part of the body: when the snapshot was taken (Task 35). */
+  published_at?: string | null;
   stories: StoryCard[];
   end: boolean;
 }

@@ -82,7 +82,12 @@ const checkRead = (v: unknown): void => {
   check(isObj(v) && typeof v.text === "string" && (v.title === null || typeof v.title === "string"), "reader page");
 };
 
-async function getJson<T>(path: string, signal?: AbortSignal, validate?: (value: unknown) => void): Promise<T> {
+async function getJson<T>(
+  path: string,
+  signal?: AbortSignal,
+  validate?: (value: unknown) => void,
+  annotate?: (body: T, headers: Headers) => void,
+): Promise<T> {
   const response = await fetch(`${BASE}${path}`, { signal, headers: { accept: "application/json" } });
   if (!response.ok) {
     let detail: unknown = null;
@@ -95,6 +100,7 @@ async function getJson<T>(path: string, signal?: AbortSignal, validate?: (value:
   }
   const body: unknown = await response.json();
   validate?.(body);
+  annotate?.(body as T, response.headers);
   return body as T;
 }
 
@@ -112,7 +118,9 @@ function listPath(view: View, section: Section): string {
 export const api = {
   /** Today = the last 24 h by coverage, Latest = the last 24 h newest first, Week = 7 days by coverage. */
   list: (view: View, section: Section, signal?: AbortSignal) =>
-    getJson<StoryList>(listPath(view, section), signal, checkList),
+    getJson<StoryList>(listPath(view, section), signal, checkList, (body, headers) => {
+      body.published_at = headers.get("x-snapshot-published"); // only the snapshot Worker sends it
+    }),
   /** `lang` is the summary language asked for; English is the API's default. */
   story: (id: string, lang: Lang, signal?: AbortSignal) =>
     getJson<StoryDetail>(`/stories/${encodeURIComponent(id)}${lang === "en" ? "" : `?lang=${lang}`}`, signal, checkStory),

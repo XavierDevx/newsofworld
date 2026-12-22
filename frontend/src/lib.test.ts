@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { canGoBack, citedSources, claimSources, COVERAGE_ROWS, countriesLabel, coverageOf, formatSpan, outletsLine, paragraphs, parseSection, parseView, readStored, relativeTime, resolveLanguage, safeDecode, resolveSummaryLanguage, countryName, languageName, mergeCloseMarks, splitClaimTail, storyFacts, summarizeSources, safeHttpUrl, SECTIONS, writeStored } from "./lib";
+import { canGoBack, citedSources, claimSources, COVERAGE_ROWS, countriesLabel, coverageOf, formatSpan, outletsLine, paragraphs, parseSection, parseView, readStored, relativeTime, resolveLanguage, safeDecode, resolveSummaryLanguage, countryName, languageName, mergeCloseMarks, splitClaimTail, storyFacts, summarizeSources, safeHttpUrl, SECTIONS, writeStored, staleHours } from "./lib";
 import type { Article, Summary } from "./types";
 
 const art = (id: number): Article => ({
@@ -386,5 +386,27 @@ describe("storyFacts", () => {
   });
   it("does not break on an unreadable date", () => {
     expect(storyFacts({ ...base, first_published_at: "not a date" }, text, "en", moment)).not.toContain("first reported");
+  });
+});
+
+describe("staleHours", () => {
+  const now = Date.parse("2026-12-22T12:00:00Z");
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+  const H = 3_600_000;
+
+  it("is null up to 9 hours and whole hours after", () => {
+    expect(staleHours(ago(0), now)).toBeNull();
+    expect(staleHours(ago(9 * H), now)).toBeNull();
+    expect(staleHours(ago(9 * H + 1), now)).toBe(9);
+    expect(staleHours(ago(10.9 * H), now)).toBe(10);
+    expect(staleHours(ago(50 * H), now)).toBe(50);
+  });
+
+  it("reads the stamp as publish.py writes it (microseconds, +00:00)", () => {
+    expect(staleHours("2026-12-22T01:00:00.123456+00:00", now)).toBe(10);
+  });
+
+  it("is null without a usable stamp, or for one in the future", () => {
+    for (const stamp of [null, undefined, "", "not a date", ago(-H)]) expect(staleHours(stamp, now)).toBeNull();
   });
 });
