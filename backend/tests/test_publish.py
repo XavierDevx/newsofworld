@@ -1,6 +1,7 @@
 """Task 33: the publish stage copies the API's answers into D1 and only touches what changed."""
 
 import json
+import sqlite3
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -13,7 +14,8 @@ from sqlalchemy.orm import Session
 from now.api import create_app
 from now.config import Settings
 from now.models import StorySummary
-from now.publish import D1, META_KEY, PublishError, build_snapshots, due, publish
+from now.publish import D1, META_KEY, SCHEMA, PublishError, build_snapshots, due, publish
+from now.purge import purge_sources
 from tests.test_api import NOW, seed_story, setup
 
 SECRET = "tok-very-secret-123"
@@ -32,23 +34,17 @@ class FakeD1:
         assert request.headers["Authorization"] == f"Bearer {SECRET}"
         if self.fail:
             return httpx.Response(500, json={"success": False, "errors": [{"message": SECRET}]})
-        sql = json.loads(request.content)["sql"]
-        params = json.loads(request.content)["params"]
-        results: list[dict[str, Any]] = []
-        if sql.startswith("CREATE TABLE"):
-            pass
-        elif sql.startswith("SELECT key, hash"):
-            results = [{"key": k, "hash": v[1]} for k, v in self.rows.items()]
-        elif sql.startswith("SELECT updated_at"):
-            results = [{"updated_at": self.rows[params[0]][2]}] if params[0] in self.rows else []
-        elif sql.startswith("INSERT INTO snapshots"):
-            key, body, digest, stamp = params
-            self.rows[key] = (body, digest, stamp)
-        elif sql.startswith("DELETE FROM snapshots"):
-            for key in params:
-                self.rows.pop(key, None)
-        else:  # pragma: no cover - a statement the module should not send
-            raise AssertionError(sql)
+        payload = json.loads(request.content)
+        # the statements run on a real SQLite, the engine D1 is built on
+        db = sqlite3.connect(":memory:")
+        db.row_factory = sqlite3.Row
+        db.execute(SCHEMA)
+        db.executemany(
+            "INSERT INTO snapshots VALUES (?, ?, ?, ?)", [(k, *v) for k, v in self.rows.items()]
+        )
+        results = [dict(r) for r in db.execute(payload["sql"], payload["params"]).fetchall()]
+        self.rows = {r[0]: (r[1], r[2], r[3]) for r in db.execute("SELECT * FROM snapshots")}
+        db.close()
         return httpx.Response(200, json={"success": True, "result": [{"results": results}]})
 
     def d1(self) -> D1:
@@ -142,16 +138,63 @@ def test_a_changed_story_rewrites_its_pages_and_the_lists_that_show_it(
     assert "sources" not in changed
 
 
-def test_pages_nobody_lists_any_more_are_deleted(engine: Engine, session: Session) -> None:
+def _pages(fake: FakeD1) -> set[str]:
+    return {k for k in fake.rows if k.startswith("story:")}
+
+
+def test_a_page_nobody_lists_is_kept_for_seven_days_after_it_dropped_out(
+    engine: Engine, session: Session
+) -> None:
     _, reg = _world(engine, session)
     fake = FakeD1()
     publish(engine, reg, fake.d1(), NOW)
-    stories_before = {k for k in fake.rows if k.startswith("story:")}
-    # a week later nothing is in any window: every story page goes, lists and sources stay
-    result = publish(engine, reg, fake.d1(), NOW + timedelta(days=30))
-    assert result.deleted == len(stories_before)
-    assert not {k for k in fake.rows if k.startswith("story:")}
+    pages = _pages(fake)
+    bodies = {k: fake.rows[k][0] for k in pages}
+    # listed and unchanged for weeks would leave an old `updated_at`: the keep time counts from
+    # the publish that no longer listed the page, not from its last write
+    dropped = NOW + timedelta(days=30)
+    assert publish(engine, reg, fake.d1(), dropped).deleted == 0
+    assert _pages(fake) == pages and {k: fake.rows[k][0] for k in pages} == bodies
+    later = publish(engine, reg, fake.d1(), dropped + timedelta(days=6, hours=23))
+    assert later.deleted == 0 and _pages(fake) == pages
+    end = publish(engine, reg, fake.d1(), dropped + timedelta(days=7, hours=1))
+    assert end.deleted == len(pages) and not _pages(fake)
     assert "sources" in fake.rows and META_KEY in fake.rows
+
+
+def test_a_page_listed_again_is_no_longer_counting_down(engine: Engine, session: Session) -> None:
+    _, reg = _world(engine, session)
+    fake = FakeD1()
+    publish(engine, reg, fake.d1(), NOW)
+    pages = _pages(fake)
+    publish(engine, reg, fake.d1(), NOW + timedelta(days=30))
+    back = publish(engine, reg, fake.d1(), NOW)
+    assert back.written >= len(pages)
+    assert publish(engine, reg, fake.d1(), NOW + timedelta(days=60)).deleted == 0
+    assert _pages(fake) == pages
+
+
+@pytest.mark.parametrize("stopped", [False, True])
+def test_a_purged_source_takes_its_pages_at_once(
+    engine: Engine, session: Session, stopped: bool
+) -> None:
+    _, reg = _world(engine, session)
+    fake = FakeD1()
+    publish(engine, reg, fake.d1(), NOW)
+    with_it = {k for k in _pages(fake) if '"id":"cl-a"' in fake.rows[k][0]}
+    without = _pages(fake) - with_it
+    assert with_it and without
+    purge_sources(session, ["cl-a"], apply=True)
+    # weeks later, so that no page is listed any more: the others are kept, these must not be
+    result = publish(
+        engine,
+        [e for e in reg if e.id != "cl-a"],
+        fake.d1(),
+        NOW + timedelta(days=30),
+        stop=lambda: stopped,
+    )
+    assert result.partial is stopped
+    assert _pages(fake) == without and result.deleted == len(with_it)
 
 
 def test_due_follows_the_stamp(engine: Engine, session: Session) -> None:
@@ -285,7 +328,7 @@ def test_the_deadline_stops_the_writes_without_deleting_or_stamping(
 ) -> None:
     _, reg = _world(engine, session)
     fake = FakeD1()
-    fake.rows["story:999:en"] = ("old", "h", "t")  # would be deleted as stale by a full run
+    fake.rows["story:999:en"] = ("old", "gone", "2026-01-01")  # a full run would delete it
     calls = {"n": 0}
 
     def stop() -> bool:
@@ -301,7 +344,7 @@ def test_more_than_one_chunk_of_stale_pages_is_deleted(engine: Engine, session: 
     _, reg = _world(engine, session)
     fake = FakeD1()
     for i in range(120):
-        fake.rows[f"story:{9000 + i}:en"] = ("x", "h", "t")
+        fake.rows[f"story:{9000 + i}:en"] = ("x", "gone", "2026-01-01")
     fake.rows["other:thing"] = ("kept", "h", "t")  # not a key this stage owns
     result = publish(engine, reg, fake.d1(), NOW)
     assert result.deleted == 120

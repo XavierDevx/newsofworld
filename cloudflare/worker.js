@@ -114,6 +114,9 @@ function reply(status, body, { method, cache, type = "application/json", stamp =
   const headers = new Headers({
     "Content-Type": type,
     "Cache-Control": cache,
+    // Netlify, in front: the whole query string is part of its cache key, or one section's list
+    // could be served for another (Task 36)
+    "Netlify-Vary": "query",
     "X-Content-Type-Options": "nosniff",
     "X-Robots-Tag": "noindex",
     "Referrer-Policy": "no-referrer",

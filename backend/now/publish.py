@@ -6,8 +6,11 @@ Cloudflare Worker serves those rows under the same paths as the API, so visitors
 Neon. The snapshots go to a database, never to git: they carry titles and extracts of third
 parties, like the API answers they copy.
 
-Only rows whose content changed are written; rows no list or page refers to any more are
-deleted; the `meta:published` row is written last and says when the snapshot was complete.
+Only rows whose content changed are written. A story page that no list points to any more is
+kept for KEEP_DROPPED_DAYS, so shared links keep working (Task 36): its `hash` becomes DROPPED and
+`updated_at` the time it was found dropped. A page naming a source that has left the source list
+(a purge) is deleted at once. The `meta:published` row is written last and says when the snapshot
+was complete.
 """
 
 import hashlib
@@ -45,6 +48,10 @@ MAX_BODY_BYTES = 1_500_000
 OWNED = ("story:", "list:", "sources")
 LANGS: tuple[SummaryLang, ...] = ("en", "es")
 META_KEY = "meta:published"
+# how long a story page stays after it left the lists, and the `hash` that marks it as waiting (a
+# real hash is 64 hex digits, so a page listed again is always rewritten)
+KEEP_DROPPED_DAYS = 7
+DROPPED = "gone"
 D1_URL = "https://api.cloudflare.com/client/v4/accounts/{account}/d1/database/{database}/query"
 DELETE_CHUNK = 50  # D1 allows 100 bound parameters per statement
 SCHEMA = (
@@ -64,6 +71,7 @@ class PublishResult:
     deleted: int = 0
     stories: int = 0
     partial: bool = False
+    oversized: int = 0  # rows over MAX_BODY_BYTES: not written, D1 keeps the old copy
 
 
 class D1:
@@ -209,6 +217,40 @@ def _upsert(d1: D1, key: str, body: str, digest: str, stamp: str) -> None:
     )
 
 
+def _in_chunks(d1: D1, sql: str, keys: list[str], *first: str) -> None:
+    """Run `sql` (with `{marks}` for the keys) over the keys, a few at a time."""
+    for i in range(0, len(keys), DELETE_CHUNK):
+        chunk = keys[i : i + DELETE_CHUNK]
+        d1.query(sql.format(marks=",".join("?" for _ in chunk)), (*first, *chunk))
+
+
+DELETE_KEYS = "DELETE FROM snapshots WHERE key IN ({marks})"
+
+
+def _source_ids(body: str) -> set[str]:
+    try:
+        return {s["id"] for s in json.loads(body)["sources"]}
+    except (ValueError, KeyError, TypeError):
+        return set()
+
+
+def _take_down(d1: D1, sources: str) -> list[str]:
+    """Delete the story pages that name a source of the last snapshot that is not in this one: it
+    was purged, and a page kept for its links would go on showing its text. Costs one read of D1,
+    none of the database; the pages are searched only when a source has left."""
+    rows = d1.query("SELECT body FROM snapshots WHERE key = ?", ("sources",))
+    removed = sorted(_source_ids(rows[0]["body"]) - _source_ids(sources)) if rows else []
+    keys: set[str] = set()
+    for i in range(0, len(removed), DELETE_CHUNK):
+        chunk = removed[i : i + DELETE_CHUNK]
+        # the JSON is compact (see _dump), and a quote inside a title is escaped
+        found = " OR ".join("instr(body, ?) > 0" for _ in chunk)
+        sql = f"SELECT key FROM snapshots WHERE key >= 'story:' AND key < 'story;' AND ({found})"
+        keys |= {r["key"] for r in d1.query(sql, tuple(f'"id":{json.dumps(x)}' for x in chunk))}
+    _in_chunks(d1, DELETE_KEYS, sorted(keys))
+    return sorted(keys)
+
+
 def publish(
     engine: Engine,
     registry: list[SourceEntry],
@@ -226,7 +268,12 @@ def publish(
     known = {r["key"]: r["hash"] for r in d1.query("SELECT key, hash FROM snapshots")}
     snapshots = build_snapshots(engine, registry, at)
     stamp = at.isoformat()
-    written = unchanged = 0
+    written = unchanged = oversized = 0
+    # first, and whatever the deadline says: a takedown does not wait
+    taken_down = _take_down(d1, snapshots["sources"])
+    for key in taken_down:
+        known.pop(key, None)
+    deleted = len(taken_down)
     for key, body in snapshots.items():
         digest = _digest(body)
         if known.get(key) == digest:
@@ -234,18 +281,31 @@ def publish(
             continue
         if len(body.encode("utf-8")) > MAX_BODY_BYTES:
             log.warning("publish: %s is over the D1 row limit, skipped", key.split(":")[0])
+            oversized += 1
             continue
         if stop is not None and stop():
             log.warning("publish: stopped at the deadline after %d writes", written)
-            return PublishResult(written, unchanged, 0, 0, partial=True)
+            return PublishResult(written, unchanged, deleted, 0, partial=True, oversized=oversized)
         _upsert(d1, key, body, digest, stamp)
         written += 1
     stale = sorted(k for k in known if k not in snapshots and k.startswith(OWNED))
-    for i in range(0, len(stale), DELETE_CHUNK):
-        chunk = stale[i : i + DELETE_CHUNK]
-        marks = ",".join("?" for _ in chunk)
-        d1.query(f"DELETE FROM snapshots WHERE key IN ({marks})", tuple(chunk))
+    dropped = [k for k in stale if k.startswith("story:") and known[k] != DROPPED]
+    _in_chunks(
+        d1,
+        "UPDATE snapshots SET hash = ?, updated_at = ? WHERE key IN ({marks})",
+        dropped,
+        DROPPED,
+        stamp,
+    )
+    cutoff = (at - timedelta(days=KEEP_DROPPED_DAYS)).isoformat()
+    waited = d1.query(
+        "SELECT key FROM snapshots WHERE hash = ? AND updated_at < ?", (DROPPED, cutoff)
+    )
+    gone = [k for k in stale if not k.startswith("story:")]
+    gone += sorted(r["key"] for r in waited if r["key"] not in snapshots)
+    _in_chunks(d1, DELETE_KEYS, gone)
+    deleted += len(gone)
     _upsert(d1, META_KEY, stamp, _digest(stamp), stamp)
     stories = sum(1 for k in snapshots if k.startswith("story:") and k.endswith(":en"))
-    log.info("publish: %d written, %d unchanged, %d deleted", written, unchanged, len(stale))
-    return PublishResult(written, unchanged, len(stale), stories)
+    log.info("publish: %d written, %d unchanged, %d deleted", written, unchanged, deleted)
+    return PublishResult(written, unchanged, deleted, stories, oversized=oversized)
