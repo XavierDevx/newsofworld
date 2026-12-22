@@ -1,0 +1,29 @@
+name: health
+# Health alert (Task 41): this run FAILS when the site or the worker is broken, and GitHub mails the
+# failure. What it checks and how often it mails: docs/deployment.md, "Health alert". The logic is
+# backend/scripts/health_alert.py (tested in backend/tests/test_health_alert.py). No secrets beyond
+# the run's GITHUB_TOKEN, no database. Scheduled workflows run from the default branch only.
+on:
+  schedule:
+    - cron: "47 */3 * * *"   # every three hours, off the worker's minute
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read   # the run history of worker.yml and of this workflow
+concurrency:
+  group: health
+  cancel-in-progress: false
+jobs:
+  check:
+    if: ${{ !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - run: python3 backend/scripts/health_alert.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          NOW_QUIET_UTC: ${{ vars.NOW_QUIET_UTC }}                  # unset = 3-10, as in worker.yml
+          NOW_ALERT_WORKER_HOURS: ${{ vars.NOW_ALERT_WORKER_HOURS }}   # unset = 5
+          NOW_FIRST_PUBLISH_BY: ${{ vars.NOW_FIRST_PUBLISH_BY }}       # unset = 2027-01-02T12:00Z
