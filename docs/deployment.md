@@ -135,3 +135,22 @@ Run by Javier on the real services; the outputs were read, not assumed.
 - **The Fly trial:** the organization had no payment method when the app was created; what happens when the trial ends has not been checked.
 - Actions' scheduled runs can be delayed by minutes, and GitHub pauses scheduled workflows in a public repository after 60 days without repository activity.
 - The reader sends the article URL in a query string, so it appears in Fly's request logs.
+
+## Health alert (Task 41)
+
+`.github/workflows/health.yml` runs every three hours and **fails** (GitHub then mails the failure) when:
+
+- `/health` of the Worker is not `200 ok` (`stale`, `unavailable`, no answer; three tries). `503 empty` is accepted only until `NOW_FIRST_PUBLISH_BY` (default `2027-01-02T12:00Z`); after that, `empty` alerts whether nothing was ever published or the snapshot was lost. A snapshot lost *before* that date is not detected.
+- No worker cycle **ran and succeeded** in the last `NOW_ALERT_WORKER_HOURS` (default 5) outside `NOW_QUIET_UTC`. Runs the quiet-hours gate skipped do not count. Failing feeds or summaries are seen only when they turn the worker run red (all feeds down, most summaries failed, a stage error). This is checked before the first publish too.
+
+**How often it mails:** once when it breaks (within about 3 hours), then about once a day while it stays broken: in between, the run is green with a warning annotation. Limits of that: a second, different fault, or a new one after a recovery, inside the same 23 hours waits for the next daily mail. A manual run (*Actions > health > Run workflow*) always reports the real state. `worker.yml` mails its own failed runs separately, one per failed run, with the same notification settings.
+
+**What to check once (not verified here):**
+
+1. GitHub sends the mail of a scheduled workflow to one person: the one who created the workflow (current docs), or who last changed its `cron` or re-enabled it (older docs). So Javier should be the one who merges it; if in doubt, disable and enable the workflow from the Actions tab while signed in as the account that should get the mail.
+2. In GitHub *Settings > Notifications > System > Actions*: email on (failed workflows only is enough), and check the address under *Default notifications email*.
+3. Test it: set the variable `NOW_ALERT_WORKER_HOURS` to `-1`, run the workflow by hand, expect a red run and a mail to the person who ran it, then delete the variable. This does not prove who receives the scheduled one.
+4. GitHub disables scheduled workflows of a public repository after 60 days without repository activity, this one included (it warns by mail first).
+
+If the worker cron is paused on purpose, disable this workflow too.
+
