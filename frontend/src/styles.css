@@ -792,6 +792,7 @@ legend {
     grid-template-columns: minmax(0, 38rem) minmax(16rem, 1fr);
     column-gap: 3rem;
     align-items: start;
+    align-content: start; /* a short page (loading, not found) keeps its rows at the top */
   }
 
   /* "Back" takes the first row across both columns; the claims and their sources start under it */
@@ -821,7 +822,8 @@ legend {
   }
 
   /* the sections after the claims (coverage timeline, other coverage) stack in the claims column */
-  .page[data-layout="story"] > .section {
+  .page[data-layout="story"] > .section,
+  .page[data-layout="story"] > .not-found {
     grid-column: 1;
   }
 }
@@ -996,6 +998,43 @@ legend {
 
 .licenses > * + * {
   margin-top: 0.25rem;
+}
+
+/* Not found (DESIGN.md 5.18): the line that never reaches its dot, then what happened and the ways on. */
+.lost-line {
+  display: block;
+  width: min(100%, 16rem);
+  height: auto;
+  margin: 1rem 0 2rem;
+}
+
+.ll-line {
+  stroke: var(--text);
+  stroke-width: 5;
+}
+
+.ll-gap {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 2.5;
+  stroke-dasharray: 8.6 8.68; /* eight even dashes round the circle */
+}
+
+.not-found .actions {
+  margin-top: 1.5rem;
+  gap: 0.75rem;
+}
+
+.actions a.button:not(.primary) {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.actions a.button:not(.primary):hover {
+  background: var(--sunken);
+  border-color: var(--text-2);
 }
 
 .button.github {

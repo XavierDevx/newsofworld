@@ -27,7 +27,7 @@ function RouteChange() {
 function layoutOf(raw: string): "list" | "story" | undefined {
   const pathname = raw.length > 1 ? raw.replace(/\/+$/, "") : raw;
   if (pathname === "/digest" || pathname === "/sources") return "list";
-  if (pathname.startsWith("/story/")) return "story";
+  if (/^\/story\/[^/]+$/.test(pathname)) return "story"; // a longer address is an unknown page
   return undefined;
 }
 

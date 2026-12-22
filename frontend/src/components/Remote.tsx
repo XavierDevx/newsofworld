@@ -4,6 +4,11 @@ import { useI18n } from "../i18n";
 import { Loading } from "./Loading";
 import type { Remote } from "../useApi";
 
+/** 404: there is no such thing; 422: its id is not even a number. Neither can succeed on retry. */
+export function isGone(error: Error): boolean {
+  return error instanceof ApiError && (error.status === 404 || error.status === 422);
+}
+
 /** Loading and error states for every screen; `ok` renders the screen itself. */
 export function Show<T>({
   state,
@@ -16,7 +21,8 @@ export function Show<T>({
 }: {
   state: Remote<T>;
   retry: () => void;
-  notFound?: string;
+  /** What to show when the thing asked for does not exist; it brings its own heading. */
+  notFound?: ReactNode;
   /** The page has no title of its own while loading or failing: the message becomes its h1. */
   heading?: boolean;
   /** Names the retry button when a page has several blocks that can fail ("Try again: Top stories"). */
@@ -30,10 +36,8 @@ export function Show<T>({
     return <Loading />;
   }
   if (state.status === "error") {
-    // 404: no such story; 422: the id is not even a number. Neither can succeed on retry.
-    const gone = state.error instanceof ApiError && (state.error.status === 404 || state.error.status === 422);
-    if (notFound && gone) {
-      return heading ? <h1 className="page-title">{notFound}</h1> : <p className="state">{notFound}</p>;
+    if (notFound && isGone(state.error)) {
+      return <>{notFound}</>;
     }
     return (
       <div role="alert">

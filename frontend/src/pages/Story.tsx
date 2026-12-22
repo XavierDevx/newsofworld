@@ -2,7 +2,8 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
 import { BackLink } from "../components/BackLink";
 import { CoverageTimeline } from "../components/CoverageTimeline";
-import { Show } from "../components/Remote";
+import { NotFound } from "../components/NotFound";
+import { isGone, Show } from "../components/Remote";
 import { useI18n } from "../i18n";
 import { citedSources, claimSources, relativeTime, safeHttpUrl, splitClaimTail, storyFacts } from "../lib";
 import type { Article, StoryDetail } from "../types";
@@ -177,11 +178,17 @@ export function StoryPage() {
   const { id = "" } = useParams();
   const { t, summaryLang } = useI18n();
   const { state, reload } = useApi((signal) => api.story(id, summaryLang, signal), `story-${id}-${summaryLang}`);
-  useTitle(state.status === "ok" ? state.data.title : "");
+  const gone = state.status === "error" && isGone(state.error);
+  useTitle(state.status === "ok" ? state.data.title : gone ? t("storyNotFoundTitle") : "");
   return (
     <>
       <BackLink fallback="/digest" />
-      <Show state={state} retry={reload} notFound={t("storyNotFound")} heading>
+      <Show
+        state={state}
+        retry={reload}
+        notFound={<NotFound title={t("storyNotFound")} hint={t("storyNotFoundHint")} />}
+        heading
+      >
         {(story) => <StoryBody story={story} />}
       </Show>
     </>
