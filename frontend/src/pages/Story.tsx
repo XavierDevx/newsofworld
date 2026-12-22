@@ -10,14 +10,15 @@ import type { Article, StoryDetail } from "../types";
 import { useApi } from "../useApi";
 import { useTitle } from "../useTitle";
 import { distinctLabel } from "../components/StoryItem";
+import { READER } from "../features";
 
 function Outlet({ article }: { article: Article }) {
   return <Link to={`/sources#${encodeURIComponent(article.source.id)}`}>{article.source.name}</Link>;
 }
 
-function ReadHere({ article }: { article: Article }) {
+export function ReadHere({ article }: { article: Article }) {
   const { t } = useI18n();
-  if (article.source.access_policy === "link_only") return null;
+  if (!READER || article.source.access_policy === "link_only") return null;
   return (
     <Link
       className="read-here"

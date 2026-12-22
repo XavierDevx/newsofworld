@@ -1,6 +1,7 @@
 import { useLocation, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { BackLink } from "../components/BackLink";
+import { READER } from "../features";
 import { useI18n } from "../i18n";
 import { paragraphs, safeHttpUrl } from "../lib";
 import { useApi } from "../useApi";
@@ -87,11 +88,18 @@ function ReaderBody() {
   );
 }
 
+/** A build with no reader (features.ts): an old link lands here. Nothing is asked and nothing linked. */
+function ReaderPaused() {
+  const { t } = useI18n();
+  useTitle(t("readerTitle"));
+  return <h1 className="page-title">{t("readerPaused")}</h1>;
+}
+
 export function ReaderPage() {
   return (
     <>
       <BackLink fallback="/digest" />
-      <ReaderBody />
+      {READER ? <ReaderBody /> : <ReaderPaused />}
     </>
   );
 }

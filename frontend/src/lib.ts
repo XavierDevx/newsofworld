@@ -373,3 +373,14 @@ export function canGoBack(historyState: unknown): boolean {
   const idx = (historyState as { idx?: unknown } | null)?.idx;
   return typeof idx === "number" && idx > 0;
 }
+
+/** A snapshot older than this is worth saying: 7 quiet hours, the 90-minute cadence and slack. */
+export const STALE_AFTER_H = 9;
+
+/** The whole hours since the snapshot was published when it is older than that; else null. A missing
+ *  or unreadable stamp (a live API sends none) is null too. */
+export function staleHours(published: string | null | undefined, now: number): number | null {
+  if (!published) return null;
+  const age = now - Date.parse(published);
+  return age > STALE_AFTER_H * 3_600_000 ? Math.floor(age / 3_600_000) : null; // NaN compares false
+}
