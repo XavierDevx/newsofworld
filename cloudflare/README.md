@@ -36,7 +36,7 @@ Until the secrets exist a run of the deploy workflow on `main` is green and skip
 
 ## Supply chain
 
-CI and the deploy install with `npm ci --omit=optional` (wrangler's optional sharp/libvips, LGPL-3.0, are dev-only and not needed for the tests, `wrangler deploy` or the local smoke). `node check-licenses.mjs` fails CI if a production dependency has a licence outside MIT, Apache-2.0, BSD-2/3-Clause, ISC, 0BSD, CC0-1.0, BlueOak-1.0.0 or Python-2.0; the Worker has none. Actions in the deploy workflow and the `cloudflare` CI job are pinned by commit SHA; to update one, take the SHA of the new tag from the action's repository and change the comment with it. `wrangler.toml` turns off invocation logs (they record request URLs) and wrangler's telemetry.
+CI and the deploy install with `npm ci --omit=optional` (wrangler's optional sharp/libvips, LGPL-3.0, are dev-only and not needed for the tests, `wrangler deploy` or the local smoke). `node check-licenses.mjs` fails CI if a production dependency has a licence outside MIT, Apache-2.0, BSD-2/3-Clause, ISC, 0BSD, CC0-1.0, BlueOak-1.0.0 or Python-2.0; the Worker has none. Actions in every workflow (`ci`, `worker`, `cloudflare-deploy`) are pinned by commit SHA; to update one, take the SHA of the new tag from the action's repository and change the comment with it. `wrangler.toml` turns off invocation logs (they record request URLs) and wrangler's telemetry.
 
 ## Local smoke with `wrangler dev --local` (no Cloudflare account, no token)
 
