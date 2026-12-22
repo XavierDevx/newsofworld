@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { api } from "../api";
+import { BackLink } from "../components/BackLink";
 import { Show } from "../components/Remote";
 import { useI18n } from "../i18n";
 import { countryName, languageName, safeDecode } from "../lib";
@@ -18,11 +19,16 @@ export function SourcesPage() {
   const { hash } = useLocation();
   useEffect(() => {
     if (state.status !== "ok" || !hash) return;
-    document.getElementById(safeDecode(hash.slice(1)))?.scrollIntoView();
+    const heading = document.getElementById(safeDecode(hash.slice(1)));
+    if (!heading) return;
+    heading.scrollIntoView();
+    heading.tabIndex = -1; // the focus follows the view: the next Tab starts at this profile
+    heading.focus({ preventScroll: true });
   }, [state, hash]);
 
   return (
     <>
+      <BackLink fallback="/" />
       <div>
         <h1 className="page-title">{t("sourcesTitle")}</h1>
         <p className="page-intro">{t("sourcesIntro")}</p>

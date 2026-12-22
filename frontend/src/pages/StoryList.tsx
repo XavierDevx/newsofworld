@@ -1,12 +1,13 @@
 import { useEffect } from "react";
 import { Navigate, useLocation, useSearchParams } from "react-router-dom";
+import { WeekLink } from "../components/WeekLink";
 import { api } from "../api";
 import { Show } from "../components/Remote";
 import { SectionFilter } from "../components/SectionFilter";
 import { StoryItem } from "../components/StoryItem";
 import { ViewSwitch } from "../components/ViewSwitch";
 import { useI18n } from "../i18n";
-import { parseSection, parseView } from "../lib";
+import { parseSection, parseView, staleHours } from "../lib";
 import { useApi } from "../useApi";
 import { useTitle } from "../useTitle";
 
@@ -38,7 +39,7 @@ export function StoryList() {
       setParams(next, { replace: true });
     }
   }, [rawSection, rawView, section, view, params, setParams]);
-  const { state, reload } = useApi((signal) => api.list(view, section, signal), `${view}:${section}`);
+  const { state, reload } = useApi((signal) => api.list(view, section, signal), `${view}:${section}`, { refresh: true });
   const intro = view === "today" ? t("digestIntro") : view === "latest" ? t("introLatest") : t("introWeek");
   return (
     <>
@@ -51,22 +52,31 @@ export function StoryList() {
         <SectionFilter current={section} />
       </div>
       <Show state={state} retry={reload}>
-        {(data) =>
-          data.stories.length === 0 ? (
-            <p className="state">
-              {section === "world" ? t("empty") : t("emptySection", { section: t(`section_${section}`) })}
-            </p>
-          ) : (
+        {(data) => {
+          const stale = staleHours(data.published_at, Date.now());
+          return (
             <>
-              <ul className="items">
-                {data.stories.map((story) => (
-                  <StoryItem key={story.id} story={story} section={section} />
-                ))}
-              </ul>
-              <p className="end">{t(view === "week" ? "endWeek" : "endDigest")}</p>
+              {stale === null ? null : <p className="meta">{t("staleNews", { n: stale })}</p>}
+              {data.stories.length === 0 ? (
+                <>
+                  <p className="state">
+                    {section === "world" ? t("empty") : t("emptySection", { section: t(`section_${section}`) })}
+                  </p>
+                  {view === "week" ? null : <WeekLink section={section} />}
+                </>
+              ) : (
+                <>
+                  <ul className="items">
+                    {data.stories.map((story) => (
+                      <StoryItem key={story.id} story={story} section={section} />
+                    ))}
+                  </ul>
+                  <p className="end">{t(view === "week" ? "endWeek" : "endDigest")}</p>
+                </>
+              )}
             </>
-          )
-        }
+          );
+        }}
       </Show>
     </>
   );

@@ -12,12 +12,16 @@ export function LoadingMark({ small = false }: { small?: boolean }) {
 }
 
 /** What a page shows while it waits for the API. */
-export function Loading() {
+export function Loading({ heading }: { heading?: boolean }) {
   const { t } = useI18n();
   return (
     <div className="loading" role="status">
+      {/* a page with no title of its own yet still has its h1 */}
+      {heading ? <h1 className="visually-hidden">{t("loading")}</h1> : null}
       <LoadingMark small />
-      <p className="state">{t("loading")}</p>
+      <p className="state" aria-hidden={heading || undefined}>
+        {t("loading")}
+      </p>
     </div>
   );
 }

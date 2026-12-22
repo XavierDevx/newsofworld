@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useI18n } from "../i18n";
-import { countriesLabel, outletsLine, relativeTime, type Section } from "../lib";
+import { countriesLabel, outletsLine, relativeTime, SECTIONS, type Section } from "../lib";
 import type { StoryCard } from "../types";
 import { MiniCoverage } from "./MiniCoverage";
 
@@ -16,7 +16,8 @@ export function StoryItem({ story, section, heading = "h2" }: { story: StoryCard
   const age = relativeTime(story.last_published_at, new Date(), lang);
   const outlets = outletsLine(story.outlets, story.outlet_count, (n) => t("moreOutlets", { n }), lang);
   // the section is named when the page is not already that section; no topic, nothing to say
-  const topic = story.topic && story.topic !== section ? t(`section_${story.topic as Section}`) : "";
+  const known = SECTIONS.find((s) => s === story.topic); // a topic this build has no name for is left out
+  const topic = known && known !== section ? t(`section_${known}`) : "";
   const countries = countriesLabel(story.countries, (n) => t("countriesMany", { n }), lang);
   const meta = [distinctLabel(t, story.independent_sources), age, topic, countries].filter(Boolean).join(", ");
   return (

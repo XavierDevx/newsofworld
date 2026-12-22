@@ -23,19 +23,21 @@ export function Footer() {
             {t("footerCode")}{" "}
             <a href={CODE_LICENSE} target="_blank" rel="noopener noreferrer">
               PolyForm Noncommercial 1.0.0
+              <span className="visually-hidden"> {t("opensNewTab")}</span>
             </a>
           </p>
           <p>
             {t("footerDocs")}{" "}
             <a href={DOCS_LICENSE} target="_blank" rel="noopener noreferrer">
               CC BY-NC-SA 4.0
+              <span className="visually-hidden"> {t("opensNewTab")}</span>
             </a>
           </p>
         </div>
         <a className="button github" href={REPO_URL} target="_blank" rel="noopener noreferrer">
           <GitHubMark />
           <span>GitHub</span>
-          <span className="visually-hidden">{t("opensNewTab")}</span>
+          <span className="visually-hidden"> {t("opensNewTab")}</span>
         </a>
       </div>
     </footer>

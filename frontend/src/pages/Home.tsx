@@ -2,6 +2,7 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import { api } from "../api";
 import { Show } from "../components/Remote";
 import { StoryItem } from "../components/StoryItem";
+import { WeekLink } from "../components/WeekLink";
 import { useI18n } from "../i18n";
 import { countryName, summarizeSources } from "../lib";
 import { useApi } from "../useApi";
@@ -19,7 +20,7 @@ function SourcesSummary() {
   return (
     <section className="home-sources" aria-labelledby="home-sources-h">
       <h2 id="home-sources-h">{t("homeSourcesHeading")}</h2>
-      <Show state={state} retry={reload} label={t("homeSourcesHeading")} errorText={t("homeSourcesError")}>
+      <Show state={state} retry={reload} label={t("homeSourcesHeading")} what={t("homeSourcesError")}>
         {(data) => {
           const sum = summarizeSources(data.sources);
           return (
@@ -46,14 +47,17 @@ function SourcesSummary() {
 /** The most covered stories of the last 24 hours, the Digest's own first rows (DESIGN.md 5.14). */
 function TopStories() {
   const { t } = useI18n();
-  const { state, reload } = useApi((signal) => api.list("today", "world", signal), "home-stories");
+  const { state, reload } = useApi((signal) => api.list("today", "world", signal), "home-stories", { refresh: true });
   return (
     <section className="home-stories" aria-labelledby="home-stories-h">
       <h2 id="home-stories-h">{t("homeStoriesHeading")}</h2>
-      <Show state={state} retry={reload} label={t("homeStoriesHeading")} errorText={t("homeStoriesError")}>
+      <Show state={state} retry={reload} label={t("homeStoriesHeading")} what={t("homeStoriesError")}>
         {(data) =>
           data.stories.length === 0 ? (
-            <p className="state">{t("empty")}</p>
+            <>
+              <p className="state">{t("empty")}</p>
+              <WeekLink section="world" />
+            </>
           ) : (
             <ul className="items">
               {data.stories.slice(0, HOME_STORIES).map((story) => (
@@ -74,8 +78,10 @@ export function HomePage() {
   const { t } = useI18n();
   const { search } = useLocation();
   useTitle("");
-  // the list used to live at "/": a bookmark with a section or a view goes to its new address
-  if (search) return <Navigate to={{ pathname: "/digest", search }} replace />;
+  // the list used to live at "/": a bookmark with a section or a view goes to its new address;
+  // any other query (a campaign or click tag) is still the Home
+  const query = new URLSearchParams(search);
+  if (query.has("s") || query.has("v")) return <Navigate to={{ pathname: "/digest", search }} replace />;
   return (
     <>
       <h1 className="home-title">{t("homeTitle")}</h1>
