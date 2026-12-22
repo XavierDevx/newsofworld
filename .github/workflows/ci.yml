@@ -15,22 +15,22 @@ jobs:
     env:
       NOW_TEST_DATABASE_URL: postgresql+psycopg://now:now@localhost:5432/now_test
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with: { python-version: "3.12" }
       # Node 22 for tests/test_worker_conformance.py (runs cloudflare/worker.js over node:sqlite);
       # in CI a missing Node fails that test instead of skipping it
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: "22" }
       - run: pip install uv && cd backend && uv venv .venv && uv pip install -e ".[dev]"
       - run: make check
   frontend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "22"
           cache: npm
@@ -66,7 +66,7 @@ jobs:
     env:
       DATABASE_URL: postgres://now:now@127.0.0.1:5432/now_image   # the form Neon and Fly hand out
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
       - run: docker build -f backend/Dockerfile -t now-api .
       - name: runs as a non-root user
@@ -84,7 +84,7 @@ jobs:
   secrets:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { fetch-depth: 0, persist-credentials: false }
       # the whole history on every run: the gitleaks action scans only the commits of the push
       - run: >-
