@@ -102,6 +102,13 @@ Merging to `main` changes two things at once: the worker (its next scheduled run
 
 **Rolling back a migration.** `alembic downgrade` of the last revision drops the columns, and a merged worker needs them, so roll back in the reverse order: revert the merge (the worker and the site return to the old code), wait for no run to be in progress, and only then `fly deploy --image <previous image>`; the extra nullable columns can stay in the database, old code ignores them. Dropping them is a separate, deliberate step.
 
+## Removing a source that was already stored
+
+1. Take the feed out of `sources/sources.yaml`, merge, and update your checkout (`git pull`).
+2. Dry run: `python backend/scripts/purge_sources.py SOURCE_ID ...`. Read the counts, the warning about unknown ids and `stories_newly_expired` (stories of other outlets that retention would then delete).
+3. Run it again with `--apply`. It refuses while a worker cycle runs.
+4. The public copy in D1 keeps the text until the next publish. Keep the cron on, set the repository variable `NOW_PUBLISH_EVERY_MIN=0` for one cycle, check that the cycle's report has `published` and no `publish` entry under `skipped`, then delete the variable.
+
 ## Operating
 
 | Need | Command or place |

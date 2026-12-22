@@ -359,7 +359,13 @@ def test_the_retention_stage_only_counts_by_default(
     old = _old_story(session)
     report = run_cycle(settings_for(tmp_path, three_sources()), Web().client(), FakeProvider())
     assert report.errors == [] and "retention" in report.timings
-    assert report.retention == {"stories": 1, "articles": 1, "raw_items": 0}
+    assert report.retention == {
+        "stories": 1,
+        "articles": 1,
+        "raw_items": 0,
+        "expired_stories": 1,
+        "expired_articles": 1,
+    }
     assert session.get(Story, old) is not None  # counted, not deleted
 
 
@@ -441,6 +447,47 @@ def test_retention_leaves_loose_articles_alone_when_embedding_failed(
         == 1
     )
     assert report.retention["articles"] == 0
+
+
+@pytest.mark.parametrize("why", ["every feed down", "no recent article"])
+def test_retention_holds_when_nothing_is_coming_in(
+    tmp_path: Path, engine: Engine, session: Session, monkeypatch: pytest.MonkeyPatch, why: str
+) -> None:
+    from dataclasses import replace
+
+    from now.models import Story
+
+    old = _old_story(session)
+    web = Web(down={"a.example", "b.example", "c.example"}) if why == "every feed down" else Web()
+    if why == "no recent article":  # e.g. the runner's clock is a year ahead
+        from datetime import timedelta
+
+        from now import worker
+        from tests.helpers import FrozenDatetime
+
+        class NextYear(FrozenDatetime):
+            @classmethod
+            def now(cls, tz: object = None) -> "NextYear":
+                moment = FIXTURE_NOW + timedelta(days=365)
+                return cls.fromtimestamp(moment.timestamp(), tz)  # type: ignore[arg-type]
+
+        monkeypatch.setattr(worker, "datetime", NextYear)
+    settings = replace(settings_for(tmp_path, three_sources()), prune_mode="delete")
+    report = run_cycle(settings, web.client(), FakeProvider())
+    assert any(s.startswith("retention: nothing deleted") for s in report.skipped)
+    session.expire_all()
+    assert session.get(Story, old) is not None
+
+
+def test_an_imported_section_feed_keeps_its_outlet(session: Session) -> None:
+    from now import worker
+    from now.ingest import ensure_source
+
+    ensure_source(session, make_source("gone-main", "https://a.example/1"))
+    ensure_source(session, make_source("gone-sport", "https://a.example/2", outlet="gone-main"))
+    session.commit()
+    got = {e.id: e.outlet for e in worker._db_only_sources(session, set())}
+    assert got["gone-sport"] == "gone-main"
 
 
 # ---------------------------------------------------------------- Task 30

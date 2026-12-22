@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from now.cluster import assign_pending, embed_pending
 from now.config import Settings, quiet_http_loggers
-from now.db import get_engine, url_from_env
+from now.db import CYCLE_LOCK_KEY, get_engine, url_from_env
 from now.enrich import enrich_story
 from now.ingest import INGEST_BUDGET_S, USER_AGENT, DomainLimiter, ingest_sources
 from now.llm import LLMProvider, provider_from_env
@@ -31,7 +31,6 @@ from now.topics import classify_recent
 
 log = logging.getLogger("now.worker")
 
-CYCLE_LOCK_KEY = 7_204_001  # pg advisory lock: one cycle at a time (clustering is not re-entrant)
 ENRICH_WINDOW_HOURS = 72
 # The run is red when MORE than this share of the stories it tried to summarise failed: a few
 # provider hiccups (a 429, an output that fails validation) are routine, a dead key or a wrong
@@ -80,9 +79,21 @@ def _db_only_sources(session: Session, known: set[str]) -> list[SourceEntry]:
             country=r.country,
             language=r.language,
             type=r.type,
+            outlet=r.outlet,  # else a removed section would count as one more outlet (Task 36)
         )
         for r in rows
     ]
+
+
+def _retention_held(session: Session, report: CycleReport, at: datetime) -> str | None:
+    """Why nothing should be deleted now. With nothing coming in, deleting only empties the
+    database; a clock far from the news would expire all of it."""
+    if "all feeds failed" in report.errors:
+        return "every feed failed"
+    newest = session.scalar(select(func.max(Article.published_at)))
+    if newest is None or abs(at - newest) > timedelta(days=1):
+        return "no article from the last day"
+    return None
 
 
 def _max_id(session: Session, column: object) -> int:
@@ -246,17 +257,29 @@ def _cycle(
         clustered = not any(
             e.startswith(("stage normalize", "stage embed", "stage cluster")) for e in report.errors
         ) and not any(sk.startswith("cluster") for sk in report.skipped)
+        at = datetime.now(UTC)
+        delete_rows = settings.prune_mode == "delete"
+        if delete_rows and (held := _retention_held(session, report, at)):
+            report.skipped.append(f"retention: nothing deleted, {held}")
+            log.warning("retention: nothing deleted, %s", held)
+            delete_rows = False
         result = prune(
             session,
-            datetime.now(UTC),
+            at,
             settings.retention_rules,
-            delete_rows=settings.prune_mode == "delete",
+            delete_rows=delete_rows,
             delete_loose=clustered,
+            still_locked=lock_ok,
         )
         if not clustered:
-            log.warning("retention: articles without a story kept, clustering did not finish")
+            log.warning("retention: stories and loose articles kept, clustering did not finish")
         report.retention = result.as_dict()
-        log.info("retention (%s): %s", settings.prune_mode, report.retention)
+        log.info(
+            "retention (%s, rules %s): %s",
+            settings.prune_mode,
+            settings.retention_rules,
+            report.retention,
+        )
 
     def publish_snapshots() -> None:
         # a failure here makes the cycle red (the site would serve an old snapshot) but nothing

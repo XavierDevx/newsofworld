@@ -15,3 +15,15 @@ Spec (the task as given): "Fix the backend-side findings of the audit [`docs/tas
 | M18 | A date more than 10 minutes ahead is replaced by the fetch time (rows already stored keep theirs) |
 | M19 | `netlify.toml` answers 404 for a missing `/assets/…` file (unverified on Netlify) |
 | M20 | Not done here: `robots.txt` belongs in `frontend/public/` |
+
+## Added by Javier: #4 and the retention review
+
+"Keep a story page in D1 for 7 days after it drops out of the lists, with no extra Neon reads and no D1 schema change if possible; a takedown must still remove the page. Fix I1, I4, I5 of the retention review and the small safety guards of its Minor findings. Do not decide I3, do not touch I6, do not enable NOW_PRUNE."
+
+| Finding | What changed |
+|---|---|
+| #4 | Task 35 §3.4: dropped pages wait 7 days; pages of a purged source go at once |
+| I1 | `expired_stories` and `expired_articles` in the retention report |
+| I4 | Not prevented (it needs a stored outlet count, a migration): the dry run counts `stories_newly_expired` and Task 24 is corrected |
+| I5 | `--apply` takes the worker's lock and refuses if a cycle has it |
+| M1 to M5, M7, M9 | See Task 24's list and `docs/deployment.md`, "Removing a source" |

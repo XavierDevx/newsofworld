@@ -1,11 +1,13 @@
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+import pytest
+from sqlalchemy import Engine, func, select, text
 from sqlalchemy.orm import Session
 
+from now.db import CYCLE_LOCK_KEY
 from now.ingest import ensure_source
 from now.models import Article, RawItem, Source, Story, StorySummary
-from now.purge import purge_sources
+from now.purge import CycleRunning, purge_between_cycles, purge_sources
 from tests.helpers import make_source
 
 T0 = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
@@ -88,3 +90,48 @@ def test_nothing_to_purge_is_a_no_op(session: Session) -> None:
     assert r.articles == 0 and count(session, Article) == 5
     r = purge_sources(session, ["no-such-source"], apply=True)
     assert r.articles == 0 and count(session, Article) == 5
+
+
+def test_the_dry_run_says_what_retention_would_then_delete(session: Session) -> None:
+    for sid in ("a", "b", "c"):
+        ensure_source(session, make_source(sid, f"https://{sid}.example/rss.xml"))
+    old = T0 - timedelta(days=20)  # three outlets keep it 90 days, one only 8
+    st = Story(article_count=3, first_published_at=old, last_published_at=old)
+    session.add(st)
+    session.flush()
+    for sid in ("a", "b", "c"):
+        session.add(
+            Article(
+                source_id=sid,
+                canonical_url=f"https://x.example/{sid}",
+                title=sid,
+                extract="",
+                published_at=old,
+                story_id=st.id,
+            )
+        )
+    session.commit()
+    assert purge_sources(session, ["b", "c"], apply=False, now=T0).stories_newly_expired == 1
+    assert purge_sources(session, ["c"], apply=False, now=T0).stories_newly_expired == 0
+
+
+def test_an_unknown_id_is_named(session: Session) -> None:
+    seed(session)
+    r = purge_sources(session, ["keep-typo", "gone-a"], apply=False)
+    assert r.unknown == ["keep-typo"]
+
+
+def test_a_purge_does_not_run_while_a_cycle_does(session: Session, engine: Engine) -> None:
+    seed(session)
+    with engine.connect() as worker:
+        worker.execute(text("SELECT pg_advisory_lock(:k)"), {"k": CYCLE_LOCK_KEY})
+        with pytest.raises(CycleRunning):
+            purge_between_cycles(engine, ["gone-a"])
+        worker.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": CYCLE_LOCK_KEY})
+    assert count(session, Article) == 5
+    assert purge_between_cycles(engine, ["gone-a"]).articles == 1
+    with engine.connect() as worker:  # the lock was given back
+        assert worker.execute(
+            text("SELECT pg_try_advisory_lock(:k)"), {"k": CYCLE_LOCK_KEY}
+        ).scalar()
+        worker.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": CYCLE_LOCK_KEY})

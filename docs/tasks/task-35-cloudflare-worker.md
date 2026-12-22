@@ -109,7 +109,7 @@ One statement per request: `SELECT key, body FROM snapshots WHERE key IN (?1, ?2
 |---|---|
 | route row present | 200 with the row, whether or not the stamp exists (a first publish stopped `partial` still serves what it wrote; story pages are written before lists) |
 | row missing, no stamp | 503 `{"detail":"snapshot not published yet"}`, `Retry-After: 300` |
-| row missing, stamp present | story: 404 `story not found`; list or `sources`: 503 `{"detail":"snapshot incomplete"}` (should never happen: publish deletes only keys no list names) |
+| row missing, stamp present | story: 404 `story not found`; list or `sources`: 503 `{"detail":"snapshot incomplete"}` (should never happen: publish deletes only keys no list names, and story pages 7 days after the last list dropped them, §3.4) |
 | the statement throws (table missing, daily cap, outage) | 503 `{"detail":"snapshot store unavailable"}`, `Retry-After: 300`; one `console.error` with the error's class name only |
 
 503 rather than 404 for an empty or broken store: the front end then offers "retry" instead of "this page does not exist".
@@ -213,6 +213,14 @@ If Javier prefers not to create the deploy token: in the Cloudflare dashboard he
 **Correction (Task 36):** with hourly cycles the 90-minute setting publishes every second cycle, that is every two hours: about 9 publishes a day outside the quiet hours (about 12 with extra scheduled runs), not 16. At 5.3 MB each that is about 1.4 to 1.9 GB a month, so Neon is about 2.2 to 2.6 GB with the worker (computed, not measured). The figures below were estimated for 16.
 
 Publish every 90 min ≈ 1.9 GB/month of Neon transfer + worker 0.74 GB ≈ 2.6 GB of 5 GB. D1 writes ≈ 16 publishes/day × ~200 changed rows × 2 (index) ≈ 6.4 k of 100 k/day; first publish ≈ 1.4 k. D1 reads ≈ 2 per request + ~706 per publish (`SELECT key, hash`): even 100 k requests are 200 k of 5 M. Storage ≈ 5 MB of bodies.
+
+### 3.4 How long a story page stays (Task 36)
+
+A page that no list points to any more is **kept for 7 days**, so shared links, bookmarks and open tabs keep working. `publish.py` marks it (`hash` = `gone`, `updated_at` = the time it was found dropped) and deletes it 7 days after that mark. No schema change and no extra Neon read. The count cannot start from the old `updated_at`: an unchanged row is never rewritten, so a page listed for weeks would be deleted the moment it dropped out. A page listed again is rewritten and stops counting. A kept page is frozen as it was when last listed, and may show a story that retention or a merge has since removed from Neon.
+
+**Takedown:** when a source leaves the published source list (removed from the registry **and** purged), every story page that names it is deleted in the next publish, before any write and even in a `partial` one. To remove one page by hand (a request about a single article, or an article removed with SQL): `DELETE FROM snapshots WHERE key IN ('story:ID:en', 'story:ID:es');` in the D1 console (if the story is still listed, fix Neon first or the next publish writes it again).
+
+**Storage estimate (computed from the synthetic bench of Task 33 §9, not measured):** 3.19 MB for about 342 stories in two languages, about 9 KB per story. If every publish dropped all 342 pages of the one before (12 publishes a day for 7 days) there would be about 29,000 kept stories, about 270 MB of the 500 MB per database; with 150 new stories per publish and 9 publishes a day, about 90 MB. Real pages may be bigger than the bench's: check `SELECT count(*), sum(length(body)) FROM snapshots;` one week after the first publish. D1 rows: at most about 1.4 M read a day (two scans of the table per publish) of 5 M, and on the order of 10 k written of 100 k.
 
 ## 4. Order of work and who does it
 

@@ -117,3 +117,5 @@ Task 32, automation (2026-12-12; Javier: "Haz los tres"). From the cycle logs an
 ## Task 36: backend fixes from the audit (branch `task-36-fixes-backend`, not merged)
 
 See `docs/tasks/task-36-fixes-backend.md`. Waiting for the independent review (ingestion and summary selection changed). Accepted or open limits: a story whose summary keeps failing or comes back empty stays a candidate every cycle; `Netlify-Vary` on a proxied answer is unverified; `robots.txt` needs a file in `frontend/public`.
+
+Added to the same branch: audit finding #4 (story pages kept 7 days in D1) and the retention review of Task 38 (I1, I4, I5, M1 to M5, M7, M9). Open: I2 (backup before `NOW_PRUNE=delete`), I3 (context sources, Javier), I6 (slimming), M6, M8. `NOW_PRUNE` was not touched.
