@@ -1,0 +1,34 @@
+# NOW is paused (since 2026-12-25)
+
+Javier paused the project: it did not work the way he expected and running it at this design does not fit the free tiers.
+Nothing was deleted. Read this first, then `docs/HANDOFF.md`.
+
+## State at the pause
+
+- **Stopped:** the `worker` and `health` GitHub workflows are disabled. Nothing ingests, summarises or deletes.
+- **Neon:** refusing queries (HTTP 402, transfer quota) until 2027-01-01 00:00 UTC. The data stays there.
+  Snapshot `antes-de-now-prune-2026-12-22` was taken before deletion was switched on (restore never tested).
+- **Cloudflare:** Worker `https://now-api.newsofworld.workers.dev` is deployed; D1 `now-snapshots` is empty.
+  The only publish attempt failed (`PublishError`, probably the D1 token; not confirmed).
+- **Netlify:** the front end is still up, pointing `/api` at Fly. No news is shown.
+- **Never built:** the context graph and "how we got here" (phase 2), which was the point of the project.
+
+## Outside the repository (Javier)
+
+- Disable the job in cron-job.org and revoke its GitHub token.
+- Check Fly billing; destroy the app `newsofworld-api` if it costs anything.
+- Optional: revoke the two Cloudflare tokens and the Gemini key.
+
+## Before turning anything back on
+
+1. **Delete the repository variable `NOW_PRUNE`** (or set `report`). Left as `delete`, the first cycle removes
+   nearly everything: all the data will be more than 8 days old.
+2. Rethink cost first. The limit that broke was Neon's 5 GB of transfer per month; storage (1 GiB) was next.
+3. Re-enable the workflows (Actions tab) and recreate the cron and tokens.
+
+## Unmerged work
+
+- `task-35-t8`: Netlify pointing at the Worker. Only after a publish works.
+- `task-42-43-design`: design of the status page and of related stories.
+
+The repository holds code and documents only: no article data, no secrets, no service configuration.

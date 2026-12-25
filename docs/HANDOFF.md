@@ -1,5 +1,7 @@
 # Handoff: what NOW is today and how to work on it without breaking it
 
+> **Paused since 2026-12-25.** Read [RESUMING.md](RESUMING.md) first.
+
 Written 2026-12-10 (rewritten at about 21:50 UTC, after Task 27 was merged and deployed and Task 28 was prepared) for a new Claude session (or a new person) taking over. It replaces the handoff of 2026-12-08, which was written when Tasks 1 to 7 were done and had gone stale. Everything here was checked against the repository and the live runs on that date; what was **not** checked is in section 9. The repository is public: nothing here is a secret and nothing secret may be added.
 
 Conversation with the owner (Javier) is in Spanish; the repository is in English.

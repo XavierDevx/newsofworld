@@ -1,5 +1,7 @@
 <p align="center"><img src="frontend/public/logo.svg" alt="NOW logo" width="220"></p>
 
+> **Paused.** The project is not running; see [docs/RESUMING.md](docs/RESUMING.md).
+
 # NOW: News of World
 
 [![CI](https://github.com/XavierDevx/newsofworld/actions/workflows/ci.yml/badge.svg)](https://github.com/XavierDevx/newsofworld/actions/workflows/ci.yml)
