@@ -56,7 +56,7 @@ def respond(request: httpx.Request) -> httpx.Response:
             article = {
                 "url": "https://news.example/a",
                 "title": "Invented  headline\nabout Los Bronces",
-                "seendate": "20241210T123000Z",
+                "seendate": "20241221T123000Z",
                 "domain": "news.example",
                 "language": "Spanish",
                 "sourcecountry": "Chile",
@@ -127,12 +127,13 @@ def probe(handler: Any = respond) -> tuple[Probe, Clock, list[httpx.Request]]:
 def test_case_takes_chain_events_and_dated_rejected_ones_from_the_dossier() -> None:
     case = load_case(CASE)
     chain = [e for e in case.expected if e.role == "chain"]
-    assert [e.date for e in chain][:2] == ["2015-05-05", "2024-12"]
+    assert [e.date for e in chain][:3] == ["2007-11-26", "2015-05-05", "2024-12-20"]
     assert len(chain) == 5
-    assert EVIDENCE_2024 in chain[1].urls
+    assert EVIDENCE_2024 in chain[2].urls
     assert [e.id for e in case.expected if e.role == "rejected"] == [
         "permit-2023",
         "joint-plan-2026",
+        "ceo-questioned-2026",
     ]
 
 
@@ -177,7 +178,7 @@ def test_gdelt_sends_a_control_then_quarters_from_2017_newest_first() -> None:
     times = [t for _, t in clock.sent]
     assert all(b - a >= 5 for a, b in itertools.pairwise(times))
     assert (
-        Candidate("2024-12-10", "Invented headline about Los Bronces", "https://news.example/a")
+        Candidate("2024-12-21", "Invented headline about Los Bronces", "https://news.example/a")
         in result.candidates
     )
     assert result.errors == []
@@ -203,7 +204,7 @@ def test_gdelt_verdicts_by_coverage() -> None:
     found = statuses(p.run("gdelt", load_case(CASE)))
     assert found["sma-sanction-2015"] == "out_of_coverage"
     assert found["sma-charges-2024"] == "dated_nearby"
-    assert found["sma-charges-2026"] == "missing"
+    assert found["first-discharge-2026"] == "missing"
 
 
 def test_completeness_is_judged_per_event() -> None:
@@ -216,7 +217,7 @@ def test_completeness_is_judged_per_event() -> None:
     p, _, _ = probe(fail_2023)
     found = statuses(p.run("gdelt", load_case(CASE)))
     assert found["permit-2023"] == "unknown"
-    assert found["sma-charges-2026"] == "missing"
+    assert found["first-discharge-2026"] == "missing"
 
 
 def test_an_archive_that_is_not_searchable_leaves_only_recent_months() -> None:
@@ -226,7 +227,7 @@ def test_an_archive_that_is_not_searchable_leaves_only_recent_months() -> None:
     assert min(window(r)[0] for r in seen[1:]) == TODAY - dt.timedelta(days=92)
     found = statuses(result)
     assert found["sma-charges-2024"] == "out_of_coverage"
-    assert found["sma-charges-2026"] == "missing"
+    assert found["first-discharge-2026"] == "missing"
 
 
 def test_a_failed_control_does_not_allow_missing_for_old_events() -> None:
@@ -238,7 +239,7 @@ def test_a_failed_control_does_not_allow_missing_for_old_events() -> None:
     p, _, _ = probe(fail_control)
     found = statuses(p.run("gdelt", load_case(CASE)))
     assert found["permit-2023"] == "unknown"
-    assert found["sma-charges-2026"] == "missing"
+    assert found["first-discharge-2026"] == "missing"
 
 
 def test_every_request_identifies_the_project_without_an_email() -> None:
@@ -259,7 +260,7 @@ def test_wikidata_reports_dates_at_their_precision() -> None:
     assert Candidate("2015-05-05", "Mina Los Bronces: Multa", url) in result.candidates
     assert result.errors == []
     assert statuses(result)["sma-sanction-2015"] == "dated_nearby"
-    assert statuses(result)["sma-charges-2026"] == "missing"
+    assert statuses(result)["first-discharge-2026"] == "missing"
 
 
 def entity_service(claims: dict[str, Any], extra: dict[str, Any] | None = None) -> Any:
@@ -315,7 +316,7 @@ def test_wikipedia_returns_pages_and_cited_links_without_dates_or_prose() -> Non
     assert "https://other.example/b" in urls
     assert all(c.date is None for c in result.candidates)
     assert PROSE not in repr(result)
-    assert statuses(result)["sma-charges-2026"] == "no_shared_link"
+    assert statuses(result)["first-discharge-2026"] == "no_shared_link"
 
 
 def test_mediawiki_requests_send_maxlag_and_retry_after_it() -> None:
@@ -431,7 +432,7 @@ def test_snifa_records_reachability_only() -> None:
 def test_match_states() -> None:
     case = load_case(CASE)
     near = Candidate("2015-05-07", "t", "https://news.example/n")
-    before = Candidate("2026-12-16", "t", "https://news.example/early")
+    before = Candidate("2026-11-24", "t", "https://news.example/early")
     cited = Candidate(None, "t", EVIDENCE_2024.replace("www.", "") + "?utm_medium=y")
     year = Candidate("2026", "t", "https://news.example/y")
     result = match_expected(case, [near, before, cited, year], lambda event: "missing")
@@ -439,8 +440,8 @@ def test_match_states() -> None:
     assert found["sma-sanction-2015"]["status"] == "dated_nearby"
     assert found["sma-sanction-2015"]["matches"] == [near.url]
     assert found["sma-charges-2024"]["status"] == "link"
-    assert found["sma-charges-2026"]["status"] == "missing"  # nothing before the event counts
-    assert (found["sma-sanction-2015"]["age"], found["sma-charges-2026"]["age"]) == (
+    assert found["first-discharge-2026"]["status"] == "missing"  # nothing before the event counts
+    assert (found["sma-sanction-2015"]["age"], found["first-discharge-2026"]["age"]) == (
         "old",
         "recent",
     )
@@ -448,7 +449,8 @@ def test_match_states() -> None:
 
 def test_the_number_of_matches_is_the_total() -> None:
     near = [Candidate("2015-05-06", "t", f"https://news.example/{n}") for n in range(15)]
-    found = match_expected(load_case(CASE), near, lambda event: "missing")[0]
+    result = match_expected(load_case(CASE), near, lambda event: "missing")
+    found = next(m for m in result if m["id"] == "sma-sanction-2015")
     assert (found["matches_total"], len(found["matches"])) == (15, 10)
 
 

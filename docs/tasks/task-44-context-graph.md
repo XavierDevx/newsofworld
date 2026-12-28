@@ -58,7 +58,7 @@ Reader size, estimated: 138 feeds × 20 items × about 500 bytes = 1.4 MB per re
 |---|---|---|
 | 2015-05-05 | The regulator (SMA) fines Anglo American Sur 7,361 UTA in total for several breaches, some over acid drainage, and orders the temporary, total closure of the Donoso waste dump | SMA records (SNIFA). Not the GDELT article search, which starts in 2017 |
 | 2023-04-17 | Ministers approve the Los Bronces Integrado expansion, reversing a rejection | GDELT, probably; the permit agency's site |
-| 2024-12 | SMA files four charges for alleged breaches of the mine's permit | SNIFA; GDELT, probably |
+| 2024-12-20 | SMA files four charges for alleged breaches of the mine's permit | SNIFA; GDELT, probably |
 | 2026-06-24 | Codelco and Anglo American close the Andina-Los Bronces joint plan | GDELT, probably; company statements |
 | 2026-11-25 | First discharge into the San Francisco stream | current press |
 | 2026-12-17 | SMA files three charges, one of the gravest class | current press, SNIFA |
@@ -229,24 +229,28 @@ def main(argv: list[str] | None = None) -> int         # python -m now.context F
 
 ### 4.2 Fixture data
 
-Use only what is here. Do not search, and do not add facts, figures or links. Write the lines in our own words in English and Spanish. Fill `actors` and `places` only with names that appear in the event's row. All evidence is `"search_summary"`; `as_of` is 2026-12-28. The dossier id is `los-bronces-2026` and its title "Los Bronces: discharges into the San Francisco stream".
+Revised on 2026-12-28 with what was read that day on the pages of E20, E21 and E22. Use only what is here. Do not search, and do not add facts, figures or links. Write the lines in our own words in English and Spanish. Fill `actors` and `places` only with names that appear in the event's row. `as_of` is 2026-12-28. Evidence is `"search_summary"` (not opened) except E20, E21 and E22, whose pages were opened on 2026-12-28. E23 did not load; the format has no value of its own for that, so it is `"search_summary"` too. Wikipedia is never evidence. The dossier id is `los-bronces-2026` and its title "Los Bronces: discharges into the San Francisco stream".
 
 | Event | Date | Status | List | Evidence |
 |---|---|---|---|---|
+| `rca-approval-2007`: CONAMA approves the Desarrollo Los Bronces project (RCA 3159/2007) | 2007-11-26 | official_act | chain | E21, E23 |
 | `sma-sanction-2015`: SMA fines Anglo American Sur a total of 7,361 UTA for several breaches, some over acid drainage, and orders the temporary, total closure of the Donoso waste dump | 2015-05-05 | official_act | chain | E1, E2 |
 | `permit-2023`: ministers approve Los Bronces Integrado, reversing the earlier rejection | 2023-04-17 | official_act | rejected: it concerns the mine's expansion; no source found links it to the discharges | E3 |
-| `sma-charges-2024`: SMA files four charges for alleged breaches of the mine's environmental permit | 2024-12 | official_act | chain | E4 |
+| `sma-charges-2024`: SMA files four charges, among them alleged failures to give a definitive solution to the acid drainage of the Donoso waste dump and to set up a system to return the captured acid water | 2024-12-20 | official_act | chain | E21, E20, E4 |
 | `joint-plan-2026`: Codelco and Anglo American close the agreement for a joint Andina-Los Bronces mine plan | 2026-06-24 | reported | rejected: it is about ownership and production; no source found links it to the discharges | E5 |
+| `dga-finding-2025`: a DGA inspection, after a complaint, found high copper, manganese and arsenic in part of the Mapocho and tributaries; its report suggests they could come from Anglo American's Pérez Caldera tailings dam, as Interferencia reported on 2025-11-07; the company said it had recorded no operational incident that could have affected quality | 2025-06-02 | reported | chain | E22 |
 | `first-discharge-2026`: an acid solution from Los Bronces reaches the San Francisco stream, which feeds the Mapocho, after a failure at the mine | 2026-11-25 | reported | chain | E6, E7 |
-| `sma-charges-2026`: SMA files three charges for the discharges and for allegedly reporting them late and incompletely | 2026-12-17 | official_act | chain | E8, E9 |
-| `stoppage-2026`: at the SMA's request, the environmental court authorises stopping the mine for 10 days | 2026-12-19 | official_act | chain | E10, E11 |
+| `sma-charges-2026`: SMA files three charges for the discharges and for allegedly reporting them late and incompletely | 2026-12-17 | official_act | now | E8, E9 |
+| `stoppage-2026`: at the SMA's request, the environmental court authorises stopping the mine for 10 days | 2026-12-19 | official_act | now | E10, E11 |
 | `cde-lawsuit-2026`: the State Defence Council sues for environmental damage and files a criminal complaint against managers | 2026-12-22 | official_act | now | E6, E12 |
 | `closure-2026`: the mining regulator (Sernageomin) orders a temporary closure until its safety demands are met | 2026-12-23 | official_act | now | E13 |
-| `ceo-questioned-2026`: the company's global chief executive arrives to testify as *imputado* (under investigation), a procedural status that implies no charge or finding | 2026-12-23 | reported | now | E14 |
+| `ceo-questioned-2026`: the company's global chief executive arrives to testify as *imputado* (under investigation), a procedural status that implies no charge or finding | 2026-12-23 | reported | rejected: a procedural step with no charge or finding; what happened holds at most four events | E14 |
 
 | Relation | Kind | Basis | What the line says |
 |---|---|---|---|
-| `sma-sanction-2015` → `sma-charges-2024` | precedent | inferred, E15 | the regulator acted again over problems reported as persisting at the same mine |
+| `rca-approval-2007` → `sma-charges-2024` | precedent | stated, E21 | the third charge alleges that extra infiltration measures this approval required at the Las Tórtolas tailings dam were not implemented |
+| `sma-sanction-2015` → `sma-charges-2024` | precedent | inferred, E21 and E15 | both concern acid drainage: the first 2024 charge is about the Donoso waste dump. The release does not mention the 2015 fine |
+| `dga-finding-2025` → `first-discharge-2026` | precedent | inferred | an earlier warning about the same river, concerning a different facility; nothing read connects it with the discharges |
 | `sma-charges-2024` → `sma-charges-2026` | precedent | stated, E16 | the company already used a compliance programme in the earlier case, so it cannot use one now |
 | `first-discharge-2026` → `sma-charges-2026` | cause | stated, E8 | the discharges are the subject of the charges |
 | `sma-charges-2026` → `stoppage-2026` | escalation | inferred | two days after the charges, the regulator obtained a stoppage |
@@ -259,12 +263,12 @@ Use only what is here. Do not search, and do not add facts, figures or links. Wr
 | Greenpeace Chile: asked for the harshest sanctions to be considered, including revoking the permit | yes | E18 |
 | Anglo American: asks the court to reject the precautionary measures and denies intent or fault | no | E19 |
 
-**Unconfirmed:** (1) the 2015 case is about drainage from a waste dump; no source read shows that it caused the 2026 discharges; (2) the exact day of the December 2024 charges; (3) the total volume discharged: published figures differ and cover different episodes; (4) whether the second discharge was on 27 or 29 November; (5) when the mine may reopen; (6) this dossier may omit later developments, including the company's own statements.
+**Unconfirmed:** (1) the 2015 case is about drainage from a waste dump; no source read shows that it caused the 2026 discharges; (2) whether the 2025 DGA finding, about another facility, has any connection with the 2026 discharges; (3) the exact day of the 2007 approval: the page cited for it did not load; (4) the total volume discharged: published figures differ and cover different episodes; (5) whether the second discharge was on 27 or 29 November; (6) when the mine may reopen; (7) this dossier may omit later developments, including the company's own statements.
 
 | Id | Publisher | URL |
 |---|---|---|
 | E1 | Diario Financiero | `https://www.df.cl/empresas/sma-multa-a-anglo-american-con-us-6-3-millones-y-minera-dice-haber` |
-| E2 | SMA statement (copy at Mining.com) | `https://www.mining.com/wp-content/uploads/2015/05/05-05-2015-comunicado-SMA-sanciona-a-Los-Bronces.docx` |
+| E2 | SMA (Mining.com) | `https://www.mining.com/wp-content/uploads/2015/05/05-05-2015-comunicado-SMA-sanciona-a-Los-Bronces.docx` |
 | E3 | Emol | `https://www.emol.com/noticias/Economia/2023/04/17/1092517/comite-ministros-aprueba-los-bronces.html` |
 | E4 | Business & Human Rights Resource Centre | `https://www.business-humanrights.org/en/latest-news/chile-environmental-regulator-filed-four-charges-against-los-bronces-for-noncompliance-with-environmental-permit` |
 | E5 | Codelco | `https://www.codelco.com/en/prensa/2026/anglo-american-y-codelco-completan-acuerdo-andina-los-bronces` |
@@ -282,14 +286,18 @@ Use only what is here. Do not search, and do not add facts, figures or links. Wr
 | E17 | The Clinic | `https://www.theclinic.cl/2026/12/19/gobierno-decreta-alerta-sanitaria-tras-nuevo-derrame-de-anglo-american-y-descarta-riesgo-inminente-de-racionamiento-de-agua/` |
 | E18 | Reporte Minero | `https://www.reporteminero.cl/noticia/noticias/2026/12/greenpeace-revocacion-permiso-ambiental-los-bronces-anglo-american` |
 | E19 | El Mostrador | `https://www.elmostrador.cl/noticias/pais/2026/12/23/anglo-american-pide-rechazar-cautelares-del-cde-y-descarta-culpa-o-dolo-por-dano-al-mapocho/` |
+| E20 | SMA (SNIFA) | `https://snifa.sma.gob.cl/Sancionatorio/Ficha/3981` |
+| E21 | SMA | `https://portal.sma.gob.cl/index.php/sma-formula-cuatro-cargos-en-contra-de-la-empresa-anglo-american-sur-s-a-titular-del-proyecto-minero-los-bronces-por-incumplimientos-a-sus-permisos-ambientales/` |
+| E22 | Interferencia | `https://interferencia.cl/articulos/informe-de-la-dga-sugiere-que-relave-de-anglo-american-contamino-el-rio-mapocho-y-sus` |
+| E23 | Tribunal Ambiental | `https://tribunalambiental.cl/sentencia-r-441-2024-desarrollo-los-bronces-sea-ruta-g-21-rca` |
 
 ### 4.3 Tests (write them first)
 
-- The fixture loads: 3 `now`, 5 `chain`, 2 `rejected`, `is_draft` true. No relation from `sma-sanction-2015` has kind `cause`.
+- The fixture loads: 4 `now`, 5 `chain`, 3 `rejected`, `is_draft` true. No relation from `sma-sanction-2015` has kind `cause`.
 - One failing case per check in 4.1, by changing a copy of the fixture in memory. Include: unknown evidence id; an event with no evidence; six chain events; a backward relation; a chain event with no path to `now`; `2024-13`; an extra `body` field; an `http://` link; `stated` without evidence; a two-event chain with nothing unconfirmed.
 - `2024-12` sorts and compares correctly against `2024-12-31` and `2025-01-01`.
 - Output in both languages: every chain event shows at least one link and its basis label; the draft notice, all unconfirmed items and the end line appear; rejected events do not.
-- Whole rendered lines, in both languages, for one current event, one chain row with a stated relation, one with an inferred relation, and one position.
+- Whole rendered lines, in both languages, for one current event, one chain row with a stated relation, one chain row with an inferred relation, and one position.
 - Each cap (`chain` at most 5, `now` 1 to 4) is tested on a dossier that is valid apart from that length, and the test matches the length error.
 - `main` returns 0 and prints; on an invalid file it returns 2 with a one-line error on stderr and no traceback.
 
@@ -308,7 +316,7 @@ The rest of the suite needs the local test Postgres (CI has it); report it as no
 ### 4.5 Accepted limits
 
 - **The dossier may be out of date or one-sided.** No linked source supports a later stop of the discharges, or the company's acceptance of the stoppage, so neither is written. The output says later developments may be missing, including the company's own statements.
-- **No link has been opened.** Wording rests on search summaries; the `sma-charges-2026`, 2015 and `ceo-questioned-2026` lines in particular need a person to read E1, E2, E8, E9 and E14. The E14 line says only that the chief executive arrived to testify, which is what its address supports.
+- **Most links have not been opened**, so the output stays a draft. Their wording rests on search summaries; the `sma-charges-2026`, 2015 and `ceo-questioned-2026` lines in particular need a person to read E1, E2, E8, E9 and E14. The E14 line says only that the chief executive arrived to testify, which is what its address supports. The day of the 2007 approval rests on no opened page.
 - **Basis "stated" is checked only as far as `checked` goes:** code cannot tell whether an opened page really states the relation. A person does that.
 - **Web addresses in text** are refused when they carry `://` or `www.`; a bare domain such as `example.com` passes, and some Markdown viewers may turn it into a link.
 - **`kind` has no "subject of":** the two relations from the first discharge keep `cause`, and their lines say the discharges are the subject of the charges and of the lawsuit.

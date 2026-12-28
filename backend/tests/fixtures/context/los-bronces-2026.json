@@ -119,9 +119,52 @@
       "url": "https://www.elmostrador.cl/noticias/pais/2026/12/23/anglo-american-pide-rechazar-cautelares-del-cde-y-descarta-culpa-o-dolo-por-dano-al-mapocho/",
       "publisher": "El Mostrador",
       "checked": "search_summary"
+    },
+    {
+      "id": "E20",
+      "url": "https://snifa.sma.gob.cl/Sancionatorio/Ficha/3981",
+      "publisher": "SMA (SNIFA)",
+      "checked": "opened"
+    },
+    {
+      "id": "E21",
+      "url": "https://portal.sma.gob.cl/index.php/sma-formula-cuatro-cargos-en-contra-de-la-empresa-anglo-american-sur-s-a-titular-del-proyecto-minero-los-bronces-por-incumplimientos-a-sus-permisos-ambientales/",
+      "publisher": "SMA",
+      "checked": "opened"
+    },
+    {
+      "id": "E22",
+      "url": "https://interferencia.cl/articulos/informe-de-la-dga-sugiere-que-relave-de-anglo-american-contamino-el-rio-mapocho-y-sus",
+      "publisher": "Interferencia",
+      "checked": "opened"
+    },
+    {
+      "id": "E23",
+      "url": "https://tribunalambiental.cl/sentencia-r-441-2024-desarrollo-los-bronces-sea-ruta-g-21-rca",
+      "publisher": "Tribunal Ambiental",
+      "checked": "search_summary"
     }
   ],
   "events": [
+    {
+      "id": "rca-approval-2007",
+      "date": "2007-11-26",
+      "line": {
+        "en": "CONAMA approves the Desarrollo Los Bronces project (RCA 3159/2007).",
+        "es": "CONAMA aprueba el proyecto Desarrollo Los Bronces (RCA 3159/2007)."
+      },
+      "status": "official_act",
+      "actors": [
+        "CONAMA"
+      ],
+      "places": [
+        "Los Bronces"
+      ],
+      "evidence": [
+        "E21",
+        "E23"
+      ]
+    },
     {
       "id": "sma-sanction-2015",
       "date": "2015-05-05",
@@ -160,17 +203,21 @@
     },
     {
       "id": "sma-charges-2024",
-      "date": "2024-12",
+      "date": "2024-12-20",
       "line": {
-        "en": "The SMA files four charges for alleged breaches of the mine's environmental permit.",
-        "es": "La SMA formula cuatro cargos por presuntos incumplimientos del permiso ambiental de la mina."
+        "en": "The SMA files four charges, among them alleged failures to give a definitive solution to acid drainage at the Donoso waste dump and to set up a system to return the captured acid water.",
+        "es": "La SMA formula cuatro cargos, entre ellos no haber dado presuntamente una solución definitiva al drenaje ácido del botadero Donoso ni un sistema para devolver las aguas ácidas captadas."
       },
       "status": "official_act",
       "actors": [
         "SMA"
       ],
-      "places": [],
+      "places": [
+        "Donoso"
+      ],
       "evidence": [
+        "E21",
+        "E20",
         "E4"
       ]
     },
@@ -192,6 +239,26 @@
       ],
       "evidence": [
         "E5"
+      ]
+    },
+    {
+      "id": "dga-finding-2025",
+      "date": "2025-06-02",
+      "line": {
+        "en": "A DGA report suggests high copper, manganese and arsenic in the Mapocho could come from Anglo American's Pérez Caldera tailings dam, Interferencia reports; the company says it recorded no operational incident affecting quality.",
+        "es": "Según Interferencia, un informe de la DGA sugiere que el alto cobre, manganeso y arsénico en el Mapocho podría venir del relave Pérez Caldera de Anglo American; la empresa dice no registrar incidentes operacionales que la afectaran."
+      },
+      "status": "reported",
+      "actors": [
+        "DGA",
+        "Anglo American"
+      ],
+      "places": [
+        "Mapocho",
+        "Pérez Caldera"
+      ],
+      "evidence": [
+        "E22"
       ]
     },
     {
@@ -296,28 +363,43 @@
     }
   ],
   "now": [
+    "sma-charges-2026",
+    "stoppage-2026",
     "cde-lawsuit-2026",
-    "closure-2026",
-    "ceo-questioned-2026"
+    "closure-2026"
   ],
   "chain": [
+    "rca-approval-2007",
     "sma-sanction-2015",
     "sma-charges-2024",
-    "first-discharge-2026",
-    "sma-charges-2026",
-    "stoppage-2026"
+    "dga-finding-2025",
+    "first-discharge-2026"
   ],
   "relations": [
+    {
+      "source": "rca-approval-2007",
+      "target": "sma-charges-2024",
+      "kind": "precedent",
+      "basis": "stated",
+      "line": {
+        "en": "The third charge alleges that extra infiltration measures this approval required at the Las Tórtolas tailings dam were not implemented.",
+        "es": "El tercer cargo denuncia que no se implementaron medidas adicionales contra infiltraciones que esta aprobación exigía en el relave Las Tórtolas."
+      },
+      "evidence": [
+        "E21"
+      ]
+    },
     {
       "source": "sma-sanction-2015",
       "target": "sma-charges-2024",
       "kind": "precedent",
       "basis": "inferred",
       "line": {
-        "en": "The regulator acted again over problems reported as persisting at the same mine.",
-        "es": "El regulador volvió a actuar por problemas que, según se informa, persistían en la misma mina."
+        "en": "Both concern acid drainage: the first 2024 charge is about the Donoso waste dump, which the regulator had ordered closed.",
+        "es": "Ambos tratan de drenaje ácido: el primer cargo de 2024 es sobre el botadero Donoso, cuya clausura el regulador había ordenado."
       },
       "evidence": [
+        "E21",
         "E15"
       ]
     },
@@ -333,6 +415,17 @@
       "evidence": [
         "E16"
       ]
+    },
+    {
+      "source": "dga-finding-2025",
+      "target": "first-discharge-2026",
+      "kind": "precedent",
+      "basis": "inferred",
+      "line": {
+        "en": "An earlier warning about the same river, concerning a different facility; nothing read connects it with the discharges.",
+        "es": "Una alerta anterior sobre el mismo río, por una instalación distinta; nada de lo leído la conecta con las descargas."
+      },
+      "evidence": []
     },
     {
       "source": "first-discharge-2026",
@@ -433,8 +526,12 @@
       "es": "El caso de 2015 trata del drenaje de un botadero; ninguna fuente leída muestra que causara las descargas de 2026."
     },
     {
-      "en": "The exact day of the December 2024 charges.",
-      "es": "El día exacto de los cargos de diciembre de 2024."
+      "en": "Whether the 2025 DGA finding, about another facility, has any connection with the 2026 discharges.",
+      "es": "Si el hallazgo de la DGA de 2025, sobre otra instalación, tiene alguna conexión con las descargas de 2026."
+    },
+    {
+      "en": "The exact day of the 2007 approval: the page cited for it did not load.",
+      "es": "El día exacto de la aprobación de 2007: la página citada para ello no cargó."
     },
     {
       "en": "The total volume discharged: published figures differ and cover different episodes.",
@@ -466,6 +563,13 @@
       "reason": {
         "en": "It is about ownership and production; no source found links it to the discharges.",
         "es": "Trata de propiedad y producción; ninguna fuente encontrada lo vincula con las descargas."
+      }
+    },
+    {
+      "event": "ceo-questioned-2026",
+      "reason": {
+        "en": "A procedural step with no charge or finding; left out because what happened holds at most four events.",
+        "es": "Un trámite procesal sin cargos ni culpabilidad establecida; queda fuera porque lo que pasó admite a lo más cuatro hechos."
       }
     }
   ]

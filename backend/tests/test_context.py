@@ -70,10 +70,15 @@ def reject(data: Data, event_id: str) -> None:
 
 
 def two_event_chain(data: Data) -> None:
-    for event_id in ("sma-sanction-2015", "sma-charges-2024", "first-discharge-2026"):
+    for event_id in ("rca-approval-2007", "sma-sanction-2015", "dga-finding-2025"):
         reject(data, event_id)
-    # E15 and E16 were cited only by the removed relations, E8 is also cited by the charges
-    data["evidence"] = [e for e in data["evidence"] if e["id"] not in ("E15", "E16")]
+    # E15 was cited only by a removed relation
+    data["evidence"].remove(evidence(data, "E15"))
+
+
+def same_day_relation(data: Data) -> None:
+    event(data, "stoppage-2026")["date"] = "2026-12-22"
+    data["relations"].append(link("stoppage-2026", "cde-lawsuit-2026"))
 
 
 # the fixture
@@ -81,10 +86,10 @@ def two_event_chain(data: Data) -> None:
 
 def test_fixture_loads() -> None:
     d = load_dossier(FIXTURE)
-    assert (len(d.now), len(d.chain), len(d.rejected)) == (3, 5, 2)
-    assert len(d.events) == 10
-    assert len(d.relations) == 6
-    assert len(d.evidence) == 19
+    assert (len(d.now), len(d.chain), len(d.rejected)) == (4, 5, 3)
+    assert len(d.events) == 12
+    assert len(d.relations) == 8
+    assert len(d.evidence) == 23
     assert is_draft(d)
     assert not [r for r in d.relations if r.source == "sma-sanction-2015" and r.kind == "cause"]
 
@@ -134,28 +139,28 @@ def short_chain_without_a_gap(data: Data) -> None:
 
 BAD: list[tuple[str, Callable[[Data], None], str]] = [
     # 1. ids and references
-    ("duplicate event id", lambda d: d["events"].append(dict(d["events"][0])), "sma-sanction-2015"),
+    ("duplicate event id", lambda d: d["events"].append(dict(d["events"][0])), "rca-approval-2007"),
     ("duplicate evidence id", lambda d: d["evidence"].append(dict(d["evidence"][0])), "E1"),
     ("unknown evidence id", on_event("permit-2023", "evidence", ["E3", "E99"]), "E99"),
     ("unknown evidence in position", lambda d: d["positions"][0]["evidence"].append("E98"), "E98"),
-    ("unknown event in list", lambda d: d["now"].append("ghost"), "ghost"),
+    ("unknown event in list", lambda d: d["rejected"].append({"event": "ghost", "reason": {"en": "a", "es": "b"}}), "ghost"),
     ("unknown event in relation", lambda d: d["relations"].append(link("ghost", "closure-2026")), "ghost"),
     ("unused evidence", lambda d: d["evidence"].append({**d["evidence"][0], "id": "E77"}), "E77"),
     ("event with no evidence", on_event("permit-2023", "evidence", []), "permit-2023"),
     ("event with four pieces of evidence", on_event("permit-2023", "evidence", ["E1", "E2", "E3", "E4"]), "permit-2023"),
     ("position with no evidence", lambda d: d["positions"][0].update(evidence=[]), "Chilean government"),
     # 2. each event in exactly one list
-    ("event in two lists", lambda d: d["now"].insert(0, "stoppage-2026"), "stoppage-2026"),
-    ("event listed twice", lambda d: d["now"].append("ceo-questioned-2026"), "ceo-questioned-2026"),
+    ("event in two lists", lambda d: d["rejected"].append({**d["rejected"][0], "event": "first-discharge-2026"}), "first-discharge-2026"),
+    ("event listed twice", lambda d: d["rejected"].append({**d["rejected"][0], "event": "closure-2026"}), "closure-2026"),
     ("event in no list", lambda d: d["rejected"].pop(0), "permit-2023"),
     # 3. dates
-    ("chain not before now", on_event("stoppage-2026", "date", "2026-12-22"), "stoppage-2026"),
+    ("chain not before now", on_event("first-discharge-2026", "date", "2026-12-17"), "first-discharge-2026"),
     ("chain out of date order", lambda d: d["chain"].reverse(), "chain"),
     ("now out of date order", lambda d: d["now"].reverse(), "now"),
     ("event after as_of", on_event("joint-plan-2026", "date", "2027-01-01"), "joint-plan-2026"),
     # 4. relations
     ("backward relation", lambda d: d["relations"].append(link("closure-2026", "stoppage-2026")), "closure-2026"),
-    ("same-day relation", lambda d: d["relations"].append(link("closure-2026", "ceo-questioned-2026")), "closure-2026"),
+    ("same-day relation", same_day_relation, "go forward"),
     ("relation to a rejected event", lambda d: d["relations"].append(link("permit-2023", "closure-2026")), "permit-2023"),
     ("repeated relation", lambda d: d["relations"].append(link("stoppage-2026", "closure-2026")), "stoppage-2026"),
     # 5. the chain leads to what happened
@@ -231,25 +236,18 @@ def test_invalid_dossier_is_refused(
 def test_at_most_five_chain_events(tmp_path: Path) -> None:
     data = raw()
     data["rejected"] = [r for r in data["rejected"] if r["event"] != "joint-plan-2026"]
-    data["chain"].insert(2, "joint-plan-2026")
+    data["chain"].insert(4, "joint-plan-2026")
     data["relations"].append(link("joint-plan-2026", "cde-lawsuit-2026"))
     with pytest.raises(ValueError, match="chain.*at most 5"):
         load_dossier(write(tmp_path, data))
-    reject(data, "first-discharge-2026")
-    data["evidence"].remove(evidence(data, "E6"))
-    event(data, "cde-lawsuit-2026")["evidence"] = ["E12"]
-    data["evidence"].append(
-        {"id": "E6", "url": "https://x.example/a", "publisher": "X", "checked": "opened"}
-    )
-    event(data, "first-discharge-2026")["evidence"] = ["E6", "E7"]
+    reject(data, "dga-finding-2025")
     assert len(load_dossier(write(tmp_path, data)).chain) == 5
 
 
 def test_at_most_four_current_events(tmp_path: Path) -> None:
     data = raw()
-    for extra in ("extra-1", "extra-2"):
-        data["events"].append({**event(data, "closure-2026"), "id": extra, "date": "2026-12-24"})
-        data["now"].append(extra)
+    data["events"].append({**event(data, "closure-2026"), "id": "extra", "date": "2026-12-24"})
+    data["now"].append("extra")
     with pytest.raises(ValueError, match="now.*at most 4"):
         load_dossier(write(tmp_path, data))
     data["events"].pop()
@@ -288,12 +286,13 @@ def test_a_month_date_lasts_the_whole_month(tmp_path: Path, start: str, ok: bool
     data = raw()
     data["now"] = ["closure-2026"]
     data["chain"] = ["sma-charges-2024"]
+    event(data, "sma-charges-2024")["date"] = "2024-12"
     data["events"] = [event(data, "sma-charges-2024"), event(data, "closure-2026")]
     event(data, "closure-2026")["date"] = start
     data["relations"] = [link("sma-charges-2024", "closure-2026")]
     data["positions"] = []
     data["rejected"] = []
-    data["evidence"] = [e for e in data["evidence"] if e["id"] in ("E4", "E13")]
+    data["evidence"] = [e for e in data["evidence"] if e["id"] in ("E4", "E13", "E20", "E21")]
     if ok:
         load_dossier(write(tmp_path, data))
     else:
@@ -328,7 +327,7 @@ LABELS = {
         "end": "End of the road",
         "positions": "## Positions",
         "unconfirmed": "## Unconfirmed",
-        "basis": ("inferred", "stated, per a search summary"),
+        "basis": ("inferred", "stated, per a search summary", "stated by the source"),
         "uncited": "No linked source supports these notes.",
         "none": "No supported antecedent was found.",
     },
@@ -339,7 +338,11 @@ LABELS = {
         "end": "Fin del camino",
         "positions": "## Posturas",
         "unconfirmed": "## Sin confirmar",
-        "basis": ("inferido", "lo dice la fuente, según un resumen de búsqueda"),
+        "basis": (
+            "inferido",
+            "lo dice la fuente, según un resumen de búsqueda",
+            "lo dice la fuente",
+        ),
         "uncited": "Ningún enlace respalda estas notas.",
         "none": "No se encontró ningún antecedente respaldado.",
     },
@@ -401,31 +404,38 @@ def test_output(lang: str) -> None:
 
 
 E4 = "https://www.business-humanrights.org/en/latest-news/chile-environmental-regulator-filed-four-charges-against-los-bronces-for-noncompliance-with-environmental-permit"
-E10 = "https://forbes.cl/sostenibilidad/2026-12-19/justicia-ordena-paralizacion-de-10-dias-a-mina-los-bronces-de-anglo-american-por-contaminacion-del-rio-mapocho/"
-E11 = "https://elmostrador.cl/noticias/pais/2026/12/19/anglo-american-no-logra-frenar-derrames-al-mapocho-sma-ordena-paralizar-los-bronces-por-10-dias"
 E13 = "https://www.latercera.com/nacional/noticia/sernageomin-ordena-clausura-temporal-de-los-bronces-hasta-que-cumpla-exigencias-solicitadas/"
 E16 = "https://www.reporteminero.cl/noticia/noticias/2026/12/sma-formula-cargos-los-bronces-arriesga-13-8-millones"
 E19 = "https://www.elmostrador.cl/noticias/pais/2026/12/23/anglo-american-pide-rechazar-cautelares-del-cde-y-descarta-culpa-o-dolo-por-dano-al-mapocho/"
+E20 = "https://snifa.sma.gob.cl/Sancionatorio/Ficha/3981"
+E21 = "https://portal.sma.gob.cl/index.php/sma-formula-cuatro-cargos-en-contra-de-la-empresa-anglo-american-sur-s-a-titular-del-proyecto-minero-los-bronces-por-incumplimientos-a-sus-permisos-ambientales/"
+E22 = "https://interferencia.cl/articulos/informe-de-la-dga-sugiere-que-relave-de-anglo-american-contamino-el-rio-mapocho-y-sus"
 
 EXACT = {
     "en": [
         # a current event
         (
-            "- **B.** 2026-12-23 (official act): The mining regulator, Sernageomin, orders a temporary "
+            "- **D.** 2026-12-23 (official act): The mining regulator, Sernageomin, orders a temporary "
             f"closure until its safety demands are met. [La Tercera]({E13})"
         ),
         # a chain row with a stated relation
         (
-            "| 2 | 2024-12 | The SMA files four charges for alleged breaches of the mine's "
-            "environmental permit. (official act) | → 4: precedent (stated, per a search summary): "
-            "The company already used a compliance programme in the earlier case, so it cannot use "
-            f"one now. [Reporte Minero]({E16}) | [Business & Human Rights Resource Centre]({E4}) |"
+            "| 3 | 2024-12-20 | The SMA files four charges, among them alleged failures to give a "
+            "definitive solution to acid drainage at the Donoso waste dump and to set up a system to "
+            "return the captured acid water. (official act) | → A: precedent (stated, per a search "
+            "summary): The company already used a compliance programme in the earlier case, so it "
+            f"cannot use one now. [Reporte Minero]({E16}) | [SMA]({E21}), [SMA (SNIFA)]({E20}), "
+            f"[Business & Human Rights Resource Centre]({E4}) |"
         ),
         # a chain row with an inferred relation
         (
-            "| 5 | 2026-12-19 | At the SMA's request, the environmental court authorises stopping the "
-            "mine for 10 days. (official act) | → B: escalation (inferred): A second authority added "
-            f"its own temporary closure. | [Forbes Chile]({E10}), [El Mostrador]({E11}) |"
+            "| 4 | 2025-06-02 | A DGA report suggests high copper, manganese and arsenic in the "
+            "Mapocho could come from Anglo American's Pérez Caldera tailings dam, Interferencia "
+            "reports; the company says it recorded no operational incident affecting quality. "
+            "(reported) "
+            "| → 5: precedent (inferred): An earlier warning about the same river, concerning a "
+            "different facility; nothing read connects it with the discharges. "
+            f"| [Interferencia]({E22}) |"
         ),
         # a position
         (
@@ -435,20 +445,24 @@ EXACT = {
     ],
     "es": [
         (
-            "- **B.** 2026-12-23 (acto oficial): Sernageomin ordena la clausura temporal hasta que se "
+            "- **D.** 2026-12-23 (acto oficial): Sernageomin ordena la clausura temporal hasta que se "
             f"cumplan sus exigencias de seguridad. [La Tercera]({E13})"
         ),
         (
-            "| 2 | 2024-12 | La SMA formula cuatro cargos por presuntos incumplimientos del permiso "
-            "ambiental de la mina. (acto oficial) | → 4: precedente (lo dice la fuente, según un "
-            "resumen de búsqueda): La empresa ya usó un programa de cumplimiento en el caso anterior, "
-            f"así que ahora no puede usar otro. [Reporte Minero]({E16}) "
-            f"| [Business & Human Rights Resource Centre]({E4}) |"
+            "| 3 | 2024-12-20 | La SMA formula cuatro cargos, entre ellos no haber dado "
+            "presuntamente una solución definitiva al drenaje ácido del botadero Donoso ni un sistema "
+            "para devolver las aguas ácidas captadas. (acto oficial) | → A: precedente (lo dice la "
+            "fuente, según un resumen de búsqueda): La empresa ya usó un programa de cumplimiento en "
+            f"el caso anterior, así que ahora no puede usar otro. [Reporte Minero]({E16}) "
+            f"| [SMA]({E21}), [SMA (SNIFA)]({E20}), [Business & Human Rights Resource Centre]({E4}) |"
         ),
         (
-            "| 5 | 2026-12-19 | A pedido de la SMA, el tribunal ambiental autoriza paralizar la mina "
-            "por 10 días. (acto oficial) | → B: escalada (inferido): Una segunda autoridad sumó su "
-            f"propia clausura temporal. | [Forbes Chile]({E10}), [El Mostrador]({E11}) |"
+            "| 4 | 2025-06-02 | Según Interferencia, un informe de la DGA sugiere que el alto cobre, "
+            "manganeso y arsénico en el Mapocho podría venir del relave Pérez Caldera de Anglo "
+            "American; la empresa dice no registrar incidentes operacionales que la afectaran. "
+            "(reportado) | → 5: "
+            "precedente (inferido): Una alerta anterior sobre el mismo río, por una instalación "
+            f"distinta; nada de lo leído la conecta con las descargas. | [Interferencia]({E22}) |"
         ),
         (
             "- **Anglo American:** Pide al tribunal rechazar las medidas cautelares y niega dolo o "
@@ -479,10 +493,10 @@ def test_stated_by_the_source_needs_an_opened_link(
     data = raw()
     evidence(data, "E16")["checked"] = "opened"
     text = render_markdown(load_dossier(write(tmp_path, data)), "en" if lang == "en" else "es")
-    row_2024 = rows(text)[1]
+    row_2024 = rows(text)[2]
     assert label in row_2024
     assert other not in row_2024
-    assert other in rows(text)[2]
+    assert other in rows(text)[4]
 
 
 def test_positions_are_named_in_the_output_language() -> None:
