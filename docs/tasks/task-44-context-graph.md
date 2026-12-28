@@ -168,6 +168,8 @@ No source matched an expected event, and **GDELT is still untested**: run it aga
 
 **Not verified:** GDELT's response shape, date behaviour and `sourcelang:` values (only its 429 text was seen); `extlinks` continuation; es.wikipedia; anything inside SNIFA.
 
+**Read with the Wikipedia result (2026-12-28).** "No shared link" does not mean no coverage. Spanish Wikipedia has an article on the case ("Contaminación del río Mapocho de 2026") and one on the mine ("Mina Los Bronces"); their reference lists include SMA releases on the four charges of 2024 and the charges of 2026, SNIFA case pages and environmental court rulings, under other URLs than the dossier's. The article text was not read (the API rate-limited this shared address), so whether it narrates those antecedents, or the 2015 fine, is unknown. Exact link matching understates this source.
+
 ## 4. First slice (Sonnet implements, Haiku verifies)
 
 **Goal:** prove that the format can hold the Anglo American case honestly, and give Javier something to read. No network, no database, no LLM, no new dependency, no change to existing modules.
