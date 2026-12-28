@@ -111,6 +111,50 @@ A plain reader loses the grouping of stories, the "distinct sources" count and t
 
 Phase 4 does not depend on 2 or 3 and can go first. Phases 4 to 6 touch the registry, data policy or the public API, so each needs its own document and an independent review. Until phase 3 passes, a dossier is made the way the Cuba sample was: an assistant researches when asked, a person checks, a pull request records it.
 
+### 3.1 Source test (phase 2, first half): how to run it
+
+`now/context_probe.py` runs where the sources are reachable (not on the build machine). No database, no key, no new dependency.
+
+```sh
+cd backend
+.venv/bin/python -m now.context_probe tests/fixtures/context/los-bronces-2026.case.json --out ~/probe
+# one source only: --source gdelt | wikidata | wikipedia | snifa (repeatable)
+```
+
+A case file has an id, search terms in `es` and `en`, a date range and, optionally, a dossier whose chain gives the expected antecedents. Each source writes `<case>-<source>.json` and `.md`: candidates (date, title, URL), a status per expected event, and errors. The reports hold third-party headlines: **do not commit them**.
+
+Expected events are the dossier's chain (reported as older or recent: older means more than 12 months before the end of the range) plus its dated rejected events, listed apart as retrieval checks.
+
+| Status | Meaning |
+|---|---|
+| `link` | a candidate is one of the event's evidence links. The link may be a later article that recalls the event |
+| `dated_nearby` | candidates are dated from the event to 3 days after it: a person must read them; this is **not** a find. The total is shown; at most 10 links are listed |
+| `missing` | neither, the source covers the date and every request that could have held it worked (GDELT, Wikidata) |
+| `out_of_coverage` | GDELT: the event is before 2017, outside the case range, or older than 3 months when the archive is not searchable |
+| `undated` | Wikidata: nothing matched, but some items or significant events have no date and could be it |
+| `no_shared_link` | Wikipedia: no cited link is one of the evidence links, among the pages and links read |
+| `unknown` | neither, and the search was incomplete for this event |
+| `not_checked` | SNIFA |
+
+- **GDELT:** first a control query (`Chile`, April to June 2017); if it comes back empty, "archive not searchable" is recorded and only the last 92 days are asked. Then one request per calendar quarter and source language (spanish, english) from 2017-01-01, newest first: 81 requests for Los Bronces, 5.5 s apart, about 8 minutes without retries. Both use the English terms. Completeness is judged per event, from the quarters that cover its date to 3 days after. Its date is the day it saw the article, not the day of the event. The report carries the citation and link to <https://www.gdeltproject.org/>.
+- **Wikipedia:** pages found and the links they cite. No event dates, so it can only match by link. A search or link list that goes on past the limit is listed as cut.
+- **Wikidata:** items found by name, their own dates and their "significant event" statements; deprecated statements are skipped. A continued search counts as incomplete.
+- **SNIFA:** one request for the home page: whether it answered, the status and content type, the host of a redirect, or whether DNS, TLS or the network failed. Its interface and reuse terms are unknown.
+- **Failures:** network errors, 429, 5xx and MediaWiki `maxlag` (`maxlag=5` is sent) are tried 3 times, waiting `Retry-After` or at least 60 s (GDELT) or 5 s; a wait above 300 s is not made. Four such requests in a row and the source is given up. Other errors are recorded and the source goes on. Empty bodies are listed apart. A bad record is skipped and counted.
+- `--out` inside the repository is refused.
+
+**Accepted limits:**
+
+- `missing` from GDELT means "not in what the query returned": each request is capped at 250 and sorted by relevance, the terms are fixed, and machine translation may spell them differently. A quarter that hits the cap makes its events `unknown`.
+- The control query shows that one old quarter answers, not that the whole archive does.
+- `dated_nearby` cannot tell whether an article is about the event.
+- Matching by link misses the same story under another address.
+- A Wikidata event recorded under an item the terms do not find, or a Wikipedia article they do not find, is not seen.
+- Wikipedia's `no_shared_link` holds only for what was read; see the list of cut searches.
+- A SNIFA answer says nothing about what SNIFA holds.
+
+**Not verified:** nothing was run against the real services. Request parameters and response shapes come from the public API documentation as remembered, the 2017 start and 3-month window of GDELT from the review, and the tests use invented responses. To check on the first real run: how GDELT answers and words its errors; the `sourcelang:` values; its `title` and `seendate` fields; `search-continue` and `extlinks` continuation; whether any service rejects the User-Agent.
+
 ## 4. First slice (Sonnet implements, Haiku verifies)
 
 **Goal:** prove that the format can hold the Anglo American case honestly, and give Javier something to read. No network, no database, no LLM, no new dependency, no change to existing modules.
