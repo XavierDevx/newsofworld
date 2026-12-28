@@ -21,7 +21,8 @@ from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
+from urllib.request import getproxies, proxy_bypass
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -47,6 +48,14 @@ SOURCES = ("gdelt", "wikidata", "wikipedia", "snifa")
 GDELT_API = "https://api.gdeltproject.org/api/v2/doc/doc"
 WIKIDATA_API = "https://www.wikidata.org/w/api.php"
 SNIFA_URL = "https://snifa.sma.gob.cl/"
+# the only hosts this tool asks: constants, never taken from a response or a case file
+PROBE_HOSTS = (
+    "api.gdeltproject.org",
+    "www.wikidata.org",
+    "es.wikipedia.org",
+    "en.wikipedia.org",
+    "snifa.sma.gob.cl",
+)
 GDELT_INTERVAL_S = 5.5  # the service asks for at most one request every 5 seconds
 OTHER_INTERVAL_S = 1.0
 GDELT_MAX_RECORDS = 250
@@ -57,8 +66,10 @@ MAX_FAILURES = 4  # network, 429 or 5xx failures in a row before a source is giv
 RETRIES = 2
 GDELT_BACKOFF_S = 60.0
 OTHER_BACKOFF_S = 5.0
+RATE_LIMIT_BACKOFF_S = (30.0, 90.0)  # a 429 that does not say how long to wait
 MAX_WAIT_S = 300.0  # a longer Retry-After is not waited for
 MAXLAG_S = "5"  # MediaWiki etiquette: refuse the request while the replicas lag
+BUSY_CODES = ("maxlag", "cirrussearch-too-busy-error")  # MediaWiki: try again later
 # the article search is said to reach back to 2017 and to take about 3 months per query
 GDELT_FIRST_DAY = dt.date(2017, 1, 1)
 GDELT_RECENT = dt.timedelta(days=92)
@@ -187,10 +198,12 @@ class SourceError(Exception):
         retry_after: float | None = None,
         empty: bool = False,
         failure: str = "network",
+        rate_limited: bool = False,
     ) -> None:
         super().__init__(message)
         self.transient, self.retry_after = transient, retry_after
         self.empty, self.failure = empty, failure
+        self.rate_limited = rate_limited
 
 
 @dataclass(frozen=True)
@@ -256,6 +269,19 @@ def _is_tls(exc: BaseException | None) -> bool:
     return False
 
 
+def _resolved_by_proxy(url: str) -> bool:
+    """True for one of the probe's own hosts over https when a proxy takes the request: the
+    proxy resolves the name, so there may be no local DNS to check it against."""
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    return (
+        parts.scheme == "https"
+        and host in PROBE_HOSTS
+        and "https" in getproxies()
+        and not proxy_bypass(host)
+    )
+
+
 class Probe:
     def __init__(
         self,
@@ -274,13 +300,16 @@ class Probe:
     def _get(self, url: str, params: dict[str, str]) -> _Response:
         """One rate-limited GET, public addresses only, no redirects, bounded body."""
         limiter = self._gdelt if url == GDELT_API else self._other
+        local_check = not _resolved_by_proxy(url)
+        if local_check:
+            try:
+                # asked first so that a name that does not resolve is not reported as blocked
+                netguard.getaddrinfo(httpx.URL(url).host)
+            except (socket.gaierror, UnicodeError) as exc:
+                raise SourceError("DNS failure", transient=True, failure="dns") from exc
         try:
-            # asked first so that a name that does not resolve is not reported as a blocked one
-            netguard.getaddrinfo(httpx.URL(url).host)
-        except (socket.gaierror, UnicodeError) as exc:
-            raise SourceError("DNS failure", transient=True, failure="dns") from exc
-        try:
-            assert_public_url(url)
+            if local_check:
+                assert_public_url(url)
             self.sent += 1
             with (
                 limiter.slot(url),
@@ -309,6 +338,12 @@ class Probe:
             raise SourceError("timeout", transient=True) from exc
         except BodyUndecodable as exc:
             raise SourceError("response body could not be decoded") from exc
+        except httpx.ProxyError as exc:
+            # a refusal by the network policy is final; anything else the proxy says is retried
+            code = str(exc)[:3]
+            if code in ("403", "407"):
+                raise SourceError(f"refused by the proxy: {code}", failure="proxy") from exc
+            raise SourceError("ProxyError", transient=True, failure="proxy") from exc
         except httpx.TransportError as exc:
             failure = "tls" if _is_tls(exc) else "network"
             raise SourceError(type(exc).__name__, transient=True, failure=failure) from exc
@@ -332,12 +367,21 @@ class Probe:
             text = response.body.decode("utf-8", errors="replace").strip()
             note = _text(text.split("\n")[0])[:120]
         suffix = f": {note}" if note else ""
-        transient = status == 429 or status >= 500 or code == "maxlag"
+        transient = status == 429 or status >= 500 or code in BUSY_CODES
+        limited = status == 429
         if code:
-            raise SourceError(f"API error: {code}", transient=transient, retry_after=retry_after)
+            raise SourceError(
+                f"API error: {code}",
+                transient=transient,
+                retry_after=retry_after,
+                rate_limited=limited,
+            )
         if status != 200:
             raise SourceError(
-                f"HTTP {status}{suffix}", transient=transient, retry_after=retry_after
+                f"HTTP {status}{suffix}",
+                transient=transient,
+                retry_after=retry_after,
+                rate_limited=limited,
             )
         if not response.body.strip():
             raise SourceError("empty body", empty=True)
@@ -355,7 +399,12 @@ class Probe:
             try:
                 return self._parse(url, self._get(url, params))
             except SourceError as exc:
-                wait = max(exc.retry_after or 0.0, base)
+                if exc.retry_after is not None:
+                    wait = max(exc.retry_after, OTHER_BACKOFF_S)
+                elif exc.rate_limited:
+                    wait = RATE_LIMIT_BACKOFF_S[min(attempt, 1)]
+                else:
+                    wait = base
                 if not exc.transient or attempt == RETRIES or wait > MAX_WAIT_S:
                     raise
                 self._sleep(wait)

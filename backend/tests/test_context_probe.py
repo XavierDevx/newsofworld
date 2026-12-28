@@ -14,10 +14,12 @@ import pytest
 
 from now import netguard
 from now.context_probe import (
+    PROBE_HOSTS,
     SOURCES,
     USER_AGENT,
     Candidate,
     Probe,
+    SourceError,
     load_case,
     main,
     match_expected,
@@ -36,6 +38,8 @@ OLD = {"url": "https://news.example/control", "title": "c", "seendate": "2017050
 
 @pytest.fixture(autouse=True)
 def public_dns(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy", "ALL_PROXY", "all_proxy"):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(netguard, "getaddrinfo", lambda host: [(2, 1, 6, "", ("93.184.216.34", 0))])
 
 
@@ -335,13 +339,84 @@ def test_mediawiki_requests_send_maxlag_and_retry_after_it() -> None:
     assert result.requests == len(seen)
 
 
-@pytest.mark.parametrize(("header", "wait"), [({"retry-after": "120"}, 120), ({}, 60)])
-def test_gdelt_retries_twice_and_waits(header: dict[str, str], wait: int) -> None:
-    p, clock, seen = probe(lambda r: httpx.Response(429, headers=header, text="slow"))
+def waits(clock: Any) -> list[float]:
+    """Time between the first three requests, which are the attempts of one query."""
+    times = [t for _, t in clock.sent[:3]]
+    return [b - a for a, b in itertools.pairwise(times)]
+
+
+def test_gdelt_429_without_retry_after_waits_30_then_90_seconds() -> None:
+    p, clock, seen = probe(lambda r: httpx.Response(429, text="slow"))
     p.run("gdelt", load_case(CASE))
     assert str(seen[0].url) == str(seen[2].url)
     assert str(seen[2].url) != str(seen[3].url)
-    assert clock.sent[1][1] - clock.sent[0][1] >= wait
+    assert waits(clock) == [30, 90]
+
+
+@pytest.mark.parametrize("header", [40, 120])
+def test_retry_after_is_honoured(header: int) -> None:
+    p, clock, _ = probe(lambda r: httpx.Response(429, headers={"retry-after": str(header)}))
+    p.run("wikipedia", load_case(CASE))
+    assert waits(clock) == [header, header]
+
+
+def no_local_dns(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(host: str) -> Any:
+        raise socket.gaierror("no local resolver")
+
+    monkeypatch.setattr(netguard, "getaddrinfo", fail)
+
+
+def test_behind_an_https_proxy_the_constant_hosts_skip_the_local_dns_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    no_local_dns(monkeypatch)
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:1")
+    p, _, seen = probe()
+    case = load_case(CASE)
+    for source in SOURCES:
+        assert p.run(source, case).errors == []
+    assert {r.url.host for r in seen} == set(PROBE_HOSTS)
+
+
+def test_a_host_excluded_from_the_proxy_keeps_the_local_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    no_local_dns(monkeypatch)
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:1")
+    monkeypatch.setenv("NO_PROXY", "snifa.sma.gob.cl")
+    p, _, seen = probe()
+    assert p.run("snifa", load_case(CASE)).reachability == {"reached": False, "failure": "dns"}
+    assert seen == []
+
+
+@pytest.mark.parametrize("url", ["https://other.example/x", "http://www.wikidata.org/w/api.php"])
+def test_the_proxy_does_not_exempt_other_urls(monkeypatch: pytest.MonkeyPatch, url: str) -> None:
+    no_local_dns(monkeypatch)
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:1")
+    p, _, seen = probe()
+    with pytest.raises(SourceError, match="DNS failure"):
+        p._get(url, {})
+    assert seen == []
+
+
+def test_a_busy_wikimedia_search_is_retried() -> None:
+    busy = {"error": {"code": "cirrussearch-too-busy-error"}}
+    p, _, seen = probe(lambda r: httpx.Response(200, json=busy))
+    p.run("wikidata", load_case(CASE))
+    assert str(seen[0].url) == str(seen[2].url)
+
+
+def test_a_proxy_refusal_is_not_retried() -> None:
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ProxyError("403 Forbidden", request=request)
+
+    p, _, seen = probe(refuse)
+    result = p.run("snifa", load_case(CASE))
+    assert result.reachability == {"reached": False, "failure": "proxy"}
+    result = p.run("wikidata", load_case(CASE))
+    assert result.errors[0]["error"] == "refused by the proxy: 403"
+    assert len(seen) == 5  # one per request
 
 
 def test_snifa_records_reachability_only() -> None:

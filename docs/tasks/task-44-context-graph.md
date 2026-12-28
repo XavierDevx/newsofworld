@@ -140,8 +140,9 @@ Expected events are the dossier's chain (reported as older or recent: older mean
 - **Wikipedia:** pages found and the links they cite. No event dates, so it can only match by link. A search or link list that goes on past the limit is listed as cut.
 - **Wikidata:** items found by name, their own dates and their "significant event" statements; deprecated statements are skipped. A continued search counts as incomplete.
 - **SNIFA:** one request for the home page: whether it answered, the status and content type, the host of a redirect, or whether DNS, TLS or the network failed. Its interface and reuse terms are unknown.
-- **Failures:** network errors, 429, 5xx and MediaWiki `maxlag` (`maxlag=5` is sent) are tried 3 times, waiting `Retry-After` or at least 60 s (GDELT) or 5 s; a wait above 300 s is not made. Four such requests in a row and the source is given up. Other errors are recorded and the source goes on. Empty bodies are listed apart. A bad record is skipped and counted.
+- **Failures:** network errors, 429, 5xx, a busy MediaWiki search and MediaWiki `maxlag` (`maxlag=5` is sent) are tried 3 times, waiting `Retry-After` (at least 5 s); without it, 30 s then 90 s after a 429, and 60 s (GDELT) or 5 s after the rest. A wait above 300 s is not made. A 403 or 407 from an HTTPS proxy is not retried. Four such requests in a row and the source is given up. Other errors are recorded and the source goes on. Empty bodies are listed apart. A bad record is skipped and counted.
 - `--out` inside the repository is refused.
+- Behind an HTTPS proxy the local DNS check is skipped for the five hosts above only, over https: the proxy resolves them. Every other URL, and every other user of `netguard`, is checked as before.
 
 **Accepted limits:**
 
@@ -153,7 +154,19 @@ Expected events are the dossier's chain (reported as older or recent: older mean
 - Wikipedia's `no_shared_link` holds only for what was read; see the list of cut searches.
 - A SNIFA answer says nothing about what SNIFA holds.
 
-**Not verified:** nothing was run against the real services. Request parameters and response shapes come from the public API documentation as remembered, the 2017 start and 3-month window of GDELT from the review, and the tests use invented responses. To check on the first real run: how GDELT answers and words its errors; the `sourcelang:` values; its `title` and `seendate` fields; `search-continue` and `extlinks` continuation; whether any service rejects the User-Agent.
+**First real run (2026-12-28, from a cloud machine behind a shared-address proxy), Los Bronces:**
+
+| Source | What it returned | Expected events (5 chain, 2 rejected) |
+|---|---|---|
+| Wikidata | 6 items for the mine and namesakes, none with a date | all `undated`, 0 matches |
+| Wikipedia, en only | 467 candidates (pages and cited links), both searches cut at 10 | all `no_shared_link` |
+| Wikipedia, es | not asked: the host is not allowed on this machine | not measured |
+| SNIFA | home page answered 200, `text/html` | `not_checked` |
+| GDELT | nothing: 429 and connection errors, given up after 4 requests, twice | 2015 `out_of_coverage`, the rest `unknown` |
+
+No source matched an expected event, and **GDELT is still untested**: run it again from an address that is not shared. A Wikipedia search also failed at times with 429 or "search too busy" before a clean run.
+
+**Not verified:** GDELT's response shape, date behaviour and `sourcelang:` values (only its 429 text was seen); `extlinks` continuation; es.wikipedia; anything inside SNIFA.
 
 ## 4. First slice (Sonnet implements, Haiku verifies)
 
