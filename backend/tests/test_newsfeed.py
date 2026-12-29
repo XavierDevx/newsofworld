@@ -80,7 +80,9 @@ def test_hostile_feed_content_is_cleaned() -> None:
 
 
 def test_latest_caps_a_busy_source_in_the_first_thirty() -> None:
-    busy = [item(f"https://busy.example/{n}", NOW - timedelta(minutes=n), "busy") for n in range(50)]
+    busy = [
+        item(f"https://busy.example/{n}", NOW - timedelta(minutes=n), "busy") for n in range(50)
+    ]
     others = [
         item(f"https://s{n}.example/1", NOW - timedelta(hours=2, minutes=n), f"s{n}")
         for n in range(40)
