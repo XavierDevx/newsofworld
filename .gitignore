@@ -15,3 +15,4 @@ eval/clustering_labeled.csv
 .env.local
 frontend/public/news/
 frontend/public/sources.json
+.wrangler/
