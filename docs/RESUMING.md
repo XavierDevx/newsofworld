@@ -29,6 +29,13 @@ Nothing was deleted. Read this first, then `docs/HANDOFF.md`.
 2. Rethink cost first. The limit that broke was Neon's 5 GB of transfer per month; storage (1 GiB) was next.
 3. Re-enable the workflows (Actions tab) and recreate the cron and tokens.
 
+## The new front end
+
+The site no longer uses the API: it is one screen fed by static files, and its job is off (see "The static
+site" in `docs/deployment.md`). Netlify rebuilds from `main` without news files, so after a merge that site
+shows no news: decide whether to turn it off first. The `Workers Builds: newsofworld` check was already
+failing on `main`.
+
 ## Unmerged work
 
 - `task-35-t8`: Netlify pointing at the Worker. Only after a publish works.

@@ -161,3 +161,28 @@ Run by Javier on the real services; the outputs were read, not assumed.
 
 If the worker cron is paused on purpose, disable this workflow too.
 
+
+## The static site (entry screen design, 2026-12-29)
+
+`.github/workflows/publish.yml` reads the feeds every two hours, builds the site with the news and dossier
+files and deploys `frontend/dist` as Cloudflare static assets (`frontend/wrangler.toml`, name `now-site`).
+No database and no AI. **It is off until the variable `NOW_PUBLISH` is `true`.**
+
+Steps to turn it on:
+
+1. Read the feed terms review (`docs/reviews/feed-terms-review.md`) and apply its verdicts (`news_use`).
+2. Set the variable `NOW_PUBLISH=true`. The secrets `CLOUDFLARE_DEPLOY_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+   of the `production` environment are the ones the Worker deploy already uses.
+3. Run *Actions > publish > Run workflow* with `first_run`. The log of the deploy step prints the address.
+4. Set the variable `NOW_SITE_URL` to it. Scheduled runs read the previous news files from there, and
+   publish nothing if they cannot.
+
+Cloudflare limits, **taken from web search results on 2026-12-29, not read on the pages** (the sandbox
+cannot reach developers.cloudflare.com): 20,000 static files per version on Free, 25 MiB a file, requests
+to static assets free and unlimited. No limit on deploys per day was found; that is not proof there is none,
+so look at the first week of runs. The site is about 36 files and 1 MB before the news files.
+Checked locally with `wrangler dev`: `_headers` is applied and unknown paths get the app with status 200
+(which is why every reader of a JSON file checks its content type).
+
+A failed run mails as any scheduled workflow does. A feed that fails is listed on the Sources page and does
+not fail the run, unless more than half fail.
