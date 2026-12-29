@@ -45,6 +45,9 @@ _MARKUP = set("<>[]|\\`*_")
 _URL_FORBIDDEN = set("<>[](){}|\\")
 _NUMBER = re.compile(r"[0-9]+|0x[0-9a-f]*")
 _UNPRINTABLE = {"Cc", "Cf", "Zl", "Zp"}
+# Wikidata items too broad to join two events: they would connect almost everything.
+# Chile, United States, Cuba, Venezuela, Russia, China, Iran
+BROAD_CONCEPTS = frozenset({"Q298", "Q30", "Q241", "Q717", "Q159", "Q148", "Q794"})
 
 
 def _clean(value: str) -> str:
@@ -129,7 +132,9 @@ class Evidence(_Record):
     id: Name
     url: Annotated[str, AfterValidator(_https)]
     publisher: Name
-    checked: Literal["search_summary", "opened"]
+    title: Name | None = None
+    # "opened": whoever wrote the dossier read it. "reviewed": a person opened it too
+    checked: Literal["search_summary", "opened", "reviewed"]
 
 
 Cited = Annotated[list[Name], Field(min_length=1, max_length=3)]
@@ -168,6 +173,24 @@ class Rejected(_Record):
     reason: Text
 
 
+class Concept(_Record):
+    """Something that can join this event to others, named by its Wikidata item."""
+
+    id: Annotated[str, StringConstraints(pattern=r"^Q[1-9][0-9]*$")]
+    name: Text
+    why: Text
+    evidence: Cited
+    other: Text | None = None  # the event it leads to, when that one has no dossier
+
+
+class Gap(_Record):
+    """A stretch of the timeline with nothing gathered, between two neighbours."""
+
+    after: Name
+    before: Name
+    line: Text
+
+
 class Dossier(_Record):
     id: Name
     title: Text
@@ -180,6 +203,8 @@ class Dossier(_Record):
     positions: list[Position]
     unconfirmed: list[Text]
     rejected: list[Rejected]
+    concepts: Annotated[list[Concept], Field(max_length=8)] = Field(default_factory=list)
+    gaps: list[Gap] = Field(default_factory=list)
 
     @field_validator("as_of", mode="before")
     @classmethod
@@ -198,6 +223,7 @@ class Dossier(_Record):
         self._check_dates()
         self._check_relations()
         self._check_paths()
+        self._check_concepts_and_gaps()
         if len(self.chain) < 3 and not self.unconfirmed:
             raise ValueError("a chain of fewer than 3 needs an unconfirmed entry stating the gap")
         return self
@@ -214,6 +240,7 @@ class Dossier(_Record):
             *((f"event {e.id!r}", e.evidence) for e in self.events),
             *((f"relation {r.source!r} -> {r.target!r}", r.evidence) for r in self.relations),
             *((f"position of {p.actor.en!r}", p.evidence) for p in self.positions),
+            *((f"concept {c.id!r}", c.evidence) for c in self.concepts),
         ]
         used: set[str] = set()
         for owner, refs in citing:
@@ -267,6 +294,18 @@ class Dossier(_Record):
             if (r.source, r.target) in pairs:
                 raise ValueError(f"{name} is repeated")
             pairs.add((r.source, r.target))
+            if r.kind == "cause" and r.basis != "stated":
+                raise ValueError(f"{name}: a cause must be stated by a source")
+
+    def _check_concepts_and_gaps(self) -> None:
+        _unique("concept", (c.id for c in self.concepts))
+        for c in self.concepts:
+            if c.id in BROAD_CONCEPTS:
+                raise ValueError(f"concept {c.id!r} is too broad to join events")
+        neighbours = set(itertools.pairwise([*self.chain, *self.now]))
+        for gap in self.gaps:
+            if (gap.after, gap.before) not in neighbours:
+                raise ValueError(f"gap {gap.after!r} -> {gap.before!r}: not neighbours")
 
     def _check_paths(self) -> None:
         leads = set(self.now)
@@ -330,7 +369,12 @@ def _one_line(message: str) -> str:
 
 def is_draft(d: Dossier) -> bool:
     """True while any link has not been opened."""
-    return any(e.checked != "opened" for e in d.evidence)
+    return any(e.checked == "search_summary" for e in d.evidence)
+
+
+def publishable(d: Dossier) -> bool:
+    """A person has opened every link."""
+    return all(e.checked == "reviewed" for e in d.evidence)
 
 
 _WORDS: dict[Lang, dict[str, str]] = {
@@ -410,7 +454,9 @@ def render_markdown(d: Dossier, lang: Lang) -> str:
                 continue
             basis: str = r.basis
             # "stated by the source" is only claimed once someone has opened a source that says it
-            if basis == "stated" and all(evidence[i].checked != "opened" for i in r.evidence):
+            if basis == "stated" and all(
+                evidence[i].checked == "search_summary" for i in r.evidence
+            ):
                 basis = "stated_summary"
             text = f"→ {mark[r.target]}: {words[r.kind]} ({words[basis]}): {say(r.line)}"
             out.append(f"{text} {links(r.evidence)}" if r.evidence else text)

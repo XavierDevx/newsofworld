@@ -9,9 +9,16 @@ from typing import Any
 
 import pytest
 
-from now.context import Dossier, is_draft, load_dossier, main, render_markdown
+from now.context import (
+    Dossier,
+    is_draft,
+    load_dossier,
+    main,
+    publishable,
+    render_markdown,
+)
 
-FIXTURE = Path(__file__).parent / "fixtures" / "context" / "los-bronces-2026.json"
+FIXTURE = Path(__file__).parents[2] / "context" / "dossiers" / "los-bronces-2026.json"
 Data = dict[str, Any]
 LANGS = ("en", "es")
 
@@ -555,3 +562,80 @@ def test_main_on_an_invalid_file(
     assert out == ""
     assert len(err.splitlines()) == 1
     assert "Traceback" not in err
+
+
+CONCEPT: Data = {
+    "id": "Q1234",
+    "name": {"en": "n", "es": "n"},
+    "why": {"en": "w", "es": "w"},
+    "evidence": ["E1"],
+}
+
+
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        ({"id": "copper"}, r"concepts\.0\.id"),
+        ({"id": "Q298"}, "too broad"),
+        ({"evidence": ["nope"]}, "unknown evidence id"),
+        ({"evidence": []}, r"concepts\.0"),
+    ],
+)
+def test_a_bad_concept_is_refused(tmp_path: Path, change: Data, message: str) -> None:
+    data = raw()
+    data["concepts"] = [CONCEPT | change]
+    with pytest.raises(ValueError, match=message):
+        load_dossier(write(tmp_path, data))
+
+
+def test_a_good_concept_loads_and_counts_as_using_its_evidence(tmp_path: Path) -> None:
+    data = raw()
+    data["evidence"].append(
+        {"id": "C1", "url": "https://example.org/c", "publisher": "P", "checked": "opened"}
+    )
+    data["concepts"] = [CONCEPT | {"evidence": ["C1"]}]
+    assert load_dossier(write(tmp_path, data)).concepts[0].id == "Q1234"
+
+
+def test_a_repeated_concept_is_refused(tmp_path: Path) -> None:
+    data = raw()
+    data["concepts"] = [CONCEPT, CONCEPT]
+    with pytest.raises(ValueError, match="duplicate concept id"):
+        load_dossier(write(tmp_path, data))
+
+
+def test_a_gap_joins_neighbours_of_the_timeline(tmp_path: Path) -> None:
+    data = raw()
+    first, second, third = data["chain"][:3]
+    line = {"en": "nothing gathered", "es": "nada reunido"}
+    data["gaps"] = [{"after": first, "before": second, "line": line}]
+    assert len(load_dossier(write(tmp_path, data)).gaps) == 1
+    # the last antecedent and the first current fact are neighbours too
+    data["gaps"] = [{"after": data["chain"][-1], "before": data["now"][0], "line": line}]
+    assert len(load_dossier(write(tmp_path, data)).gaps) == 1
+    data["gaps"] = [{"after": first, "before": third, "line": line}]
+    with pytest.raises(ValueError, match="not neighbours"):
+        load_dossier(write(tmp_path, data))
+
+
+def test_a_cause_must_be_stated_by_a_source(tmp_path: Path) -> None:
+    data = raw()
+    found = next(r for r in data["relations"] if r["kind"] == "cause")
+    found["basis"] = "inferred"
+    with pytest.raises(ValueError, match="a cause must be stated"):
+        load_dossier(write(tmp_path, data))
+
+
+def test_publishable_only_when_every_link_is_reviewed(tmp_path: Path) -> None:
+    data = raw()
+    assert not publishable(load_dossier(write(tmp_path, data)))
+    for item in data["evidence"]:
+        item["checked"] = "opened"
+    opened = load_dossier(write(tmp_path, data))
+    assert not is_draft(opened) and not publishable(opened)
+    for item in data["evidence"]:
+        item["checked"] = "reviewed"
+        item["title"] = "A headline"
+    reviewed = load_dossier(write(tmp_path, data))
+    assert publishable(reviewed) and not is_draft(reviewed)
+    assert "según un resumen" not in render_markdown(reviewed, "es")

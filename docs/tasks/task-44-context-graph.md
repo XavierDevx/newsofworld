@@ -179,7 +179,7 @@ No source matched an expected event, and **GDELT is still untested**: run it aga
 **Files (all new):**
 
 - `backend/now/context.py`
-- `backend/tests/fixtures/context/los-bronces-2026.json`
+- `context/dossiers/los-bronces-2026.json`
 - `backend/tests/test_context.py`
 
 ### 4.1 Interface
@@ -308,7 +308,7 @@ cd /home/user/newsofworld/backend
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[dev]"
 .venv/bin/pytest -q tests/test_context.py          # needs no Postgres
 .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy now
-.venv/bin/python -m now.context tests/fixtures/context/los-bronces-2026.json --lang es
+.venv/bin/python -m now.context ../context/dossiers/los-bronces-2026.json --lang es
 ```
 
 The rest of the suite needs the local test Postgres (CI has it); report it as not run if it is unavailable. Do not touch workflows, `CLAUDE.md` configuration, Neon, Fly, Cloudflare or Netlify. **Done** when these commands pass, Haiku has run them and pasted the output, and Javier has the Spanish text to read.
