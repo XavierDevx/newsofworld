@@ -57,10 +57,10 @@ export function SkyIcon({ sky }: { sky: Sky }) {
  * component, rendered in both places, one of them hidden by CSS. It is a link to the setting, where
  * the place is chosen: there is nothing to configure in the header itself.
  */
-export function WeatherChip({ where }: { where: "header" | "strip" }) {
+export function WeatherChip() {
   const { t } = useI18n();
   const { place, forecast } = useWeather();
-  const className = `weather at-${where}`;
+  const className = "weather";
   if (!place) {
     return (
       <Link className={className} to="/settings#weather">

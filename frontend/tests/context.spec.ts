@@ -1,13 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { dossier, mockContext } from "./context-fixtures";
-import { mockApi } from "./fixtures";
 
 const words = (text: string) => ({ es: text, en: text });
 
 test.describe("context pages", () => {
   test.beforeEach(async ({ page }) => {
-    await mockApi(page);
     await mockContext(page);
   });
 
@@ -94,16 +92,6 @@ test.describe("context pages", () => {
   }
 });
 
-test("the header stays one row on a 360 px phone in Spanish", async ({ page }) => {
-  await mockApi(page);
-  await mockContext(page);
-  await page.addInitScript(() => window.localStorage.setItem("now.interfaceLanguage", "es"));
-  await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto("/context");
-  await expect(page.getByRole("link", { name: "Contexto" })).toBeVisible();
-  expect((await page.locator(".header-inner").boundingBox())!.height).toBeLessThan(70);
-});
-
 const concepts = [
   {
     id: "Q1",
@@ -125,7 +113,6 @@ const concepts = [
 
 test.describe("concept graph", () => {
   test.beforeEach(async ({ page }) => {
-    await mockApi(page);
     await mockContext(page, [{ ...dossier, concepts }]);
   });
 
@@ -170,7 +157,6 @@ test.describe("concept graph", () => {
 });
 
 test("a dossier without concepts has no graph", async ({ page }) => {
-  await mockApi(page);
   await mockContext(page);
   await page.goto("/context/harbour");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -178,7 +164,6 @@ test("a dossier without concepts has no graph", async ({ page }) => {
 });
 
 test("the timeline is one straight thin line, whatever the dates take", async ({ page }) => {
-  await mockApi(page);
   const long = { ...dossier, events: dossier.events.map((e) => (e.id === "today" ? { ...e, date: "2026-12-28" } : e.id === "old" ? { ...e, date: "2015" } : e)) };
   await mockContext(page, [long]);
   await page.addInitScript(() => window.localStorage.setItem("now.interfaceLanguage", "es"));
@@ -197,7 +182,6 @@ test("the timeline is one straight thin line, whatever the dates take", async ({
 
 test.describe("after the review", () => {
   test.beforeEach(async ({ page }) => {
-    await mockApi(page);
     await mockContext(page, [{ ...dossier, concepts }]);
   });
 

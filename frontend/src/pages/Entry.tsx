@@ -68,6 +68,7 @@ function Events() {
               <li key={d.id}>
                 <Link to={`/context/${d.id}`}>{d.title[lang]}</Link>
                 <p className="context-outlet">{t("contextAsOf", { date: formatEventDate(d.as_of, lang) })}</p>
+                {d.draft ? <p className="context-draft">{t("contextDraft")}</p> : null}
               </li>
             ))}
           </ul>

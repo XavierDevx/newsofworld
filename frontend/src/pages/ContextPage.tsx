@@ -19,7 +19,7 @@ export function ContextPage() {
   useTitle(dossier ? dossier.title[lang] : state.status === "ok" ? t("contextNotFound") : "");
   return (
     <>
-      <BackLink fallback="/context" />
+      <BackLink fallback="/?c=eventos" />
       <Show state={state} retry={reload} heading>
         {(data) =>
           data ? (

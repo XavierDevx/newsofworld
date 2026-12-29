@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError } from "./api";
 
 export type Remote<T> =
   | { status: "loading" }
   | { status: "ok"; data: T }
-  | { status: "error"; error: ApiError | Error };
+  | { status: "error"; error: Error };
 
 /** Data older than this is loaded again when the page comes back into view. */
 const REFRESH_AFTER_MS = 15 * 60_000;

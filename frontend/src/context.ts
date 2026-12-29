@@ -58,7 +58,8 @@ export interface DossierSummary extends DossierRef {
 /** The file's content, or null when there is no such file: a static host may answer a missing one
  *  with the app's own page and status 200. */
 export async function readJson<T>(path: string, signal: AbortSignal): Promise<T | null> {
-  const response = await fetch(path, { signal });
+  // a connection that never answers is given up on, as the old API calls were (Task 36, I7)
+  const response = await fetch(path, { signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]) });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`${path}: ${response.status}`);
   if (!(response.headers.get("content-type") ?? "").includes("json")) return null;

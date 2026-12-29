@@ -176,94 +176,6 @@ a:hover {
   display: none; /* the phone header shows the mark alone */
 }
 
-.nav {
-  display: flex;
-  gap: 0.25rem;
-  margin-left: auto;
-}
-
-.nav a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 0.625rem;
-  color: var(--text-2);
-  text-decoration: none;
-  border-radius: var(--radius-control);
-}
-
-.nav a:hover {
-  background: var(--sunken);
-  color: var(--text);
-}
-
-.nav a[aria-current="page"] {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-/* The view selector and the section row sit together under the page title (DESIGN.md 5.8, 5.13). */
-.filters > * + * {
-  margin-top: 0.75rem;
-}
-
-/* View selector: Today / Latest / Week as one segmented control of links. */
-.views ul {
-  display: flex;
-  width: 100%;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  overflow: hidden;
-}
-
-.views li {
-  flex: 1 1 0;
-}
-
-.views li + li {
-  border-left: 1px solid var(--border);
-}
-
-.views a {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 1rem;
-  color: var(--text-2);
-  text-decoration: none;
-}
-
-.views a:hover {
-  background: var(--sunken);
-  color: var(--text);
-}
-
-.views a:focus-visible {
-  outline-offset: -3px; /* inside the box: the control clips its own corners */
-}
-
-.views a[aria-current="page"] {
-  background: var(--sunken);
-  color: var(--accent);
-  font-weight: 600;
-}
-
-@media (min-width: 36rem) {
-  .views ul {
-    display: inline-flex;
-    width: auto;
-  }
-
-  .views li {
-    flex: none;
-    min-width: 6rem;
-  }
-}
-
 /* Section filter of the list pages: links in a row, the current one like the current tab. */
 .sections ul {
   display: flex;
@@ -378,18 +290,9 @@ a:hover {
   margin-top: 0.5rem;
 }
 
-/* the story header and its claims are one block: same flow inside as the page has */
-.story-top > * + * {
-  margin-top: 1.5rem;
-}
-
 /* spacing helpers: styles live in this sheet, not inline, so the CSP can stay strict about style-src */
 .gap-above {
   margin-top: 1rem;
-}
-
-.gap-small {
-  margin-top: 0.5rem;
 }
 
 .actions {
@@ -401,9 +304,6 @@ a:hover {
 
 /* titles are cut by the line only, never inside a word ("fictio-nal"); so is the header line that explains "distinct"; running text keeps its hyphens */
 .page-title,
-.item h2,
-.item h3,
-.facts,
 .state {
   hyphens: manual;
 }
@@ -420,114 +320,9 @@ a:hover {
   margin-top: 0.5rem;
 }
 
-.read {
-  font-family: var(--font-read);
-  font-size: var(--s1);
-  line-height: 1.65;
-}
-
 .meta {
   font-size: var(--s-1);
   color: var(--text-3);
-}
-
-/* Lists: one item, one target, separated by a hairline (no cards). */
-.items > li + li {
-  border-top: 1px solid var(--border);
-}
-
-.item {
-  display: block;
-  padding: 1.25rem 0.75rem;
-  margin: 0 -0.75rem;
-  color: inherit;
-  text-decoration: none;
-  border-radius: var(--radius-panel);
-  transition: background-color 120ms var(--ease);
-}
-
-.item:hover,
-.item:active {
-  background: var(--sunken);
-  color: inherit;
-}
-
-/* text-3 is under 4.5:1 on the pressed tone, so the pressed row steps up to text-2 */
-.item:hover .meta,
-.item:active .meta {
-  color: var(--text-2);
-}
-
-.item h2,
-.item h3 {
-  /* h3 is the title level under a section heading (Home): the same serif as the Digest's h2 */
-  font-family: var(--font-read);
-  font-size: var(--s2);
-  line-height: 1.3;
-  font-weight: 600;
-}
-
-.item .lead {
-  color: var(--text-2);
-  margin-top: 0.5rem;
-  font-family: var(--font-read);
-  font-size: var(--s0);
-  line-height: 1.6;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.item .outlets {
-  margin-top: 0.5rem;
-  font-size: var(--s-1);
-  color: var(--text-2);
-}
-
-.item .outlets + .meta {
-  margin-top: 0.125rem;
-}
-
-.item .meta {
-  margin-top: 0.5rem;
-}
-
-/* The coverage timeline of the story page in one line, for a row (DESIGN.md 5.1): decoration. */
-.mini {
-  display: block;
-  position: relative;
-  height: 0.75rem;
-  width: min(100%, 14rem);
-  margin: 0.5rem 0.25rem 0;
-}
-
-.mini::before {
-  content: "";
-  position: absolute;
-  inset: 50% 0 auto;
-  border-top: 1px solid var(--border-strong);
-}
-
-.mini .dot {
-  position: absolute;
-  top: 50%;
-  left: calc(var(--at) * 1%);
-  width: 0.5rem;
-  height: 0.5rem;
-  margin: -0.25rem 0 0 -0.25rem;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.mini .dot.wire {
-  background: var(--base); /* a row sits on the page tone, not on a raised surface */
-  border: 1.5px solid var(--accent);
-}
-
-.item:hover .mini .dot.wire,
-.item:active .mini .dot.wire {
-  background: var(--sunken);
 }
 
 .end {
@@ -537,93 +332,10 @@ a:hover {
   padding-top: 1rem;
 }
 
-/* Claims and their source markers: the one distinctive element. */
-.claims > * + * {
-  margin-top: 1rem;
-}
-
-/* a claim's last word and its markers: one unit for the line breaker */
-.keep {
-  white-space: nowrap;
-}
-
-.marker {
-  font-family: var(--font-ui);
-  font-size: var(--s-1);
-  font-weight: 600;
-  display: inline-block;
-  min-width: 1.75rem; /* 28 px wide, about a line tall: above WCAG 2.2 AA (24 px), without growing the line */
-  padding: 0.3rem 0.25rem;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.no-source {
-  color: var(--no-source);
-  font-family: var(--font-ui);
-  font-size: var(--s-1);
-  text-decoration: underline dashed;
-  text-underline-offset: 0.25em;
-  margin-left: 0.5rem;
-  white-space: nowrap;
-}
-
-.panel {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
-  padding: 1rem 1.25rem;
-}
-
-.panel h2,
 .section h2 {
   font-size: var(--s0);
   font-weight: 600;
   margin-bottom: 0.75rem;
-}
-
-.sources.plain > li {
-  grid-template-columns: 1fr;
-}
-
-.sources > li {
-  display: grid;
-  grid-template-columns: 1.75rem 1fr;
-  gap: 0.5rem;
-  padding: 0.5rem 0;
-}
-
-.sources .n {
-  color: var(--text-3);
-  font-weight: 600;
-}
-
-.sources > li > span:last-child {
-  min-width: 0;
-}
-
-.sources .outlet {
-  display: block;
-  color: var(--text-2);
-  font-size: var(--s-1);
-}
-
-.sources .outlet a,
-.sources .read-here {
-  display: inline-block;
-  padding: 0.25rem 0; /* links in a list are 24 px tall or more */
-}
-
-.sources .headline {
-  display: block;
-  padding: 0.125rem 0;
-  font-family: var(--font-read);
-  font-size: var(--s0);
-  line-height: 1.5;
-}
-
-.sources .read-here {
-  font-size: var(--s-1);
 }
 
 .profile + .profile {
@@ -653,8 +365,7 @@ a:hover {
   color: var(--text-2);
 }
 
-.state.error,
-.error-title {
+.state.error {
   color: var(--error);
 }
 
@@ -701,10 +412,6 @@ legend {
   accent-color: var(--accent);
 }
 
-.reader-text > * + * {
-  margin-top: 1.25rem;
-}
-
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
@@ -728,13 +435,6 @@ legend {
   .logo svg {
     height: 1.5rem;
   }
-  .nav {
-    gap: 0;
-  }
-  .nav a {
-    padding: 0 0.25rem;
-    font-size: var(--s-1);
-  }
 }
 
 /* Under about 370 px one row cannot hold the links and the button: two rows, still sticky. */
@@ -757,21 +457,6 @@ legend {
   .footer-inner,
   .page[data-layout] {
     max-width: 72rem;
-  }
-
-  .page[data-layout="list"] .items {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 3rem;
-  }
-
-  /* a grid has no "next sibling" row: every item closes with its own hairline */
-  .page[data-layout="list"] .items > li + li {
-    border-top: 0;
-  }
-
-  .page[data-layout="list"] .items > li {
-    border-bottom: 1px solid var(--border);
   }
 
   .page[data-layout="list"] .profiles {
@@ -805,25 +490,6 @@ legend {
     justify-self: start;
   }
 
-  .page[data-layout="story"] > .story-top {
-    grid-column: 1;
-    grid-row: 2;
-    margin-top: 0;
-  }
-
-  /* the panel runs beside the claims, the timeline and the other coverage: if it only shared the
-     claims' row, a long list of sources would push the timeline down and leave a hole under the claims */
-  .page[data-layout="story"] > .panel {
-    grid-column: 2;
-    grid-row: 2 / span 3;
-    margin-top: 0;
-    position: sticky;
-    top: 5rem;
-    /* a panel with many sources scrolls on its own instead of hiding its lower items */
-    max-height: calc(100vh - 6rem);
-    overflow-y: auto;
-  }
-
   /* the sections after the claims (coverage timeline, other coverage) stack in the claims column */
   .page[data-layout="story"] > .section,
   .page[data-layout="story"] > .not-found {
@@ -838,7 +504,6 @@ legend {
     max-width: 86rem;
   }
 
-  .page[data-layout="list"] .items,
   .page[data-layout="list"] .profiles {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -851,6 +516,7 @@ legend {
 }
 
 .news h2 {
+  hyphens: manual;
   font-size: var(--s0);
   font-weight: 600;
   line-height: 1.35;
@@ -991,7 +657,7 @@ legend {
 }
 
 .search-box {
-  flex: 1 1 8rem;
+  flex: 1 1 4rem;
   min-width: 0;
   max-width: 20rem;
   min-height: 44px;
@@ -1001,6 +667,34 @@ legend {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   font: inherit;
+}
+
+/* the header: logo, search, language, theme, settings; no page names */
+.header-actions {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.lang-button,
+.settings-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lang-button:hover,
+.settings-link:hover {
+  background: var(--sunken);
+  color: var(--text);
 }
 
 .visually-hidden {
@@ -1041,17 +735,8 @@ legend {
   text-overflow: ellipsis;
 }
 
-/* in the header the city gives way first (from 64 rem, where there is room for seven rem of it in both languages) */
-.at-header .city {
-  max-width: 7rem;
-}
-
 .weather .range {
   font-variant-numeric: tabular-nums;
-}
-
-.weather-strip {
-  display: none;
 }
 
 .weather-settings > * + * {
@@ -1101,28 +786,6 @@ legend {
   background: var(--sunken);
 }
 
-/* the header holds the weather from 64 rem: below that the header is the width of the reading column
-   (36 rem), where the logo, the links, a city and the theme button do not fit one row */
-@media (max-width: 63.99rem) {
-  .at-header {
-    display: none;
-  }
-
-  /* the strip lines up with the page column under it: its icon where the text starts */
-  .weather-strip {
-    display: block;
-    max-width: 36rem;
-    width: 100%;
-    margin: 0 auto;
-    padding: 0 1rem;
-  }
-
-  .weather-strip .weather {
-    margin-left: -0.625rem;
-  }
-
-}
-
 /* Theme button: an icon at the end of the header, quiet until hovered. */
 .theme-button {
   display: inline-flex;
@@ -1163,10 +826,7 @@ legend {
 }
 
 /* A link on a line of its own is 24 px tall or more (WCAG 2.5.8). */
-.licenses a,
-.timeline .who a,
-.home-stories > p a,
-.home-sources > p a {
+.licenses a {
   display: inline-block;
   padding: 0.25rem 0;
 }
@@ -1243,68 +903,6 @@ legend {
 /* Coverage timeline (DESIGN.md 5.12): a row per outlet on one time axis; dots are decoration. */
 .timeline > * + * {
   margin-top: 0.5rem;
-}
-
-.timeline .rows {
-  margin-top: 0.75rem;
-}
-
-.timeline .rows > li,
-.timeline .axis {
-  display: grid;
-  grid-template-columns: minmax(6.5rem, 11rem) minmax(0, 1fr);
-  gap: 0.75rem;
-  align-items: center;
-}
-
-.timeline .rows > li {
-  padding: 0.375rem 0;
-}
-
-.timeline .who {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  font-size: var(--s-1);
-}
-
-.timeline .when {
-  color: var(--text-3);
-}
-
-.timeline .track {
-  position: relative;
-  height: 1.25rem;
-  margin: 0 0.4rem;
-}
-
-.timeline .track::before {
-  content: "";
-  position: absolute;
-  inset: 50% 0 auto;
-  border-top: 1px solid var(--border-strong);
-}
-
-.timeline .dot {
-  position: absolute;
-  top: 50%;
-  left: calc(var(--at) * 1%);
-  width: 0.625rem;
-  height: 0.625rem;
-  margin: -0.3125rem 0 0 -0.3125rem;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.timeline .dot.wire {
-  background: var(--base);
-  border: 2px solid var(--accent);
-}
-
-.timeline .ends {
-  display: flex;
-  justify-content: space-between;
-  margin: 0 0.4rem; /* the labels start and end where the track does */
 }
 
 /* Loading (DESIGN.md 5.15): the line of the logo drawn, then the dot. The same markup is the splash
@@ -1399,23 +997,6 @@ legend {
   }
 }
 
-/* Home (DESIGN.md 5.14) */
-.home-title {
-  font-family: var(--font-read);
-  font-size: var(--s3);
-  line-height: 1.15;
-  font-weight: 600;
-}
-
-.manifesto {
-  hyphens: manual; /* large serif lines on a phone read badly cut in the middle of a word */
-  text-wrap: pretty;
-}
-
-.manifesto > * + * {
-  margin-top: 1rem;
-}
-
 .button.primary {
   display: inline-flex;
   align-items: center;
@@ -1430,33 +1011,6 @@ legend {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
   color: var(--base);
-}
-
-.home-stories > * + *,
-.home-sources > * + *,
-.home-sources .countries {
-  margin-top: 0.75rem;
-}
-
-.countries {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  color: var(--text-2);
-}
-
-.countries .count {
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-}
-
-@media (min-width: 36rem) {
-  .home-title {
-    font-size: 2.5rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

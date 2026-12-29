@@ -1,15 +1,11 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { NotFound } from "./components/NotFound";
-import { ContextList } from "./pages/ContextList";
 import { ContextPage } from "./pages/ContextPage";
-import { useI18n } from "./i18n";
-import { ReaderPage } from "./pages/Reader";
 import { EntryPage } from "./pages/Entry";
 import { SettingsPage } from "./pages/Settings";
 import { SourcesPage } from "./pages/Sources";
-import { StoryPage } from "./pages/Story";
-import { StoriesRedirect, StoryList } from "./pages/StoryList";
+import { useI18n } from "./i18n";
 import { useTitle } from "./useTitle";
 
 function UnknownPage() {
@@ -18,19 +14,21 @@ function UnknownPage() {
   return <NotFound title={t("notFound")} hint={t("notFoundHint")} />;
 }
 
+/** Addresses of the removed screens: a saved link lands on what replaced them. */
+const GONE = ["digest", "stories", "story/:id", "read"];
+
 export function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<EntryPage />} />
-        <Route path="digest" element={<StoryList />} />
-        <Route path="stories" element={<StoriesRedirect />} />
-        <Route path="story/:id" element={<StoryPage />} />
-        <Route path="context" element={<ContextList />} />
+        <Route path="context" element={<Navigate to="/?c=eventos" replace />} />
         <Route path="context/:id" element={<ContextPage />} />
         <Route path="sources" element={<SourcesPage />} />
-        <Route path="read" element={<ReaderPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        {GONE.map((path) => (
+          <Route key={path} path={path} element={<Navigate to="/" replace />} />
+        ))}
         <Route path="*" element={<UnknownPage />} />
       </Route>
     </Routes>

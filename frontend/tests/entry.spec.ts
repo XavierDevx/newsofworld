@@ -1,7 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { dossier, mockContext } from "./context-fixtures";
-import { mockApi } from "./fixtures";
 import { mockNews } from "./news-fixtures";
 
 const rows = (page: Page) => page.locator(".news > li");
@@ -13,7 +12,6 @@ async function inViewport(page: Page, height: number) {
 
 test.describe("the entry screen: news", () => {
   test.beforeEach(async ({ page }) => {
-    await mockApi(page);
     await mockContext(page, []);
     await mockNews(page);
   });
@@ -101,7 +99,6 @@ const older = { ...dossier, id: "bridge", title: { es: "El puente", en: "The bri
 
 test.describe("the entry screen: event block and search", () => {
   test.beforeEach(async ({ page }) => {
-    await mockApi(page);
     await mockContext(page, [older, dossier]);
     await mockNews(page);
   });
@@ -180,5 +177,67 @@ test.describe("the entry screen: event block and search", () => {
     await expect(page.getByRole("searchbox", { name: "Search" })).toHaveValue("headline");
     await expect(page.getByText("Not searched, they could not be loaded: Economy.")).toBeVisible();
     await expect(rows(page)).toHaveCount(25);
+  });
+});
+
+test.describe("the header, the old addresses and what is left", () => {
+  test.beforeEach(async ({ page }) => {
+    await mockContext(page);
+    await mockNews(page, { failed: ["harbour-post"] });
+  });
+
+  for (const [from, to] of [
+    ["/context", "/?c=eventos"],
+    ["/digest", "/"],
+    ["/stories", "/"],
+    ["/story/12", "/"],
+    ["/read?url=https%3A%2F%2Fnews.example%2F3", "/"],
+  ]) {
+    test(`the old address ${from} lands on ${to}`, async ({ page }) => {
+      await page.goto(from!);
+      await expect.poll(() => new URL(page.url()).pathname + new URL(page.url()).search).toBe(to);
+    });
+  }
+
+  test("the header has no page names and fits one row on a phone, in Spanish", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Cambiar a español" }).click();
+    await expect(page.getByRole("searchbox", { name: "Buscar" })).toBeVisible();
+    const header = page.locator(".header");
+    await expect(header.getByRole("link", { name: "Ajustes" })).toBeVisible();
+    await expect(header.getByRole("link")).toHaveCount(2); // the logo and settings
+    expect((await header.boundingBox())!.height).toBeLessThanOrEqual(64);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await expect(page.getByRole("button", { name: "Switch to English" })).toBeVisible();
+  });
+
+  test("no screen asks the old API for anything", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (r) => asked.push(new URL(r.url()).pathname));
+    for (const path of ["/", "/sources", "/settings", "/context/harbour"]) {
+      await page.goto(path);
+      await expect(page.getByRole("main").getByRole("heading").first()).toBeVisible();
+      await page.waitForLoadState("networkidle");
+    }
+    expect(asked.filter((p) => p.startsWith("/api"))).toEqual([]);
+  });
+
+  test("sources shows each profile and names the feeds that failed", async ({ page }) => {
+    await page.goto("/sources");
+    const profile = page.getByRole("region", { name: "The Harbour Post" });
+    await expect(profile).toContainText("A family");
+    await expect(profile).toContainText("test");
+    await expect(page.getByText("Not reached in the last update: The Harbour Post.")).toBeVisible();
+  });
+
+  test("settings holds the language, the weather and what this is", async ({ page }) => {
+    await page.goto("/settings");
+    await expect(page.getByRole("group", { name: "Interface language" })).toBeVisible();
+    await expect(page.getByRole("group", { name: /summar/i })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Add weather" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "About" })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: "All sources and their profiles" })).toHaveAttribute("href", "/sources");
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
 });
