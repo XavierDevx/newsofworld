@@ -4,22 +4,38 @@ Design: docs/superpowers/specs/2026-12-29-now-entry-screen-design.md. An item le
 after its publication date. Nothing here may print a title or an extract: the job's log is public.
 """
 
+import argparse
 import json
+import shutil
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, get_args
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel
+import httpx
+from pydantic import BaseModel, TypeAdapter
 
-from now.ingest import FUTURE_SLACK, FeedItem, _canonical_or_none, _extract
-from now.registry import Category, SourceEntry
+from now.ingest import (
+    FUTURE_SLACK,
+    INGEST_WORKERS,
+    DomainLimiter,
+    FeedItem,
+    FetchResult,
+    _canonical_or_none,
+    _extract,
+    fetch_feed,
+)
+from now.registry import Category, SourceEntry, load_registry
 
 KEEP = timedelta(days=7)
 PER_CATEGORY = 200
 LATEST = 100
 HEAD = 30  # the first rows of "Todo", where one busy source must not fill the screen
 PER_SOURCE_IN_HEAD = 3
+REGISTRY = Path(__file__).resolve().parents[2] / "sources" / "sources.yaml"
 
 
 class Item(BaseModel):
@@ -154,3 +170,97 @@ def write_files(
         },
     )
     _write(out / "sources.json", [_profile(e) for e in registry])
+
+
+class ReadBackError(Exception):
+    """What is published could not be read, so publishing now would lose it."""
+
+
+def read_previous(base: str, client: httpx.Client) -> list[Item]:
+    def read(name: str) -> object:
+        try:
+            response = client.get(f"{base.rstrip('/')}/news/{name}.json", timeout=30.0)
+            # a static host answers a missing file with the app's own page and status 200
+            if response.status_code != 200 or "json" not in response.headers.get(
+                "content-type", ""
+            ):
+                raise ReadBackError(f"{name}.json: HTTP {response.status_code}, not the file")
+            return response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ReadBackError(f"{name}.json: {type(exc).__name__}") from exc
+
+    read("status")
+    rows = TypeAdapter(list[Item])
+    items: list[Item] = []
+    for category in get_args(Category):
+        try:
+            items += rows.validate_python(read(category))
+        except ValueError as exc:  # the message would quote the rows
+            raise ReadBackError(f"{category}.json: unexpected content") from exc
+    return items
+
+
+def fetch_all(
+    registry: list[SourceEntry], client: httpx.Client, now: datetime
+) -> tuple[list[Item], dict[str, str]]:
+    """Every listed feed, several at a time and one request at a time per host. Whatever one feed
+    does is contained. Returns the items and, per failed source, why."""
+    limiter = DomainLimiter(1.0)
+
+    def one(entry: SourceEntry) -> tuple[list[Item], str | None]:
+        try:
+            with limiter.slot(entry.feed_url):
+                result: FetchResult = fetch_feed(entry, client, None)
+            if result.status == "error":
+                return [], result.error or "error"
+            return build_items(entry, result.items, now), None
+        except Exception as exc:  # noqa: BLE001 - containment boundary
+            return [], f"unexpected {type(exc).__name__}"  # type only: messages can quote the feed
+
+    listed = [e for e in registry if _listed(e)]
+    items: list[Item] = []
+    failed: dict[str, str] = {}
+    with ThreadPoolExecutor(max_workers=INGEST_WORKERS) as pool:
+        for entry, (got, error) in zip(listed, pool.map(one, listed), strict=True):
+            items += got
+            if error:
+                failed[entry.id] = error
+    return items, failed
+
+
+def main(argv: list[str] | None = None, client: httpx.Client | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m now.newsfeed")
+    parser.add_argument("out", type=Path)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--previous", help="address of the site whose news files are merged in")
+    source.add_argument("--first-run", action="store_true", help="nothing is published yet")
+    parser.add_argument("--registry", type=Path, default=REGISTRY)
+    args = parser.parse_args(argv)
+    registry = load_registry(args.registry)
+    http = client or httpx.Client()
+    now = datetime.now(UTC)
+    try:
+        previous = [] if args.first_run else read_previous(args.previous, http)
+    except ReadBackError as exc:
+        print(f"nothing written, cannot read what is published: {exc}", file=sys.stderr)
+        return 1
+    fresh, failed = fetch_all(registry, http, now)
+    for source_id, why in sorted(failed.items()):
+        print(f"failed: {source_id} ({why})")
+    listed = sum(_listed(e) for e in registry)
+    if 2 * len(failed) > listed:
+        print(f"nothing written: {len(failed)} of {listed} feeds failed", file=sys.stderr)
+        return 1
+    items = merge(previous, fresh, registry, now)
+    args.out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=args.out) as made:
+        write_files(Path(made), items, list(failed), registry, now)
+        shutil.rmtree(args.out / "news", ignore_errors=True)
+        (Path(made) / "news").rename(args.out / "news")
+        (Path(made) / "sources.json").replace(args.out / "sources.json")
+    print(f"{len(items)} items from {listed - len(failed)} of {listed} feeds")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

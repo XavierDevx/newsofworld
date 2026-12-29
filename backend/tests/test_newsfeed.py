@@ -1,10 +1,25 @@
 import json
+import logging
 from datetime import UTC, datetime, timedelta
+from email.utils import format_datetime
 from pathlib import Path
 from typing import Any
 
+import httpx
+import pytest
+import yaml
+
 from now.ingest import FeedItem
-from now.newsfeed import Item, build_items, latest, merge, write_files
+from now.newsfeed import (
+    Item,
+    ReadBackError,
+    build_items,
+    latest,
+    main,
+    merge,
+    read_previous,
+    write_files,
+)
 from now.registry import SourceEntry
 
 NOW = datetime(2027, 1, 10, 12, tzinfo=UTC)
@@ -117,3 +132,83 @@ def test_category_files_hold_at_most_200_and_no_category_is_missing(tmp_path: Pa
     assert status == {"at": "2027-01-10T12:00:00Z", "feeds": len(REG), "failed": ["busy"]}
     first = json.loads((tmp_path / "sources.json").read_text())[0]
     assert first["site"] == "https://a.example" and first["provenance"] == "test"
+
+
+FEED = """<?xml version="1.0"?><rss version="2.0"><channel><title>x</title>
+<item><title>SECRET TITLE</title><link>https://{host}/1</link>
+<pubDate>{date}</pubDate><description>SECRET EXTRACT</description></item></channel></rss>"""
+
+
+def web(failing: set[str] = frozenset(), published: dict[str, Any] | None = None) -> httpx.Client:
+    """The feeds a, b, c and, at site.example, whatever was published before."""
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        host = request.url.host
+        if host == "site.example":
+            name = request.url.path.removeprefix("/news/")
+            if published is None:  # a static host answering a missing file with the app itself
+                return httpx.Response(200, html="<!doctype html><title>NOW</title>")
+            return httpx.Response(200, json=published.get(name, []))
+        if host.split(".")[0] in failing:
+            return httpx.Response(500)
+        date = format_datetime(datetime.now(UTC) - timedelta(hours=1))
+        return httpx.Response(200, text=FEED.format(host=host, date=date))
+
+    return httpx.Client(transport=httpx.MockTransport(handle))
+
+
+def registry(tmp_path: Path) -> Path:
+    path = tmp_path / "sources.yaml"
+    path.write_text(yaml.safe_dump({"sources": [source(i).model_dump() for i in "abc"]}))
+    return path
+
+
+def run(tmp_path: Path, client: httpx.Client, *how: str) -> int:
+    how = how or ("--first-run",)
+    argv = [str(tmp_path / "out"), "--registry", str(registry(tmp_path)), *how]
+    return main(argv, client=client)
+
+
+def urls(tmp_path: Path) -> set[str]:
+    rows = json.loads((tmp_path / "out" / "news" / "chile.json").read_text())
+    return {row["url"] for row in rows}
+
+
+def test_what_was_published_is_kept(tmp_path: Path) -> None:
+    before = item("https://a.example/before", datetime.now(UTC) - timedelta(days=2))
+    published = {"status.json": {"at": "x"}, "chile.json": [before.model_dump(mode="json")]}
+    client = web(published=published)
+    assert run(tmp_path, client, "--previous", "https://site.example/") == 0
+    assert "https://a.example/before" in urls(tmp_path)
+
+
+def test_read_back_refuses_the_app_page() -> None:
+    with pytest.raises(ReadBackError):
+        read_previous("https://site.example", web(published=None))
+
+
+def test_nothing_is_written_when_the_read_back_fails(tmp_path: Path) -> None:
+    assert run(tmp_path, web(), "--previous", "https://site.example") == 1
+    assert not (tmp_path / "out").exists()
+
+
+def test_nothing_is_written_when_most_feeds_fail(tmp_path: Path) -> None:
+    assert run(tmp_path, web(failing={"a", "b"})) == 1
+    assert not (tmp_path / "out").exists()
+
+
+def test_one_failing_feed_is_listed_in_status(tmp_path: Path) -> None:
+    assert run(tmp_path, web(failing={"b"})) == 0
+    status = json.loads((tmp_path / "out" / "news" / "status.json").read_text())
+    assert status["failed"] == ["b"]
+    assert urls(tmp_path) == {"https://a.example/1", "https://c.example/1"}
+
+
+def test_the_output_names_no_title(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    assert run(tmp_path, web(failing={"b"})) == 0
+    said = capsys.readouterr()
+    assert "SECRET" not in said.out + said.err + caplog.text
+    assert "b" in said.out

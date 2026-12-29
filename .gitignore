@@ -13,3 +13,5 @@ eval/candidates.csv
 eval/clustering_labeled.csv
 .neon
 .env.local
+frontend/public/news/
+frontend/public/sources.json
