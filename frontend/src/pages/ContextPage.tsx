@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { BackLink } from "../components/BackLink";
+import { ConceptGraph } from "../components/ConceptGraph";
 import { EventTimeline } from "../components/EventTimeline";
 import { EvidenceLinks } from "../components/EvidenceLinks";
 import { NotFound } from "../components/NotFound";
@@ -44,6 +45,7 @@ function basisKey(dossier: Dossier, relation: Relation) {
 function Context({ dossier }: { dossier: Dossier }) {
   const { t, lang } = useI18n();
   const [selected, select] = useState(dossier.now[dossier.now.length - 1]!);
+  const [view, show] = useState<"time" | "graph">("time");
   const event = dossier.events.find((e) => e.id === selected)!;
   const relations = dossier.relations.filter((r) => r.source === selected);
   const positions = [...dossier.positions].sort((a, b) => Number(b.local) - Number(a.local));
@@ -54,30 +56,46 @@ function Context({ dossier }: { dossier: Dossier }) {
         <p className="context-outlet">{t("contextAsOf", { date: formatEventDate(dossier.as_of, lang) })}</p>
         {dossier.draft ? <p className="context-draft">{t("contextDraft")}</p> : null}
       </div>
-      <EventTimeline points={timeline(dossier)} selected={selected} select={select} />
-      <div className="context-columns">
-        <section className="context-detail" aria-live="polite">
-          <p className="context-outlet">
-            {formatEventDate(event.date, lang)}, {t(`status_${event.status}`)}
-          </p>
-          <p className="context-fact">{event.line[lang]}</p>
-          {relations.map((r) => (
-            <div key={r.target}>
-              <p>
-                <strong>
-                  {t(`kind_${r.kind}`)} ({t(basisKey(dossier, r))}):
-                </strong>{" "}
-                {r.line[lang]}
+      {dossier.concepts.length ? (
+        <div className="context-views">
+          <button type="button" aria-pressed={view === "time"} onClick={() => show("time")}>
+            {t("contextTimeline")}
+          </button>
+          <button type="button" aria-pressed={view === "graph"} onClick={() => show("graph")}>
+            {t("contextGraph")}
+          </button>
+        </div>
+      ) : null}
+      {view === "graph" ? (
+        <ConceptGraph dossier={dossier} />
+      ) : (
+        <>
+          <EventTimeline points={timeline(dossier)} selected={selected} select={select} />
+          <div className="context-columns">
+            <section className="context-detail" aria-live="polite">
+              <p className="context-outlet">
+                {formatEventDate(event.date, lang)}, {t(`status_${event.status}`)}
               </p>
-              {r.evidence.length ? <EvidenceLinks dossier={dossier} ids={r.evidence} /> : null}
-            </div>
-          ))}
-        </section>
-        <section>
-          <h2 className="context-heading">{t("contextNews")}</h2>
-          <EvidenceLinks dossier={dossier} ids={event.evidence} />
-        </section>
-      </div>
+              <p className="context-fact">{event.line[lang]}</p>
+              {relations.map((r) => (
+                <div key={r.target}>
+                  <p>
+                    <strong>
+                      {t(`kind_${r.kind}`)} ({t(basisKey(dossier, r))}):
+                    </strong>{" "}
+                    {r.line[lang]}
+                  </p>
+                  {r.evidence.length ? <EvidenceLinks dossier={dossier} ids={r.evidence} /> : null}
+                </div>
+              ))}
+            </section>
+            <section>
+              <h2 className="context-heading">{t("contextNews")}</h2>
+              <EvidenceLinks dossier={dossier} ids={event.evidence} />
+            </section>
+          </div>
+        </>
+      )}
       {positions.length ? (
         <section>
           <h2 className="context-heading">{t("contextPositions")}</h2>

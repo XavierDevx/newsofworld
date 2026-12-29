@@ -101,3 +101,25 @@ export function formatEventDate(date: string, lang: Lang): string {
     timeZone: "UTC",
   }).format(Date.UTC(year!, month - 1, day || 1));
 }
+
+/** The graph's drawing is 720 × 500. Concepts sit above and below the event, four to a row at most;
+ *  the event each one leads to sits beyond it. Fixed slots, so boxes never overlap. */
+export const CONCEPT_BOX = { width: 160, height: 60 };
+export const OTHER_BOX = { width: 150, height: 56 };
+export const CENTRE = { x: 270, y: 222, width: 180, height: 56 };
+
+type At = { x: number; y: number };
+
+export function graphLayout(concepts: Concept[]): { concept: At; other: At | null }[] {
+  const above = Math.ceil(concepts.length / 2);
+  return concepts.map((c, i) => {
+    const top = i < above;
+    const row = top ? above : concepts.length - above;
+    const middle = 360 + ((top ? i : i - above) - (row - 1) / 2) * 180;
+    const at = (box: typeof OTHER_BOX, y: number) => ({ x: middle - box.width / 2, y });
+    return {
+      concept: at(CONCEPT_BOX, top ? 100 : 340),
+      other: c.other || c.also_in.length ? at(OTHER_BOX, top ? 8 : 436) : null,
+    };
+  });
+}

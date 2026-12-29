@@ -1377,6 +1377,7 @@ legend {
 
 .timeline ol {
   display: flex;
+  hyphens: manual;
 }
 
 .timeline li {
@@ -1414,6 +1415,7 @@ legend {
 }
 
 .timeline-date {
+  min-height: 2.9em; /* room for two lines, so every mark sits on the same line */
   color: var(--text-2);
   font-size: var(--s-1);
 }
@@ -1470,7 +1472,10 @@ legend {
   color: var(--text-2);
 }
 
-.timeline-gap .timeline-mark::before,
+.timeline-gap .timeline-mark::before {
+  border-top-style: dashed; /* the line has a top edge only: the shorthand would give it four */
+}
+
 .timeline-gap .timeline-mark::after {
   border-style: dashed;
 }
@@ -1484,5 +1489,95 @@ legend {
   .context-columns {
     grid-template-columns: minmax(0, 38rem) minmax(16rem, 1fr);
     column-gap: 3rem;
+  }
+}
+
+.context-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.context-views button[aria-pressed="true"] {
+  background: var(--sunken);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.graph {
+  overflow-x: auto;
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+}
+
+.graph svg {
+  display: block;
+  margin: 0 auto;
+}
+
+.graph-edge {
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+.graph-edge-other {
+  stroke-dasharray: 5 5;
+}
+
+.graph-box {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.375rem;
+  overflow: hidden;
+  text-align: center;
+  font-size: var(--s-1);
+  line-height: 1.25;
+}
+
+.graph-centre {
+  background: var(--text);
+  color: var(--base);
+  border-radius: var(--radius-panel);
+}
+
+.graph-concept {
+  border: 2px solid var(--accent);
+  border-radius: 30px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.graph-concept[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--base);
+}
+
+.graph-concept:focus-visible {
+  outline-offset: -5px;
+  outline-color: var(--text);
+}
+
+.graph-other {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--base);
+  color: var(--text-2);
+}
+
+.graph-link {
+  display: inline-block;
+  margin-right: 0.75rem;
+}
+
+/* the drawing needs 720 px: the panel goes beside it only when both fit */
+@media (min-width: 64rem) {
+  .graph-columns {
+    grid-template-columns: minmax(0, 45rem) minmax(14rem, 1fr);
+    column-gap: 2rem;
   }
 }

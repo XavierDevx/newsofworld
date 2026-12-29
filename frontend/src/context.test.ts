@@ -1,5 +1,16 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { formatEventDate, loadDossier, loadIndex, timeline, type ContextEvent, type Dossier } from "./context";
+import {
+  CENTRE,
+  CONCEPT_BOX,
+  formatEventDate,
+  graphLayout,
+  loadDossier,
+  loadIndex,
+  OTHER_BOX,
+  timeline,
+  type ContextEvent,
+  type Dossier,
+} from "./context";
 
 const words = (text: string) => ({ en: text, es: text });
 const event = (id: string): ContextEvent => ({ id, date: "2026-01", line: words(id), status: "reported", evidence: [] });
@@ -58,5 +69,40 @@ describe("loading", () => {
     vi.stubGlobal("fetch", answer("", "text/plain", 500));
     await expect(loadDossier("x", new AbortController().signal)).rejects.toThrow();
     await expect(loadIndex(new AbortController().signal)).rejects.toThrow();
+  });
+});
+
+describe("graphLayout", () => {
+  const concept = (n: number) => ({
+    id: `Q${n}`,
+    name: words("n"),
+    why: words("w"),
+    evidence: [],
+    other: words("o"),
+    also_in: [],
+  });
+
+  it("keeps every box inside the drawing and apart, for 1 to 8 concepts", () => {
+    for (let n = 1; n <= 8; n++) {
+      const placed = graphLayout(Array.from({ length: n }, (_, i) => concept(i + 1)));
+      const boxes = [
+        CENTRE,
+        ...placed.flatMap((p) => [
+          { ...p.concept, ...CONCEPT_BOX },
+          { ...p.other!, ...OTHER_BOX },
+        ]),
+      ];
+      for (const [i, a] of boxes.entries()) {
+        expect(a.x >= 0 && a.y >= 0 && a.x + a.width <= 720 && a.y + a.height <= 500).toBe(true);
+        for (const b of boxes.slice(i + 1)) {
+          const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+          expect(apart).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("has no second box for a concept that leads nowhere", () => {
+    expect(graphLayout([{ ...concept(1), other: null }])[0]!.other).toBeNull();
   });
 });

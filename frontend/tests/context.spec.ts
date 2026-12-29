@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 import { dossier, mockContext } from "./context-fixtures";
 import { mockApi } from "./fixtures";
 
+const words = (text: string) => ({ es: text, en: text });
+
 test.describe("context pages", () => {
   test.beforeEach(async ({ page }) => {
     await mockApi(page);
@@ -100,4 +102,95 @@ test("the header stays one row on a 360 px phone in Spanish", async ({ page }) =
   await page.goto("/context");
   await expect(page.getByRole("link", { name: "Contexto" })).toBeVisible();
   expect((await page.locator(".header-inner").boundingBox())!.height).toBeLessThan(70);
+});
+
+const concepts = [
+  {
+    id: "Q1",
+    name: words("Aduana"),
+    why: words("La aduana une ambos"),
+    evidence: ["E1"],
+    other: words("La huelga de aduanas"),
+    also_in: [],
+  },
+  {
+    id: "Q2",
+    name: words("Dragado"),
+    why: words("El dragado une ambos"),
+    evidence: ["E2"],
+    other: null,
+    also_in: [{ id: "channel", title: words("El canal") }],
+  },
+];
+
+test.describe("concept graph", () => {
+  test.beforeEach(async ({ page }) => {
+    await mockApi(page);
+    await mockContext(page, [{ ...dossier, concepts }]);
+  });
+
+  test("a concept explains its link, cites it and names the other event", async ({ page }) => {
+    await page.goto("/context/harbour");
+    await page.getByRole("button", { name: "What it connects to" }).click();
+    const panel = page.locator(".graph-panel");
+    await expect(panel).toContainText("La aduana une ambos");
+    await expect(panel.getByRole("link", { name: /Outlet E1/ })).toBeVisible();
+    await expect(panel).toContainText("La huelga de aduanas");
+    await expect(panel).toContainText("No dossier yet");
+    await page.locator(".graph").getByRole("button", { name: "Dragado" }).click();
+    await expect(panel.getByRole("link", { name: "El canal" })).toHaveAttribute("href", "/context/channel");
+    await page.getByRole("button", { name: "How we got here" }).click();
+    await expect(page.locator(".context-detail")).toBeVisible();
+  });
+
+  test("a concept can be chosen with the keyboard", async ({ page }) => {
+    await page.goto("/context/harbour");
+    await page.getByRole("button", { name: "What it connects to" }).press("Enter");
+    await page.locator(".graph").getByRole("button", { name: "Dragado" }).press("Enter");
+    await expect(page.locator(".graph-panel")).toContainText("El dragado une ambos");
+  });
+
+  test("a narrow phone scrolls the drawing, not the page", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto("/context/harbour");
+    await page.getByRole("button", { name: "What it connects to" }).click();
+    await expect(page.locator(".graph")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  });
+
+  test("no accessibility violations, and no blocked style", async ({ page }) => {
+    const blocked: string[] = [];
+    page.on("console", (m) => /Content Security Policy/.test(m.text()) && blocked.push(m.text()));
+    await page.goto("/context/harbour");
+    await page.getByRole("button", { name: "What it connects to" }).click();
+    await expect(page.locator(".graph-panel")).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    expect(blocked).toEqual([]);
+  });
+});
+
+test("a dossier without concepts has no graph", async ({ page }) => {
+  await mockApi(page);
+  await mockContext(page);
+  await page.goto("/context/harbour");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "What it connects to" })).toHaveCount(0);
+});
+
+test("the timeline is one straight thin line, whatever the dates take", async ({ page }) => {
+  await mockApi(page);
+  const long = { ...dossier, events: dossier.events.map((e) => (e.id === "today" ? { ...e, date: "2026-12-28" } : e.id === "old" ? { ...e, date: "2015" } : e)) };
+  await mockContext(page, [long]);
+  await page.addInitScript(() => window.localStorage.setItem("now.interfaceLanguage", "es"));
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/context/harbour");
+  const marks = page.locator(".timeline-mark");
+  await expect(marks).toHaveCount(4);
+  const tops = await marks.evaluateAll((all) => all.map((m) => Math.round(m.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+  const sides = await page.locator(".timeline-gap .timeline-mark").evaluate((m) => {
+    const line = getComputedStyle(m, "::before");
+    return [line.borderTopStyle, line.borderLeftStyle, line.borderBottomStyle];
+  });
+  expect(sides).toEqual(["dashed", "none", "none"]);
 });
