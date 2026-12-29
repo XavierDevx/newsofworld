@@ -1,6 +1,6 @@
 # NOW: current events with context (design)
 
-Date: 2026-12-29 · Status: **draft, not yet approved** · Builds on `2026-12-07-now-design.md` and `docs/tasks/task-44-context-graph.md`. Where they differ on what the product is, this document wins once approved.
+Date: 2026-12-29 · Status: **approved by Javier on 2026-12-29** · Builds on `2026-12-07-now-design.md` and `docs/tasks/task-44-context-graph.md`. Where they differ on what the product is, this document wins.
 
 ## 1. Intent
 
@@ -68,11 +68,11 @@ Storage follows Task 44: dossiers are small JSON files; no always-on database.
 
 `DESIGN.md` today says "no dashboards, no card grids" and reading in one column. The timeline and graph are a deliberate change to it.
 
-## 7. Open questions
+## 7. Decisions (approved with this document, 2026-12-29)
 
-1. ~~Production approach~~ Decided: A (section 5).
-2. "Read inside" for the reader. All 138 registry sources are `link_only`. Recommendation: show the title and short extract from the feed, link out for the rest; full text only for sources whose terms allow it, one by one.
-3. Second dossier, needed before the graph means anything. Recommendation: Cuba.
-4. Task 44 questions 5 and 6 (licence of published dossiers; a person opens every link before publishing). Recommendation: yes to both.
+1. Dossiers are produced on request and Javier reviews them (section 5, A).
+2. Reader: show the title and short extract the feed provides and link to the original. Full text inside NOW only for sources whose terms allow it, checked one by one. All 138 registry sources are `link_only` today. This is less than the "read inside" first asked for.
+3. The second dossier is Cuba.
+4. Task 44 questions 5 and 6: published dossiers carry a licence, and a person opens every evidence link before publishing. Which licence is still to be chosen (share-alike sources such as Wikipedia constrain it).
 
 Left to the builder: graph layout, how concepts are stored in the dossier, how pages are generated and served.

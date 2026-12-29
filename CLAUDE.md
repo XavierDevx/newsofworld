@@ -1,6 +1,6 @@
 # NOW: News of World
 
-Read `docs/superpowers/specs/2026-12-07-now-design.md` first. It is the approved design.
+Read `docs/superpowers/specs/2026-12-07-now-design.md` first. It is the approved design. Then read `docs/superpowers/specs/2026-12-29-now-context-design.md` (approved 2026-12-29): where the two differ on what the product is, the newer one wins.
 
 ## Status
 
