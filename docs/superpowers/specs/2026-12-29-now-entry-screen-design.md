@@ -1,6 +1,6 @@
 # NOW: one entry screen, light (design)
 
-Date: 2026-12-29 · Status: **waiting for Javier's approval** · Builds on `2026-12-29-now-context-design.md`. Once approved, this document wins where they differ.
+Date: 2026-12-29 · Status: **approved by Javier on 2026-12-29** · Builds on `2026-12-29-now-context-design.md`. Where they differ, this document wins.
 
 Lines marked **(my call)** were not asked for or decided by Javier. Check those.
 
