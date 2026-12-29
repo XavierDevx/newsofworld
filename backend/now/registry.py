@@ -16,6 +16,12 @@ _HOST = re.compile(
     r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 )
 AccessPolicy = Literal["link_only", "reader_transient", "reader_licensed"]
+# the filters of the news list (entry screen design, 2026-12-29), one per feed
+Category = Literal[
+    "chile", "mundo", "tecnologia", "salud", "deporte", "cine-tv", "videojuegos", "economia"
+]
+# what the publisher's feed terms let the news list show: see docs/reviews/feed-terms-review.md
+NewsUse = Literal["extract", "title", "none"]
 
 
 class SourceEntry(BaseModel):
@@ -40,6 +46,9 @@ class SourceEntry(BaseModel):
     # hosts whose pages reader mode may fetch for this source (the host or any subdomain);
     # a feed can link to other sites, whose terms nobody reviewed
     reader_hosts: list[str] = Field(default_factory=list)
+    # unset keeps the feed out of the news list
+    category: Category | None = None
+    news_use: NewsUse = "extract"
 
     @model_validator(mode="after")
     def _reader_needs_hosts(self) -> "SourceEntry":

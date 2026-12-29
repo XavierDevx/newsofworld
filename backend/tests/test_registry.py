@@ -107,3 +107,19 @@ def test_no_guardian_or_nyt_feed_is_in_the_registry() -> None:
         host = urlsplit(entry.feed_url).hostname or ""
         assert not host.endswith(("theguardian.com", "guardian.co.uk", "nytimes.com")), entry.id
         assert not entry.id.startswith(("guardian-", "nyt-")), entry.id
+
+
+def test_every_shipped_feed_has_a_category() -> None:
+    entries = load_registry(ROOT / "sources" / "sources.yaml")
+    assert [e.id for e in entries if e.category is None] == []
+
+
+def test_an_unknown_category_is_refused() -> None:
+    with pytest.raises(ValidationError):
+        SourceEntry(**entry(category="politica"))
+
+
+def test_news_use_defaults_to_the_extract() -> None:
+    assert SourceEntry(**entry()).news_use == "extract"
+    with pytest.raises(ValidationError):
+        SourceEntry(**entry(news_use="everything"))
