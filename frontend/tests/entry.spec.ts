@@ -1,0 +1,98 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { mockContext } from "./context-fixtures";
+import { mockApi } from "./fixtures";
+import { mockNews } from "./news-fixtures";
+
+const rows = (page: Page) => page.locator(".news > li");
+
+async function inViewport(page: Page, height: number) {
+  const bottoms = await rows(page).evaluateAll((items) => items.map((i) => i.getBoundingClientRect().bottom));
+  return bottoms.filter((b) => b <= height).length;
+}
+
+test.describe("the entry screen: news", () => {
+  test.beforeEach(async ({ page }) => {
+    await mockApi(page);
+    await mockContext(page, []);
+    await mockNews(page);
+  });
+
+  test("ten rows are visible without scrolling on a wide screen", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await expect(rows(page)).toHaveCount(25);
+    expect(await inViewport(page, 900)).toBeGreaterThanOrEqual(10);
+  });
+
+  test("a category filter is an address that survives a reload", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("navigation", { name: "Categories" }).getByRole("link", { name: "Chile" }).click();
+    await expect(page).toHaveURL(/\/\?c=chile$/);
+    await expect(rows(page)).toHaveCount(13);
+    await expect(page.getByText(/Headline mundo/)).toHaveCount(0);
+    await page.reload();
+    await expect(rows(page)).toHaveCount(13);
+    await expect(page.getByRole("link", { name: "Chile", exact: true })).toHaveAttribute("aria-current", "page");
+  });
+
+  test("an excerpt opens under its row, and a title links out", async ({ page }) => {
+    await page.goto("/");
+    const first = rows(page).first();
+    const button = first.getByRole("button", { name: "Excerpt" });
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await button.click();
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    await expect(first).toContainText("Excerpt of chile 1");
+    const link = first.getByRole("link", { name: "Headline chile 1" });
+    await expect(link).toHaveAttribute("href", "https://outlet.example/chile/1");
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    await expect(first).toContainText("The Harbour Post");
+  });
+
+  test("a row in another language says which", async ({ page }) => {
+    await page.goto("/?c=chile");
+    await expect(rows(page).filter({ hasText: "Headline chile 30" }).locator(".news-lang")).toHaveText("es");
+    await expect(rows(page).first().locator(".news-lang")).toHaveCount(0);
+  });
+
+  test("the list says when it was updated and where it ends", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByText("Updated 1 hour ago")).toBeVisible();
+    await expect(page.getByText("That is everything from the last 7 days.")).toBeVisible();
+  });
+
+  test("a category that fails to load says so, not 'no news', and can be retried", async ({ page }) => {
+    await mockNews(page, { broken: ["chile"] });
+    await page.goto("/?c=chile");
+    await expect(page.getByRole("alert")).toContainText("Could not load the news.");
+    await expect(page.getByText(/No news/)).toHaveCount(0);
+    await mockNews(page);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(rows(page)).toHaveCount(13);
+  });
+
+  test("an empty category says there is no news", async ({ page }) => {
+    await page.goto("/?c=deporte");
+    await expect(page.getByText("No news in the last 7 days.")).toBeVisible();
+  });
+
+  test("events lists the dossiers", async ({ page }) => {
+    await mockContext(page);
+    await page.goto("/?c=eventos");
+    await expect(page.getByRole("main").getByRole("link", { name: "The harbour closes" })).toHaveAttribute("href", "/context/harbour");
+  });
+
+  for (const scheme of ["light", "dark"] as const) {
+    test(`a phone fits it, ${scheme}, and it passes axe`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width: 360, height: 740 });
+      await page.goto("/");
+      await expect(rows(page).first()).toBeVisible();
+      expect(await inViewport(page, 740)).toBeGreaterThanOrEqual(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+      await rows(page).first().getByRole("button", { name: "Excerpt" }).click();
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    });
+  }
+});

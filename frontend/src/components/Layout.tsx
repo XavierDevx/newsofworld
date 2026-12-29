@@ -24,8 +24,9 @@ function RouteChange() {
 }
 
 /** Lists and the story use a wide screen (see DESIGN.md 4); reading and settings keep the reading measure. */
-function layoutOf(raw: string): "list" | "story" | "context" | undefined {
+function layoutOf(raw: string): "entry" | "list" | "story" | "context" | undefined {
   const pathname = raw.length > 1 ? raw.replace(/\/+$/, "") : raw;
+  if (pathname === "/") return "entry";
   if (/^\/context\/[^/]+$/.test(pathname)) return "context";
   if (pathname === "/digest" || pathname === "/sources") return "list";
   if (/^\/story\/[^/]+$/.test(pathname)) return "story"; // a longer address is an unknown page

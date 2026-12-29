@@ -57,7 +57,7 @@ export interface DossierSummary extends DossierRef {
 
 /** The file's content, or null when there is no such file: a static host may answer a missing one
  *  with the app's own page and status 200. */
-async function readJson<T>(path: string, signal: AbortSignal): Promise<T | null> {
+export async function readJson<T>(path: string, signal: AbortSignal): Promise<T | null> {
   const response = await fetch(path, { signal });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`${path}: ${response.status}`);

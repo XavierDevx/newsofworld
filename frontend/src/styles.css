@@ -844,6 +844,81 @@ legend {
   }
 }
 
+/* The entry screen (DESIGN.md 5.20): sans-serif rows, two columns on a wide screen. */
+.news > li {
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.news h2 {
+  font-size: var(--s0);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.news h2 a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.news h2 a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.news-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+  color: var(--text-3);
+  font-size: var(--s-1);
+}
+
+.news-lang {
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+/* the 44 px target reaches into the row's own padding, so the row stays dense */
+.news-more {
+  min-height: 44px;
+  margin: -0.625rem 0 -0.625rem auto;
+  padding: 0 0.5rem;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.news-extract {
+  color: var(--text-2);
+  padding-top: 0.25rem;
+}
+
+.news-updated {
+  color: var(--text-3);
+  font-size: var(--s-1);
+}
+
+@media (min-width: 64rem) {
+  .page[data-layout="entry"] .news {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2rem;
+    align-items: start;
+  }
+}
+
+.page[data-layout="entry"] > * + * {
+  margin-top: 0.75rem;
+}
+
+.page[data-layout="entry"] .sections ul {
+  margin-bottom: 0;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

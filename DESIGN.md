@@ -236,6 +236,12 @@ An address that leads nowhere, or a story the API does not have (404, or 422 for
 - **Concept graph**: the event in the centre, its concepts around it (solid line), and the other events they lead to (dashed line). The same information is reachable as buttons and text.
 - A draft says so under the title, in the `no-source` colour. Unconfirmed notes say that no source supports them.
 
+### 5.20 Entry screen (design `docs/superpowers/specs/2026-12-29-now-entry-screen-design.md`, approved by Javier 2026-12-29)
+
+`/` is the one screen, and it replaces the Home (5.14), the Digest and the story pages. Where this differs from sections 1, 3 and 4, this wins: the screen is denser than a reading page, its headlines are sans-serif, and news rows sit in two columns on a wide screen (one on a phone). Top to bottom: the event block, the category filters (the form of 5.8, one scrollable line below the wide layout), when the list was updated, the rows, and the line that says where the list ends.
+
+A news row is a title that links out, then category, outlet, age, the language code when it differs from the interface's, and an "Excerpt" button that opens the publisher's short excerpt under the row. No images, no cards. Colour, focus, 44 px targets, "no source" and finite lists are unchanged.
+
 ## 6. What is taken from Fluent, and what is not
 
 Taken: layered surfaces (`base`, `surface`, `sunken`); a translucent sticky header (a light `backdrop-filter` blur over `surface`, the only "acrylic" in the product); rounded corners (4 px on controls, 8 px on panels, nothing larger); a clear 2 px focus ring in `accent`; short decelerating motion; the system typeface.
