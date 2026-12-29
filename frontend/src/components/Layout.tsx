@@ -7,7 +7,6 @@ import { LangButton } from "./LangButton";
 import { Logo } from "./Logo";
 import { SearchBox } from "./SearchBox";
 import { ThemeButton } from "./ThemeButton";
-import { WeatherProvider } from "../weatherContext";
 
 /** On a route change: back to the top and focus on the page, so keyboard and screen-reader users start there. */
 function RouteChange() {
@@ -47,7 +46,7 @@ export function Layout() {
   const { pathname, search } = useLocation();
   const layout = layoutOf(pathname);
   return (
-    <WeatherProvider>
+    <>
       <div className="app">
         <a className="skip" href="#content">
           {t("skip")}
@@ -76,6 +75,6 @@ export function Layout() {
         </main>
         <Footer />
       </div>
-    </WeatherProvider>
+    </>
   );
 }

@@ -9,7 +9,8 @@ import json
 import shutil
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
+import threading
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, get_args
@@ -20,6 +21,7 @@ from pydantic import BaseModel, TypeAdapter
 
 from now.ingest import (
     FUTURE_SLACK,
+    HARD_FETCH_S,
     INGEST_WORKERS,
     DomainLimiter,
     FeedItem,
@@ -62,8 +64,9 @@ def build_items(entry: SourceEntry, fetched: list[FeedItem], now: datetime) -> l
         # an undated item could never expire honestly: it would look new on every run
         if url is None or not title or it.published_at is None:
             continue
-        published = now if it.published_at > now + FUTURE_SLACK else it.published_at
-        if published < now - KEEP:
+        # a future date waits until it arrives: re-dated to "now" it would return on every run
+        published = it.published_at
+        if published > now + FUTURE_SLACK or published < now - KEEP:
             continue
         assert entry.category is not None
         items.append(
@@ -74,7 +77,8 @@ def build_items(entry: SourceEntry, fetched: list[FeedItem], now: datetime) -> l
                 language=entry.language,
                 category=entry.category,
                 published=published,
-                extract="" if entry.news_use == "title" else _extract(it.summary),
+                # twice: a summary with escaped markup holds tags after the first pass
+                extract="" if entry.news_use == "title" else _extract(_extract(it.summary)),
             )
         )
     return items
@@ -90,7 +94,7 @@ def merge(
     """What was published plus what the feeds hold now, under today's registry. A URL already
     published keeps its source and date; its words are the newest ones."""
     entries = {e.id: e for e in registry if _listed(e)}
-    by_url = {i.url: i for i in previous}
+    by_url = {i.url: i for i in previous if i.source in entries}
     for item in fresh:
         known = by_url.get(item.url)
         if known is None:
@@ -167,6 +171,7 @@ def write_files(
             "at": now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "feeds": sum(_listed(e) for e in registry),
             "failed": sorted(failed),
+            "categories": list(get_args(Category)),
         },
     )
     _write(out / "sources.json", [_profile(e) for e in registry])
@@ -189,10 +194,14 @@ def read_previous(base: str, client: httpx.Client) -> list[Item]:
         except (httpx.HTTPError, ValueError) as exc:
             raise ReadBackError(f"{name}.json: {type(exc).__name__}") from exc
 
-    read("status")
+    status = read("status")
+    # a category added since that publication has no file yet
+    published = status.get("categories") if isinstance(status, dict) else None
     rows = TypeAdapter(list[Item])
     items: list[Item] = []
     for category in get_args(Category):
+        if published is not None and category not in published:
+            continue
         try:
             items += rows.validate_python(read(category))
         except ValueError as exc:  # the message would quote the rows
@@ -207,9 +216,10 @@ def fetch_all(
     does is contained. Returns the items and, per failed source, why."""
     limiter = DomainLimiter(1.0)
 
-    def one(entry: SourceEntry) -> tuple[list[Item], str | None]:
+    def one(entry: SourceEntry, fetching: dict[str, float]) -> tuple[list[Item], str | None]:
         try:
             with limiter.slot(entry.feed_url):
+                fetching[entry.id] = time.monotonic()
                 result: FetchResult = fetch_feed(entry, client, None)
             if result.status == "error":
                 return [], result.error or "error"
@@ -218,13 +228,40 @@ def fetch_all(
             return [], f"unexpected {type(exc).__name__}"  # type only: messages can quote the feed
 
     listed = [e for e in registry if _listed(e)]
+    done: dict[str, tuple[list[Item], str | None]] = {}
+    fetching: dict[str, float] = {}
+
+    def run(entry: SourceEntry) -> None:
+        done[entry.id] = one(entry, fetching)
+
+    # Daemon threads and not a pool: a server that trickles its headers never trips a timeout, and
+    # a pool is joined at exit. A source past HARD_FETCH_S is left behind and its place is reused.
+    waiting = list(listed)
+    running: dict[str, tuple[threading.Thread, float]] = {}
+    while waiting or running:
+        while waiting and len(running) < INGEST_WORKERS:
+            entry = waiting.pop(0)
+            thread = threading.Thread(target=run, args=(entry,), daemon=True)
+            running[entry.id] = (thread, time.monotonic())
+            thread.start()
+        time.sleep(0.02)
+        clock = time.monotonic()
+        for source_id, (thread, spawned) in list(running.items()):
+            since = fetching.get(source_id)
+            # the second limit is for a source still waiting for a host that an abandoned one holds
+            late = clock - since > HARD_FETCH_S if since else clock - spawned > 2 * HARD_FETCH_S
+            if late or not thread.is_alive():
+                del running[source_id]
+
     items: list[Item] = []
     failed: dict[str, str] = {}
-    with ThreadPoolExecutor(max_workers=INGEST_WORKERS) as pool:
-        for entry, (got, error) in zip(listed, pool.map(one, listed), strict=True):
-            items += got
-            if error:
-                failed[entry.id] = error
+    for entry in listed:
+        got, error = done.get(entry.id, ([], "no answer in time"))
+        items += got
+        if error:
+            failed[entry.id] = error
+        elif not got:
+            print(f"no items: {entry.id}")
     return items, failed
 
 

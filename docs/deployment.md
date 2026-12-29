@@ -177,6 +177,15 @@ Steps to turn it on:
 4. Set the variable `NOW_SITE_URL` to it. Scheduled runs read the previous news files from there, and
    publish nothing if they cannot.
 
+Until the terms review sets `news_use: extract` on a source in `sources.yaml`, the job publishes its titles
+and links only.
+
+**To take the site down:** setting `NOW_PUBLISH` to anything else only stops new runs; what is published stays.
+Delete the Worker `now-site` in the Cloudflare dashboard. The browser drops items older than seven days and says
+when the list has not been updated, but the files themselves stay readable until then.
+
+**Adding a category** needs nothing: the next run finds it missing from the last publication and starts it empty.
+
 Cloudflare limits, **taken from web search results on 2026-12-29, not read on the pages** (the sandbox
 cannot reach developers.cloudflare.com): 20,000 static files per version on Free, 25 MiB a file, requests
 to static assets free and unlimited. No limit on deploys per day was found; that is not proof there is none,

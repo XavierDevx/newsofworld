@@ -48,7 +48,8 @@ class SourceEntry(BaseModel):
     reader_hosts: list[str] = Field(default_factory=list)
     # unset keeps the feed out of the news list
     category: Category | None = None
-    news_use: NewsUse = "extract"
+    # "extract" is set only after the feed's terms were read (docs/reviews/feed-terms-review.md)
+    news_use: NewsUse = "title"
 
     @model_validator(mode="after")
     def _reader_needs_hosts(self) -> "SourceEntry":

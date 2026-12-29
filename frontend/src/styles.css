@@ -474,32 +474,12 @@ legend {
   .page[data-layout="list"] .profile + .profile {
     margin-top: 0;
   }
-
-  .page[data-layout="story"] {
-    display: grid;
-    grid-template-columns: minmax(0, 38rem) minmax(16rem, 1fr);
-    column-gap: 3rem;
-    align-items: start;
-    align-content: start; /* a short page (loading, not found) keeps its rows at the top */
-  }
-
-  /* "Back" takes the first row across both columns; the claims and their sources start under it */
-  .page[data-layout="story"] > .back {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    justify-self: start;
-  }
-
-  /* the sections after the claims (coverage timeline, other coverage) stack in the claims column */
-  .page[data-layout="story"] > .section,
-  .page[data-layout="story"] > .not-found {
-    grid-column: 1;
-  }
 }
 
 @media (min-width: 90rem) {
   .header-inner,
   .footer-inner,
+  .page[data-layout="entry"],
   .page[data-layout="list"] {
     max-width: 86rem;
   }
@@ -616,9 +596,6 @@ legend {
 .event-line {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
-  border-top: 2px solid var(--border-strong);
-  padding-top: 0.375rem;
   font-size: var(--s-1);
 }
 
@@ -627,17 +604,18 @@ legend {
   flex-direction: column;
   flex: 1 1 0;
   min-width: 0;
+  /* the line is drawn item by item, so a gap is a stretch that is dashed and not a second line */
+  border-top: 2px solid var(--border-strong);
+  padding: 0.375rem 0.375rem 0;
 }
 
 .event-line li:last-child {
   text-align: right;
 }
 
-.event-gap {
+.event-line li.event-gap {
+  border-top-style: dashed;
   color: var(--text-3);
-  border-top: 2px dashed var(--border-strong);
-  margin-top: calc(-0.375rem - 2px);
-  padding-top: 0.375rem;
   text-align: center;
 }
 
@@ -898,11 +876,6 @@ legend {
   background: var(--sunken);
   color: var(--text);
   border-color: var(--text-2);
-}
-
-/* Coverage timeline (DESIGN.md 5.12): a row per outlet on one time axis; dots are decoration. */
-.timeline > * + * {
-  margin-top: 0.5rem;
 }
 
 /* Loading (DESIGN.md 5.15): the line of the logo drawn, then the dot. The same markup is the splash

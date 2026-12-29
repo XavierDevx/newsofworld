@@ -119,7 +119,7 @@ def test_an_unknown_category_is_refused() -> None:
         SourceEntry(**entry(category="politica"))
 
 
-def test_news_use_defaults_to_the_extract() -> None:
-    assert SourceEntry(**entry()).news_use == "extract"
+def test_no_extract_is_published_until_the_terms_were_read() -> None:
+    assert SourceEntry(**entry()).news_use == "title"
     with pytest.raises(ValidationError):
         SourceEntry(**entry(news_use="everything"))

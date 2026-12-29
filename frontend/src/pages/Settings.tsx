@@ -1,3 +1,4 @@
+import { WeatherProvider } from "../weatherContext";
 import { Link } from "react-router-dom";
 import { WeatherChip } from "../components/WeatherChip";
 import { WeatherSettings } from "../components/WeatherSettings";
@@ -10,7 +11,7 @@ const CHOICES: { value: Lang; name: string }[] = [
   { value: "es", name: "Español" },
 ];
 
-export function SettingsPage() {
+function Settings() {
   const { t, lang, setLang } = useI18n();
   useTitle(t("settingsTitle"));
   return (
@@ -43,5 +44,14 @@ export function SettingsPage() {
         </p>
       </section>
     </>
+  );
+}
+
+/** The weather is asked for only here, where it is shown. */
+export function SettingsPage() {
+  return (
+    <WeatherProvider>
+      <Settings />
+    </WeatherProvider>
   );
 }

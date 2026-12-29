@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useI18n } from "../i18n";
 import { languageName, relativeTime, safeHttpUrl } from "../lib";
 import type { NewsItem } from "../news";
@@ -20,9 +20,10 @@ function Row({ item, outlet, now, more }: { item: NewsItem; outlet: string; now:
   const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
   const url = safeHttpUrl(item.url);
+  const titleId = useId();
   return (
     <li>
-      <h2 lang={item.language}>
+      <h2 id={titleId} lang={item.language}>
         {url ? (
           <a href={url} rel="noopener noreferrer">
             {item.title}
@@ -41,7 +42,7 @@ function Row({ item, outlet, now, more }: { item: NewsItem; outlet: string; now:
           </abbr>
         )}
         {item.extract ? (
-          <button type="button" className="news-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button type="button" className="news-more" aria-describedby={titleId} aria-expanded={open} onClick={() => setOpen(!open)}>
             {more}
           </button>
         ) : null}

@@ -1,3 +1,4 @@
+import { useDeferredValue } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { EventStrip } from "../components/EventStrip";
 import { NewsFilters } from "../components/NewsFilters";
@@ -7,8 +8,8 @@ import { SearchResults } from "../components/SearchResults";
 import { formatEventDate, loadIndex } from "../context";
 import { useI18n } from "../i18n";
 import { relativeTime } from "../lib";
-import { loadNews, loadSources, loadStatus, parseFilter, type Category } from "../news";
-import { useApi } from "../useApi";
+import { loadNews, loadSources, loadStatus, parseFilter, type Category, type NewsStatus } from "../news";
+import { useApi, type Remote } from "../useApi";
 import { useTitle } from "../useTitle";
 
 /** The one screen (entry screen design, 2026-12-29). */
@@ -17,7 +18,8 @@ export function EntryPage() {
   useTitle("");
   const [params] = useSearchParams();
   const filter = parseFilter(params.get("c"));
-  const query = (params.get("q") ?? "").trim();
+  // drawing a long result list must not hold up the typing
+  const query = useDeferredValue((params.get("q") ?? "").trim());
   return (
     <>
       <h1 className="visually-hidden">{t("newsTitle")}</h1>
@@ -46,14 +48,36 @@ function News({ name }: { name: "latest" | Category }) {
       {(items) => (
         <>
           {status.state.status === "ok" ? (
-            <p className="news-updated">{t("newsUpdated", { age: relativeTime(status.state.data.at, new Date(), lang) })}</p>
+            <p className="news-updated">
+              {t("newsUpdated", { age: relativeTime(status.state.data.at, new Date(), lang) })}
+              {Date.now() - Date.parse(status.state.data.at) > STALE_MS ? <strong> {t("newsStale")}</strong> : null}
+            </p>
           ) : null}
+          {status.state.status === "error" ? <p className="news-updated">{t("newsUpdatedUnknown")}</p> : null}
           {items.length ? <NewsList items={items} names={names} /> : <p className="state">{t("newsEmpty")}</p>}
-          {items.length ? <p className="end">{t("newsEnd")}</p> : null}
+          {items.length ? <End shown={items.length} cap={name === "latest" ? 100 : 200} status={status.state} /> : null}
         </>
       )}
     </Show>
   );
+}
+
+/** The job runs every two hours, and its schedule slips; past this something is wrong. */
+const STALE_MS = 6 * 3_600_000;
+
+/** How the list ends, saying only what is known: a cut list and a missed feed are not "everything". */
+function End({ shown, cap, status }: { shown: number; cap: number; status: Remote<NewsStatus> }) {
+  const { t } = useI18n();
+  if (shown >= cap) return <p className="end">{t("newsCut", { n: cap })}</p>;
+  if (status.status !== "ok") return null;
+  const { failed, at } = status.data;
+  if (failed.length)
+    return (
+      <p className="end">
+        {t("newsPartial", { n: failed.length })} <Link to="/sources">{t("newsPartialWhich")}</Link>
+      </p>
+    );
+  return Date.now() - Date.parse(at) > STALE_MS ? null : <p className="end">{t("newsEnd")}</p>;
 }
 
 function Events() {

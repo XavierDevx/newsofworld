@@ -59,11 +59,26 @@ export interface DossierSummary extends DossierRef {
  *  with the app's own page and status 200. */
 export async function readJson<T>(path: string, signal: AbortSignal): Promise<T | null> {
   // a connection that never answers is given up on, as the old API calls were (Task 36, I7)
-  const response = await fetch(path, { signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]) });
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`${path}: ${response.status}`);
-  if (!(response.headers.get("content-type") ?? "").includes("json")) return null;
-  return (await response.json()) as T;
+  // by hand: AbortSignal.any is missing in older phones' browsers
+  const controller = new AbortController();
+  const stop = () => controller.abort(signal.reason);
+  signal.addEventListener("abort", stop);
+  if (signal.aborted) stop();
+  const timer = setTimeout(() => controller.abort(new DOMException("too slow", "TimeoutError")), 15_000);
+  try {
+    const response = await fetch(path, { signal: controller.signal });
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      const error = new Error(`${path}: ${response.status}`);
+      if (response.status >= 500) error.name = "ServiceError";
+      throw error;
+    }
+    if (!(response.headers.get("content-type") ?? "").includes("json")) return null;
+    return (await response.json()) as T;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", stop);
+  }
 }
 
 export async function loadIndex(signal: AbortSignal): Promise<DossierSummary[]> {

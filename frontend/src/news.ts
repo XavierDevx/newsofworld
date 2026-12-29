@@ -56,8 +56,10 @@ async function required<T>(path: string, signal: AbortSignal): Promise<T> {
   return found;
 }
 
-export const loadNews = (name: "latest" | Category, signal: AbortSignal) =>
-  required<NewsItem[]>(`/news/${name}.json`, signal);
+/** An item leaves after seven days even when the job that drops it has stopped. */
+const KEEP_MS = 7 * 24 * 3_600_000;
+export const loadNews = async (name: "latest" | Category, signal: AbortSignal) =>
+  (await required<NewsItem[]>(`/news/${name}.json`, signal)).filter((i) => Date.now() - Date.parse(i.published) < KEEP_MS);
 export const loadStatus = (signal: AbortSignal) => required<NewsStatus>("/news/status.json", signal);
 export const loadSources = (signal: AbortSignal) => required<SourceProfile[]>("/sources.json", signal);
 
@@ -85,7 +87,7 @@ export interface Everything {
   names: Map<string, string>;
   dossiers: Dossier[];
   /** What could not be loaded, and so was not searched. */
-  failed: (Category | "eventos")[];
+  failed: (Category | "eventos" | "sources")[];
 }
 
 async function loadEverything(): Promise<Everything> {
@@ -96,16 +98,15 @@ async function loadEverything(): Promise<Everything> {
   );
   const names = await loadSources(signal).then(
     (all) => new Map(all.map((s) => [s.id, s.name])),
-    () => new Map<string, string>(),
+    () => (failed.push("sources"), new Map<string, string>()),
   );
-  const dossiers = await loadIndex(signal)
-    .then((index) => Promise.all(index.map((d) => loadDossier(d.id, signal))))
-    .then(
-      (all) => all.filter((d) => d !== null),
-      () => (failed.push("eventos"), []),
-    );
+  // each dossier on its own: one that cannot be loaded does not take the others out of the search
+  const lost = () => (failed.push("eventos"), null);
+  const index = await loadIndex(signal).catch(() => (lost(), []));
+  const loaded = await Promise.all(index.map((d) => loadDossier(d.id, signal).then((x) => x ?? lost(), lost)));
+  const dossiers = loaded.filter((d) => d !== null);
   const items = files.flat().sort((a, b) => b.published.localeCompare(a.published));
-  const order = [...CATEGORIES, "eventos"] as const;
+  const order = [...CATEGORIES, "eventos", "sources"] as const;
   return { items, names, dossiers, failed: order.filter((name) => failed.includes(name)) };
 }
 

@@ -11,7 +11,7 @@ The product's job is to let someone understand a story and check where each stat
 Principles:
 
 1. **Text is the interface.** Headlines and summaries are set like a book page; controls are small and recede.
-2. **One thing to read at a time.** Reading is one column on every screen size, and nothing competes with it: no dashboards, no card grids, no sidebar of widgets. On a wide screen (section 4) a list uses columns so the page is not mostly empty, and the story keeps its reading column with the sources panel beside it. *(Amended with the wide-screen layout; confirmed by Javier 2026-12-09.)*
+2. **One thing to read at a time.** Reading is one column on every screen size, and nothing competes with it: no dashboards, no card grids, no sidebar of widgets. On a wide screen (section 4) a list uses columns so the page is not mostly empty, and the story keeps its reading column with the sources panel beside it. *(Amended with the wide-screen layout; confirmed by Javier 2026-12-09.)* *(Since the entry screen design of 2026-12-29, section 5.20: the first screen is not reading but choosing, so it is a dense list in a web-page shape, with one event block above it. Reading a dossier keeps this principle.)*
 3. **Provenance is visible but quiet.** Every claim ends with its source markers; a claim without a source says so in plain words. This is the one distinctive element of the interface (section 5.3).
 4. **Fewer elements, not more styling.** Before adding a border, a badge or an icon, remove something else.
 5. **Calm.** No entrance animations, no autoplay, no infinite scroll (the product rule: lists end, stories show 3 to 5 antecedents and an end of the road).

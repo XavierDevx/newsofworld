@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigationType, useSearchParams } from "react-router-dom";
 import { useI18n } from "../i18n";
 import { everything } from "../news";
 
@@ -9,7 +9,14 @@ export function SearchBox() {
   const [params, setParams] = useSearchParams();
   const asked = params.get("q") ?? "";
   const [text, setText] = useState(asked);
-  useEffect(() => setText(asked), [asked]); // a filter link or "back" clears or restores it
+  // A link or "back" clears or restores the box. Its own navigations do not: they reach the address
+  // late on a slow device, and would overwrite what was typed since.
+  const { key, state } = useLocation();
+  const own = useNavigationType() === "REPLACE" && (state as { typed?: boolean } | null)?.typed === true;
+  useEffect(() => {
+    if (!own) setText(asked);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
   return (
     <input
       type="search"
@@ -24,7 +31,7 @@ export function SearchBox() {
         const changed = new URLSearchParams(params);
         if (next) changed.set("q", next);
         else changed.delete("q");
-        setParams(changed, { replace: true });
+        setParams(changed, { replace: true, state: { typed: true } });
       }}
     />
   );

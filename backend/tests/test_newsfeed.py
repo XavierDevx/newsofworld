@@ -1,9 +1,11 @@
 import json
 import logging
+import threading
+import time
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import httpx
 import pytest
@@ -20,7 +22,7 @@ from now.newsfeed import (
     read_previous,
     write_files,
 )
-from now.registry import SourceEntry
+from now.registry import Category, SourceEntry
 
 NOW = datetime(2027, 1, 10, 12, tzinfo=UTC)
 
@@ -45,7 +47,7 @@ def source(id: str = "a", **over: Any) -> SourceEntry:
     )
 
 
-ENTRY = source()
+ENTRY = source(news_use="extract")
 REG = [ENTRY, source("busy")] + [source(f"s{n}") for n in range(40)]
 
 
@@ -82,9 +84,13 @@ def test_an_undated_item_is_not_listed() -> None:
     assert build_items(ENTRY, [feed_item(published_at=None)], NOW) == []
 
 
-def test_a_future_date_becomes_the_time_it_was_first_seen() -> None:
-    [one] = build_items(ENTRY, [feed_item(published_at=NOW + timedelta(days=30))], NOW)
-    assert one.published == NOW
+def test_a_date_in_the_future_waits_until_it_arrives() -> None:
+    ahead = [feed_item(published_at=NOW + timedelta(days=30))]
+    # listed as new on each run it was still in the feed, it would never leave
+    for later in (NOW, NOW + timedelta(days=8), NOW + timedelta(days=16)):
+        assert build_items(ENTRY, ahead, later) == []
+    [one] = build_items(ENTRY, ahead, NOW + timedelta(days=30, hours=1))
+    assert one.published == NOW + timedelta(days=30)
 
 
 def test_hostile_feed_content_is_cleaned() -> None:
@@ -129,6 +135,7 @@ def test_category_files_hold_at_most_200_and_no_category_is_missing(tmp_path: Pa
     assert json.loads((news / "economia.json").read_text()) == []
     assert len(json.loads((news / "latest.json").read_text())) == 100
     status = json.loads((news / "status.json").read_text())
+    assert status.pop("categories") == list(get_args(Category))
     assert status == {"at": "2027-01-10T12:00:00Z", "feeds": len(REG), "failed": ["busy"]}
     first = json.loads((tmp_path / "sources.json").read_text())[0]
     assert first["site"] == "https://a.example" and first["provenance"] == "test"
@@ -212,3 +219,58 @@ def test_the_output_names_no_title(
     said = capsys.readouterr()
     assert "SECRET" not in said.out + said.err + caplog.text
     assert "b" in said.out
+
+
+def test_tags_written_as_text_do_not_reach_the_page() -> None:
+    [one] = build_items(ENTRY, [feed_item(summary="&lt;p&gt;Hola&lt;/p&gt;")], NOW)
+    assert one.extract == "Hola"
+
+
+def test_a_url_left_by_a_source_that_is_gone_can_be_listed_by_another() -> None:
+    [one] = merge([item(source="gone")], [item()], REG, NOW)
+    assert one.source == "a"
+
+
+def test_a_category_that_was_not_published_yet_is_empty_not_a_failure(tmp_path: Path) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        name = request.url.path.removeprefix("/news/")
+        if name == "status.json":
+            return httpx.Response(200, json={"categories": ["chile"]})
+        if name == "chile.json":
+            return httpx.Response(200, json=[item().model_dump(mode="json")])
+        return httpx.Response(200, html="<!doctype html>")
+
+    client = httpx.Client(transport=httpx.MockTransport(handle))
+    assert [i.url for i in read_previous("https://site.example", client)] == [item().url]
+
+
+def test_a_feed_that_never_answers_does_not_stop_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("now.newsfeed.HARD_FETCH_S", 0.5)
+    release = threading.Event()
+    date = format_datetime(datetime.now(UTC) - timedelta(hours=1))
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "b.example":
+            release.wait(20)
+        return httpx.Response(200, text=FEED.format(host=request.url.host, date=date))
+
+    started = time.monotonic()
+    assert run(tmp_path, httpx.Client(transport=httpx.MockTransport(handle))) == 0
+    release.set()
+    assert time.monotonic() - started < 10
+    status = json.loads((tmp_path / "out" / "news" / "status.json").read_text())
+    assert status["failed"] == ["b"]
+
+
+def test_the_log_says_which_feeds_gave_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, text="<rss version='2.0'><channel><title>x</title></channel></rss>"
+        )
+
+    run(tmp_path, httpx.Client(transport=httpx.MockTransport(handle)))
+    assert "no items: a" in capsys.readouterr().out
