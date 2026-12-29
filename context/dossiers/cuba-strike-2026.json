@@ -1,0 +1,384 @@
+{
+  "id": "cuba-strike-2026",
+  "title": {
+    "en": "US strikes military facilities in Havana",
+    "es": "EE.UU. ataca instalaciones militares en La Habana"
+  },
+  "as_of": "2026-12-29",
+  "evidence": [
+    {
+      "id": "E1",
+      "url": "https://en.wikipedia.org/wiki/2026_United_States_fuel_blockade_on_Cuba",
+      "publisher": "Wikipedia",
+      "checked": "search_summary",
+      "title": "2026 United States fuel blockade on Cuba"
+    },
+    {
+      "id": "E2",
+      "url": "https://qz.com/how-us-pressure-on-cuba-escalated-to-military-planning",
+      "publisher": "Quartz",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E3",
+      "url": "https://www.aljazeera.com/news/2026/5/15/us-seeks-indictment-of-former-cuban-leader-raul-castro",
+      "publisher": "Al Jazeera",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E4",
+      "url": "https://api.politifact.com/article/2026/may/20/raul-castro-cuba-indictment-plane-shootdown-florid/",
+      "publisher": "PolitiFact",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E5",
+      "url": "https://www.axios.com/2026/05/17/us-military-drones-cuba",
+      "publisher": "Axios",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E6",
+      "url": "https://foreignpolicy.com/2026/12/23/trump-cuba-drones-military-action-guantanamo-bay-congress/",
+      "publisher": "Foreign Policy",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E7",
+      "url": "https://time.com/article/2026/12/26/cuba-warns-against-u-s-invasion-as-trump-weighs-military-action/",
+      "publisher": "TIME",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E8",
+      "url": "https://www.npr.org/2026/12/28/nx-s1-6093249/trump-cuba-us-strike",
+      "publisher": "NPR",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E9",
+      "url": "https://www.cbsnews.com/news/cuba-us-military-strikes/",
+      "publisher": "CBS News",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E10",
+      "url": "https://www.aljazeera.com/news/2026/12/28/trump-says-us-launched-strike-against-cuba",
+      "publisher": "Al Jazeera",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E11",
+      "url": "https://www.cnnchile.com/pais/gobierno-kast-declaracion-ataque-estados-unidos-cuba/",
+      "publisher": "CNN Chile",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E12",
+      "url": "https://www.eldinamo.cl/politica/2026/12/28/diputados-del-pc-y-fa-presionan-a-kast-para-que-condene-ataque-de-ee-uu-contra-cuba/",
+      "publisher": "El Dínamo",
+      "checked": "search_summary"
+    }
+  ],
+  "events": [
+    {
+      "id": "oil-order-2026",
+      "date": "2026-01-29",
+      "line": {
+        "en": "The US orders tariffs on countries that supply oil to Cuba, weeks after Venezuelan crude stopped arriving",
+        "es": "EE.UU. ordena aranceles a los países que suministren petróleo a Cuba, semanas después de cortarse el crudo venezolano"
+      },
+      "status": "reported",
+      "actors": [
+        "United States"
+      ],
+      "places": [
+        "Cuba"
+      ],
+      "evidence": [
+        "E1",
+        "E2"
+      ]
+    },
+    {
+      "id": "castro-case-2026",
+      "date": "2026-05",
+      "line": {
+        "en": "The US charges Raúl Castro over the 1996 shootdown of two Brothers to the Rescue planes",
+        "es": "EE.UU. acusa a Raúl Castro por el derribo en 1996 de dos avionetas de Hermanos al Rescate"
+      },
+      "status": "alleged",
+      "actors": [
+        "United States",
+        "Raúl Castro"
+      ],
+      "places": [
+        "United States"
+      ],
+      "evidence": [
+        "E3",
+        "E4"
+      ]
+    },
+    {
+      "id": "drone-report-2026",
+      "date": "2026-05-17",
+      "line": {
+        "en": "Axios reports, citing classified intelligence, that Cuba gathered more than 300 military drones; Cuba denies it",
+        "es": "Axios informa, citando inteligencia clasificada, que Cuba reunió más de 300 drones militares; Cuba lo niega"
+      },
+      "status": "alleged",
+      "actors": [
+        "Axios",
+        "Cuba"
+      ],
+      "places": [
+        "Cuba"
+      ],
+      "evidence": [
+        "E5",
+        "E1"
+      ]
+    },
+    {
+      "id": "drills-2026",
+      "date": "2026-12-23",
+      "line": {
+        "en": "Military exercises grow near the island while Trump says there is no urgency to act",
+        "es": "Crecen los ejercicios militares cerca de la isla mientras Trump dice que no hay urgencia de actuar"
+      },
+      "status": "reported",
+      "actors": [
+        "United States"
+      ],
+      "places": [
+        "Cuba"
+      ],
+      "evidence": [
+        "E6"
+      ]
+    },
+    {
+      "id": "warning-2026",
+      "date": "2026-12-26",
+      "line": {
+        "en": "Cuba warns against an invasion as Trump weighs military action",
+        "es": "Cuba advierte contra una invasión mientras Trump evalúa una acción militar"
+      },
+      "status": "reported",
+      "actors": [
+        "Cuba"
+      ],
+      "places": [
+        "Cuba"
+      ],
+      "evidence": [
+        "E7"
+      ]
+    },
+    {
+      "id": "strike-havana",
+      "date": "2026-12-28",
+      "line": {
+        "en": "The US strikes military facilities in the port of Havana, saying it targeted the drone and missile programme",
+        "es": "EE.UU. ataca instalaciones militares en el puerto de La Habana; dice apuntar al programa de drones y misiles"
+      },
+      "status": "reported",
+      "actors": [
+        "United States",
+        "Cuba"
+      ],
+      "places": [
+        "Havana"
+      ],
+      "evidence": [
+        "E8",
+        "E9",
+        "E10"
+      ]
+    }
+  ],
+  "now": [
+    "strike-havana"
+  ],
+  "chain": [
+    "oil-order-2026",
+    "castro-case-2026",
+    "drone-report-2026",
+    "drills-2026",
+    "warning-2026"
+  ],
+  "relations": [
+    {
+      "source": "oil-order-2026",
+      "target": "strike-havana",
+      "kind": "precedent",
+      "basis": "inferred",
+      "line": {
+        "en": "economic pressure comes before military pressure",
+        "es": "la presión económica precede a la militar"
+      }
+    },
+    {
+      "source": "castro-case-2026",
+      "target": "strike-havana",
+      "kind": "escalation",
+      "basis": "inferred",
+      "line": {
+        "en": "the pressure reaches the courts too",
+        "es": "la presión pasa también al plano judicial"
+      }
+    },
+    {
+      "source": "drone-report-2026",
+      "target": "strike-havana",
+      "kind": "precedent",
+      "basis": "inferred",
+      "line": {
+        "en": "drones are later the target Washington names",
+        "es": "los drones son después el objetivo que Washington declara"
+      }
+    },
+    {
+      "source": "drills-2026",
+      "target": "strike-havana",
+      "kind": "escalation",
+      "basis": "inferred",
+      "line": {
+        "en": "the military build-up comes before the strike",
+        "es": "el despliegue militar antecede al ataque"
+      }
+    },
+    {
+      "source": "warning-2026",
+      "target": "strike-havana",
+      "kind": "precedent",
+      "basis": "inferred",
+      "line": {
+        "en": "the threat was public two days earlier",
+        "es": "la amenaza ya era pública dos días antes"
+      }
+    }
+  ],
+  "positions": [
+    {
+      "actor": {
+        "en": "Government of Chile",
+        "es": "Gobierno de Chile"
+      },
+      "local": true,
+      "line": {
+        "en": "Calls to avoid escalation and restates its rejection of the Cuban dictatorship, without condemning the strike",
+        "es": "Llama a evitar una escalada y reitera su rechazo a la dictadura cubana, sin condenar el ataque"
+      },
+      "evidence": [
+        "E11"
+      ]
+    },
+    {
+      "actor": {
+        "en": "PC and Frente Amplio deputies",
+        "es": "Diputados del PC y el Frente Amplio"
+      },
+      "local": true,
+      "line": {
+        "en": "Ask the government to condemn the strike",
+        "es": "Piden al Gobierno condenar el ataque"
+      },
+      "evidence": [
+        "E12"
+      ]
+    },
+    {
+      "actor": {
+        "en": "Government of Cuba",
+        "es": "Gobierno de Cuba"
+      },
+      "local": false,
+      "line": {
+        "en": "Calls the strike unjustified",
+        "es": "Califica el ataque de injustificado"
+      },
+      "evidence": [
+        "E8"
+      ]
+    }
+  ],
+  "unconfirmed": [
+    {
+      "en": "Number of casualties and real extent of the damage",
+      "es": "Número de víctimas y alcance real de los daños"
+    },
+    {
+      "en": "That the drone programme was a threat",
+      "es": "Que el programa de drones fuera una amenaza"
+    },
+    {
+      "en": "That Cuba has broken off diplomatic relations",
+      "es": "Que Cuba haya roto relaciones diplomáticas"
+    }
+  ],
+  "rejected": [],
+  "concepts": [
+    {
+      "id": "Q137671016",
+      "name": {
+        "en": "January 2026 US strikes in Venezuela",
+        "es": "Ataques de EE.UU. en Venezuela de enero de 2026"
+      },
+      "why": {
+        "en": "After Maduro was captured, Venezuelan oil stopped reaching Cuba, where the blockade began",
+        "es": "Tras la captura de Maduro dejó de llegar petróleo venezolano a Cuba, el comienzo del bloqueo"
+      },
+      "evidence": [
+        "E1"
+      ],
+      "other": {
+        "en": "Capture of Maduro, January 2026",
+        "es": "Captura de Maduro, enero de 2026"
+      }
+    },
+    {
+      "id": "Q990843",
+      "name": {
+        "en": "Brothers to the Rescue",
+        "es": "Hermanos al Rescate"
+      },
+      "why": {
+        "en": "The 1996 shootdown of its planes is the basis of the case against Raúl Castro",
+        "es": "El derribo de sus avionetas en 1996 es la base de la acusación contra Raúl Castro"
+      },
+      "evidence": [
+        "E4"
+      ],
+      "other": {
+        "en": "Shootdown of the planes, 1996",
+        "es": "Derribo de las avionetas, 1996"
+      }
+    },
+    {
+      "id": "Q1419202",
+      "name": {
+        "en": "War Powers Resolution",
+        "es": "Ley de Poderes de Guerra"
+      },
+      "why": {
+        "en": "Some in Congress hold that military action against Cuba needs its authorisation",
+        "es": "En el Congreso se sostiene que una acción militar contra Cuba requiere su autorización"
+      },
+      "evidence": [
+        "E6"
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "after": "drone-report-2026",
+      "before": "drills-2026",
+      "line": {
+        "en": "No facts on the escalation were gathered from June to November",
+        "es": "No se reunieron hechos de la escalada entre junio y noviembre"
+      }
+    }
+  ]
+}
