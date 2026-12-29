@@ -2,8 +2,8 @@
 
     python -m now.context_export ../context/dossiers ../frontend/public/context
 
-Only dossiers whose links a person has opened are written; `--drafts` writes all of them, marked,
-for a local preview. Publishing also needs the licence of dossiers to be chosen (design, section 7).
+Only dossiers whose links a person has opened and that name a licence are written. `--drafts` writes
+all of them, marked, for `npm run dev`: never commit that; `npm run build` refuses it.
 """
 
 import argparse
@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from now.context import Dossier, load_dossier, publishable
+from now.context import Dossier, load_dossier, publishable, reviewed_links
 
 _FILE_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
@@ -28,7 +28,13 @@ def export(src: Path, out: Path, drafts: bool = False) -> list[str]:
     shown.sort(key=lambda d: d.as_of, reverse=True)
     files: dict[str, Any] = {
         "index.json": [
-            {"id": d.id, "title": d.title.model_dump(), "as_of": d.as_of.isoformat()} for d in shown
+            {
+                "id": d.id,
+                "title": d.title.model_dump(),
+                "as_of": d.as_of.isoformat(),
+                "draft": not reviewed_links(d),
+            }
+            for d in shown
         ]
     }
     for d in shown:
@@ -77,7 +83,7 @@ def _page(d: Dossier, shown: list[Dossier]) -> dict[str, Any]:
         for ref in record["evidence"]
     }
     data["evidence"] = [e for e in data["evidence"] if e["id"] in cited]
-    data["draft"] = not publishable(d)
+    data["draft"] = not reviewed_links(d)
     for concept in data["concepts"]:
         concept["also_in"] = [
             {"id": other.id, "title": other.title.model_dump()}

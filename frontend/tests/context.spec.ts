@@ -194,3 +194,64 @@ test("the timeline is one straight thin line, whatever the dates take", async ({
   });
   expect(sides).toEqual(["dashed", "none", "none"]);
 });
+
+test.describe("after the review", () => {
+  test.beforeEach(async ({ page }) => {
+    await mockApi(page);
+    await mockContext(page, [{ ...dossier, concepts }]);
+  });
+
+  test("a relation names the fact it points at, and leads there", async ({ page }) => {
+    await page.goto("/context/harbour");
+    await page.getByRole("button", { name: /Fact old/ }).click();
+    const detail = page.locator(".context-detail");
+    await detail.getByRole("button", { name: "Fact today (28 December 2026)" }).click();
+    await expect(page.getByRole("button", { name: /28 December 2026 Fact today/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(detail).toContainText("Fact today");
+  });
+
+  test("a shared concept is never worded as cause", async ({ page }) => {
+    await page.goto("/context/harbour");
+    await page.getByRole("button", { name: "What it connects to" }).click();
+    const panel = page.locator(".graph-panel");
+    await expect(panel).toContainText("Another event with this concept: La huelga de aduanas.");
+    await expect(panel).not.toContainText("Leads to");
+    await expect(panel).not.toContainText("it leads to");
+  });
+
+  test("the key speaks of a dashed line only when one is drawn", async ({ page }) => {
+    await mockContext(page, [{ ...dossier, concepts: [{ ...concepts[0]!, other: null }] }]);
+    await page.goto("/context/harbour");
+    await page.getByRole("button", { name: "What it connects to" }).click();
+    await expect(page.locator(".graph-panel")).toContainText("A solid line");
+    await expect(page.locator(".graph-panel")).not.toContainText("dashed");
+  });
+
+  test("the list marks a draft, and the page shows the licence and the end of the road", async ({ page }) => {
+    await page.goto("/context");
+    await expect(page.locator(".context-list li")).toContainText("Draft");
+    await page.goto("/context/harbour");
+    await expect(page.getByText("Licence: Test licence 1.0")).toBeVisible();
+    await expect(page.getByText("End of the road: nothing earlier has been gathered.")).toBeVisible();
+    await expect(page.locator(".context-unconfirmed ul")).toHaveCSS("list-style-type", "disc");
+  });
+
+  test("hidden earlier facts are announced, and only when hidden", async ({ page }) => {
+    const hint = page.getByText("Scroll the line back for earlier facts.");
+    await page.goto("/context/harbour");
+    await expect(page.locator(".timeline")).toBeVisible();
+    await expect(hint).toHaveCount(0);
+    await page.setViewportSize({ width: 360, height: 740 });
+    await expect(hint).toBeVisible();
+  });
+
+  test("the drawing's text stays in its boxes with a large default font", async ({ page }) => {
+    await page.goto("/context/harbour");
+    await page.getByRole("button", { name: "What it connects to" }).click();
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    const clipped = await page
+      .locator(".graph-box")
+      .evaluateAll((all) => all.filter((b) => b.scrollHeight > b.clientHeight).length);
+    expect(clipped).toBe(0);
+  });
+});

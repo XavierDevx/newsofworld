@@ -47,6 +47,10 @@ _NUMBER = re.compile(r"[0-9]+|0x[0-9a-f]*")
 _UNPRINTABLE = {"Cc", "Cf", "Zl", "Zp"}
 # Wikidata items too broad to join two events: they would connect almost everything.
 # Chile, United States, Cuba, Venezuela, Russia, China, Iran
+# a longer stretch with nothing gathered has to be said, never drawn as a continuous line
+GAP_DAYS = 90
+# what the graph draws in a box of fixed size
+TITLE_MAX, BOX_MAX = 80, 60
 BROAD_CONCEPTS = frozenset({"Q298", "Q30", "Q241", "Q717", "Q159", "Q148", "Q794"})
 
 
@@ -203,6 +207,7 @@ class Dossier(_Record):
     positions: list[Position]
     unconfirmed: list[Text]
     rejected: list[Rejected]
+    licence: Name | None = None  # chosen before publishing
     concepts: Annotated[list[Concept], Field(max_length=8)] = Field(default_factory=list)
     gaps: list[Gap] = Field(default_factory=list)
 
@@ -226,7 +231,16 @@ class Dossier(_Record):
         self._check_concepts_and_gaps()
         if len(self.chain) < 3 and not self.unconfirmed:
             raise ValueError("a chain of fewer than 3 needs an unconfirmed entry stating the gap")
+        self._check_long_stretches()
         return self
+
+    def _check_long_stretches(self) -> None:
+        spans = {e.id: period(e.date) for e in self.events}
+        said = {(g.after, g.before) for g in self.gaps}
+        for after, before in itertools.pairwise([*self.chain, *self.now]):
+            empty = (spans[before][0] - spans[after][1]).days
+            if empty > GAP_DAYS and (after, before) not in said:
+                raise ValueError(f"{after!r} -> {before!r}: {empty} days apart, needs a gap")
 
     def _check_references(self) -> None:
         events = _unique("event", (e.id for e in self.events))
@@ -302,6 +316,15 @@ class Dossier(_Record):
         for c in self.concepts:
             if c.id in BROAD_CONCEPTS:
                 raise ValueError(f"concept {c.id!r} is too broad to join events")
+        boxes = [(f"concept {c.id!r}", t) for c in self.concepts for t in (c.name, c.other)]
+        for owner, text, limit in [
+            ("title", self.title, TITLE_MAX),
+            *((owner, text, BOX_MAX) for owner, text in boxes if text),
+        ]:
+            if max(len(text.en), len(text.es)) > limit:
+                raise ValueError(f"{owner}: at most {limit} characters")
+        if len({(g.after, g.before) for g in self.gaps}) < len(self.gaps):
+            raise ValueError("a gap is repeated")
         neighbours = set(itertools.pairwise([*self.chain, *self.now]))
         for gap in self.gaps:
             if (gap.after, gap.before) not in neighbours:
@@ -372,9 +395,13 @@ def is_draft(d: Dossier) -> bool:
     return any(e.checked == "search_summary" for e in d.evidence)
 
 
-def publishable(d: Dossier) -> bool:
+def reviewed_links(d: Dossier) -> bool:
     """A person has opened every link."""
     return all(e.checked == "reviewed" for e in d.evidence)
+
+
+def publishable(d: Dossier) -> bool:
+    return reviewed_links(d) and d.licence is not None
 
 
 _WORDS: dict[Lang, dict[str, str]] = {
@@ -393,6 +420,8 @@ _WORDS: dict[Lang, dict[str, str]] = {
         "positions": "Positions",
         "unconfirmed": "Unconfirmed",
         "uncited": "No linked source supports these notes.",
+        "concepts": "What it connects to",
+        "gaps": "Gaps",
         "official_act": "official act",
         "reported": "reported",
         "alleged": "alleged",
@@ -419,6 +448,8 @@ _WORDS: dict[Lang, dict[str, str]] = {
         "positions": "Posturas",
         "unconfirmed": "Sin confirmar",
         "uncited": "Ningún enlace respalda estas notas.",
+        "concepts": "Con qué se conecta",
+        "gaps": "Huecos",
         "official_act": "acto oficial",
         "reported": "reportado",
         "alleged": "denunciado, sin probar",
@@ -488,6 +519,18 @@ def render_markdown(d: Dossier, lang: Lang) -> str:
     else:
         out.append(words["none"])
     out += ["", words["end"]]
+
+    if d.gaps:
+        out += ["", f"## {words['gaps']}", ""]
+        out += [
+            f"- {events[g.after].date} → {events[g.before].date}: {say(g.line)}" for g in d.gaps
+        ]
+
+    if d.concepts:
+        out += ["", f"## {words['concepts']}", ""]
+        for c in d.concepts:
+            leads = f" → {say(c.other)}" if c.other else ""
+            out.append(f"- **{say(c.name)}** ({c.id}): {say(c.why)}{leads} {links(c.evidence)}")
 
     if d.positions:
         out += ["", f"## {words['positions']}", ""]

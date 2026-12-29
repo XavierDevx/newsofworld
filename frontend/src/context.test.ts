@@ -19,6 +19,7 @@ const dossier: Dossier = {
   title: words("x"),
   as_of: "2026-12-29",
   draft: false,
+  licence: null,
   evidence: [],
   events: ["a", "b", "c", "d"].map(event),
   chain: ["a", "b", "c"],

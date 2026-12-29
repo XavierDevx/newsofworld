@@ -26,12 +26,6 @@
       "checked": "search_summary"
     },
     {
-      "id": "E4",
-      "url": "https://api.politifact.com/article/2026/may/20/raul-castro-cuba-indictment-plane-shootdown-florid/",
-      "publisher": "PolitiFact",
-      "checked": "search_summary"
-    },
-    {
       "id": "E5",
       "url": "https://www.axios.com/2026/05/17/us-military-drones-cuba",
       "publisher": "Axios",
@@ -102,12 +96,12 @@
     },
     {
       "id": "castro-case-2026",
-      "date": "2026-05",
+      "date": "2026-05-15",
       "line": {
-        "en": "The US charges Raúl Castro over the 1996 shootdown of two Brothers to the Rescue planes",
-        "es": "EE.UU. acusa a Raúl Castro por el derribo en 1996 de dos avionetas de Hermanos al Rescate"
+        "en": "The US seeks to indict Raúl Castro over the 1996 shootdown of two Brothers to the Rescue planes",
+        "es": "EE.UU. busca procesar a Raúl Castro por el derribo en 1996 de dos avionetas de Hermanos al Rescate"
       },
-      "status": "alleged",
+      "status": "reported",
       "actors": [
         "United States",
         "Raúl Castro"
@@ -116,8 +110,7 @@
         "United States"
       ],
       "evidence": [
-        "E3",
-        "E4"
+        "E3"
       ]
     },
     {
@@ -245,8 +238,8 @@
       "kind": "escalation",
       "basis": "inferred",
       "line": {
-        "en": "the military build-up comes before the strike",
-        "es": "el despliegue militar antecede al ataque"
+        "en": "military exercises come before the strike",
+        "es": "los ejercicios militares anteceden al ataque"
       }
     },
     {
@@ -327,16 +320,12 @@
         "es": "Ataques de EE.UU. en Venezuela de enero de 2026"
       },
       "why": {
-        "en": "After Maduro was captured, Venezuelan oil stopped reaching Cuba, where the blockade began",
-        "es": "Tras la captura de Maduro dejó de llegar petróleo venezolano a Cuba, el comienzo del bloqueo"
+        "en": "After Maduro was captured, Venezuelan oil stopped reaching Cuba; the blockade began there",
+        "es": "Tras la captura de Maduro dejó de llegar petróleo venezolano a Cuba; así empezó el bloqueo"
       },
       "evidence": [
         "E1"
-      ],
-      "other": {
-        "en": "Capture of Maduro, January 2026",
-        "es": "Captura de Maduro, enero de 2026"
-      }
+      ]
     },
     {
       "id": "Q990843",
@@ -345,11 +334,11 @@
         "es": "Hermanos al Rescate"
       },
       "why": {
-        "en": "The 1996 shootdown of its planes is the basis of the case against Raúl Castro",
-        "es": "El derribo de sus avionetas en 1996 es la base de la acusación contra Raúl Castro"
+        "en": "The 1996 shootdown of its planes is the basis of the case the US seeks against Raúl Castro",
+        "es": "El derribo de sus avionetas en 1996 es la base del caso que EE.UU. busca abrir contra Raúl Castro"
       },
       "evidence": [
-        "E4"
+        "E3"
       ],
       "other": {
         "en": "Shootdown of the planes, 1996",
@@ -372,6 +361,14 @@
     }
   ],
   "gaps": [
+    {
+      "after": "oil-order-2026",
+      "before": "castro-case-2026",
+      "line": {
+        "en": "No facts gathered from February to mid-May",
+        "es": "No se reunieron hechos entre febrero y mediados de mayo"
+      }
+    },
     {
       "after": "drone-report-2026",
       "before": "drills-2026",

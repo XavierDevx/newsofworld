@@ -11,7 +11,10 @@ Nothing was deleted. Read this first, then `docs/HANDOFF.md`.
 - **Cloudflare:** Worker `https://now-api.newsofworld.workers.dev` is deployed; D1 `now-snapshots` is empty.
   The only publish attempt failed (`PublishError`, probably the D1 token; not confirmed).
 - **Netlify:** the front end is still up, pointing `/api` at Fly. No news is shown.
-- **Never built:** the context graph and "how we got here" (phase 2), which was the point of the project.
+- **Never built at the pause:** the context graph and "how we got here", which was the point of the project.
+  Since then a first version of context pages was built from reviewed JSON files, with no API or database
+  (`docs/superpowers/plans/2026-12-29-context-mode.md`). It publishes nothing until a person has opened every
+  link and a licence is chosen. It does not need anything above to be turned back on.
 
 ## Outside the repository (Javier)
 

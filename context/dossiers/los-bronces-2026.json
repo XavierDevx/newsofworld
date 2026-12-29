@@ -572,5 +572,39 @@
         "es": "Un trámite procesal sin cargos ni culpabilidad establecida; queda fuera porque lo que pasó admite a lo más cuatro hechos."
       }
     }
+  ],
+  "gaps": [
+    {
+      "after": "rca-approval-2007",
+      "before": "sma-sanction-2015",
+      "line": {
+        "en": "No facts gathered between 2007 and 2015",
+        "es": "No se reunieron hechos entre 2007 y 2015"
+      }
+    },
+    {
+      "after": "sma-sanction-2015",
+      "before": "sma-charges-2024",
+      "line": {
+        "en": "No facts gathered between 2015 and 2024",
+        "es": "No se reunieron hechos entre 2015 y 2024"
+      }
+    },
+    {
+      "after": "sma-charges-2024",
+      "before": "dga-finding-2025",
+      "line": {
+        "en": "No facts gathered in the first half of 2025",
+        "es": "No se reunieron hechos en el primer semestre de 2025"
+      }
+    },
+    {
+      "after": "dga-finding-2025",
+      "before": "first-discharge-2026",
+      "line": {
+        "en": "No facts gathered between mid-2025 and November 2026",
+        "es": "No se reunieron hechos entre mediados de 2025 y noviembre de 2026"
+      }
+    }
   ]
 }

@@ -2,6 +2,7 @@
 
 No database and no network: each failing case changes a copy of the fixture and loads it."""
 
+import itertools
 import json
 from collections.abc import Callable
 from pathlib import Path
@@ -16,6 +17,7 @@ from now.context import (
     main,
     publishable,
     render_markdown,
+    reviewed_links,
 )
 
 FIXTURE = Path(__file__).parents[2] / "context" / "dossiers" / "los-bronces-2026.json"
@@ -49,6 +51,13 @@ def relation(data: Data, source: str, target: str) -> Data:
         r for r in data["relations"] if (r["source"], r["target"]) == (source, target)
     )
     return found
+
+
+def every_gap(data: Data) -> None:
+    """For a test that rearranges the timeline: declares every pair of neighbours as a gap."""
+    line = {"en": "test", "es": "prueba"}
+    line_up = [*data["chain"], *data["now"]]
+    data["gaps"] = [{"after": a, "before": b, "line": line} for a, b in itertools.pairwise(line_up)]
 
 
 def cut_the_chain(data: Data) -> None:
@@ -141,6 +150,7 @@ def on_top(key: str, value: object) -> Callable[[Data], None]:
 
 def short_chain_without_a_gap(data: Data) -> None:
     two_event_chain(data)
+    every_gap(data)
     data["unconfirmed"] = []
 
 
@@ -245,9 +255,11 @@ def test_at_most_five_chain_events(tmp_path: Path) -> None:
     data["rejected"] = [r for r in data["rejected"] if r["event"] != "joint-plan-2026"]
     data["chain"].insert(4, "joint-plan-2026")
     data["relations"].append(link("joint-plan-2026", "cde-lawsuit-2026"))
+    every_gap(data)
     with pytest.raises(ValueError, match="chain.*at most 5"):
         load_dossier(write(tmp_path, data))
     reject(data, "dga-finding-2025")
+    every_gap(data)
     assert len(load_dossier(write(tmp_path, data)).chain) == 5
 
 
@@ -268,6 +280,7 @@ def test_at_least_one_current_event(tmp_path: Path) -> None:
     data.update(events=[only], now=[], chain=[], relations=[], positions=[])
     data["rejected"] = [{"event": only["id"], "reason": {"en": "test", "es": "prueba"}}]
     data["evidence"] = [evidence(data, "E13")]
+    data["gaps"] = []
     with pytest.raises(ValueError, match="now.*at least 1"):
         load_dossier(write(tmp_path, data))
     data.update(now=["closure-2026"], rejected=[])
@@ -284,6 +297,7 @@ def test_text_is_stripped_before_its_length_is_checked(tmp_path: Path) -> None:
 def test_short_chain_with_a_stated_gap_loads(tmp_path: Path) -> None:
     data = raw()
     two_event_chain(data)
+    every_gap(data)
     assert len(load_dossier(write(tmp_path, data)).chain) == 2
 
 
@@ -300,6 +314,7 @@ def test_a_month_date_lasts_the_whole_month(tmp_path: Path, start: str, ok: bool
     data["positions"] = []
     data["rejected"] = []
     data["evidence"] = [e for e in data["evidence"] if e["id"] in ("E4", "E13", "E20", "E21")]
+    every_gap(data)
     if ok:
         load_dossier(write(tmp_path, data))
     else:
@@ -528,6 +543,7 @@ def test_output_with_an_empty_chain(tmp_path: Path, lang: str) -> None:
     cited = {i for e in data["events"] for i in e["evidence"]}
     cited |= {i for p in data["positions"] for i in p["evidence"]}
     data["evidence"] = [e for e in data["evidence"] if e["id"] in cited]
+    every_gap(data)
     d: Dossier = load_dossier(write(tmp_path, data))
     text = render_markdown(d, "en" if lang == "en" else "es")
     assert str(LABELS[lang]["none"]) in text
@@ -606,15 +622,18 @@ def test_a_repeated_concept_is_refused(tmp_path: Path) -> None:
 
 def test_a_gap_joins_neighbours_of_the_timeline(tmp_path: Path) -> None:
     data = raw()
-    first, second, third = data["chain"][:3]
+    first, _, third = data["chain"][:3]
     line = {"en": "nothing gathered", "es": "nada reunido"}
-    data["gaps"] = [{"after": first, "before": second, "line": line}]
-    assert len(load_dossier(write(tmp_path, data)).gaps) == 1
+    shipped = data["gaps"]
     # the last antecedent and the first current fact are neighbours too
-    data["gaps"] = [{"after": data["chain"][-1], "before": data["now"][0], "line": line}]
-    assert len(load_dossier(write(tmp_path, data)).gaps) == 1
-    data["gaps"] = [{"after": first, "before": third, "line": line}]
+    last = {"after": data["chain"][-1], "before": data["now"][0], "line": line}
+    data["gaps"] = [*shipped, last]
+    assert len(load_dossier(write(tmp_path, data)).gaps) == len(shipped) + 1
+    data["gaps"] = [*shipped, {"after": first, "before": third, "line": line}]
     with pytest.raises(ValueError, match="not neighbours"):
+        load_dossier(write(tmp_path, data))
+    data["gaps"] = [*shipped, last, last]
+    with pytest.raises(ValueError, match="repeated"):
         load_dossier(write(tmp_path, data))
 
 
@@ -636,6 +655,41 @@ def test_publishable_only_when_every_link_is_reviewed(tmp_path: Path) -> None:
     for item in data["evidence"]:
         item["checked"] = "reviewed"
         item["title"] = "A headline"
+    unlicensed = load_dossier(write(tmp_path, data))
+    assert reviewed_links(unlicensed) and not publishable(unlicensed)  # no licence chosen
+    data["licence"] = "CC BY-SA 4.0"
     reviewed = load_dossier(write(tmp_path, data))
     assert publishable(reviewed) and not is_draft(reviewed)
     assert "según un resumen" not in render_markdown(reviewed, "es")
+
+
+def test_a_long_empty_stretch_must_be_declared_as_a_gap(tmp_path: Path) -> None:
+    data = raw()
+    data["gaps"] = []
+    with pytest.raises(ValueError, match="needs a gap"):
+        load_dossier(write(tmp_path, data))
+
+
+@pytest.mark.parametrize(
+    "path, limit",
+    [("title", 80), ("concept name", 60), ("concept other", 60)],
+)
+def test_what_the_graph_draws_is_short(tmp_path: Path, path: str, limit: int) -> None:
+    data = raw()
+    long = {"en": "x" * (limit + 1), "es": "x"}
+    if path == "title":
+        data["title"] = long
+    else:
+        data["concepts"] = [CONCEPT | {path.split()[1]: long}]
+    with pytest.raises(ValueError, match=f"at most {limit}"):
+        load_dossier(write(tmp_path, data))
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_review_text_shows_concepts_and_gaps(tmp_path: Path, lang: str) -> None:
+    data = raw()
+    data["concepts"] = [CONCEPT | {"why": {"en": "why it joins", "es": "por qué une"}}]
+    data["gaps"][0]["line"] = {"en": "an empty stretch", "es": "un tramo vacío"}
+    out = render_markdown(load_dossier(write(tmp_path, data)), lang)  # type: ignore[arg-type]
+    assert ("why it joins" if lang == "en" else "por qué une") in out
+    assert ("an empty stretch" if lang == "en" else "un tramo vacío") in out

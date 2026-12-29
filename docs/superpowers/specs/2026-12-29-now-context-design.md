@@ -58,7 +58,7 @@ He approved the shape of a mock-up of the Cuba case ("Es la idea").
 | Part | State |
 |---|---|
 | Dossier format, checks, text output (`context.py`) | built, with the Los Bronces dossier (draft: most links unopened) |
-| Source probe (`context_probe.py`) | built; `maxlag` sent to Wikidata is an open defect |
+| Source probe (`context_probe.py`) | built; the `maxlag` defect was fixed on 2026-12-29 |
 | Concepts with stable identifiers and links between dossiers | not built; the format has free-text actors and places |
 | Timeline and graph pages | mock-up only; `DESIGN.md` must be changed before components |
 | Cuba dossier | not written; only a chat summary and the mock-up, from search summaries |

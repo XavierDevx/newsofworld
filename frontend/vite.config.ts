@@ -4,6 +4,7 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+import { unpublishable } from "./context-guard.ts";
 
 /** Stamp public/sw.js with a hash of this build, so the service worker changes with every release. */
 function serviceWorkerBuildId(): Plugin {
@@ -33,6 +34,19 @@ function serviceWorkerBuildId(): Plugin {
   };
 }
 
+/** A preview export (`--drafts`) must not reach a build, which is what gets published. */
+function noDraftDossiers(): Plugin {
+  return {
+    name: "no-draft-dossiers",
+    apply: "build",
+    // before anything is built: thrown later, another plugin's error hides this one
+    configResolved() {
+      const bad = unpublishable("public/context");
+      if (bad.length) throw new Error(`public/context holds dossiers that are not publishable: ${bad.join(", ")}`);
+    },
+  };
+}
+
 /** The `/*` block of public/_headers: the headers the static host sends on every response. */
 function productionHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
@@ -56,7 +70,7 @@ function productionHeaders(): Record<string, string> {
 // The API has no /api prefix; in development the dev server proxies /api to the backend and
 // strips it, so page routes (/story/12) never collide with API routes (/stories/12).
 export default defineConfig({
-  plugins: [react(), serviceWorkerBuildId()],
+  plugins: [react(), noDraftDossiers(), serviceWorkerBuildId()],
   preview: { headers: productionHeaders() },
   server: {
     proxy: {

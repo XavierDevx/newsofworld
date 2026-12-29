@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatEventDate, type Point } from "../context";
 import { useI18n } from "../i18n";
 
@@ -14,11 +14,18 @@ export function EventTimeline({
 }) {
   const { t, lang } = useI18n();
   const box = useRef<HTMLDivElement>(null);
-  // a long line opens at its end, where the current fact is
+  const [overflows, setOverflows] = useState(false);
+  // a long line opens at its end, where the current fact is, and says that there is more before
   useEffect(() => {
-    if (box.current) box.current.scrollLeft = box.current.scrollWidth;
+    const line = box.current!;
+    line.scrollLeft = line.scrollWidth;
+    const watch = new ResizeObserver(() => setOverflows(line.scrollWidth > line.clientWidth));
+    watch.observe(line);
+    return () => watch.disconnect();
   }, []);
   return (
+    <>
+    {overflows ? <p className="context-outlet">{t("contextEarlier")}</p> : null}
     <div className="timeline" role="group" aria-label={t("contextTimeline")} ref={box}>
       <ol>
         {points.map((point) =>
@@ -40,5 +47,6 @@ export function EventTimeline({
         )}
       </ol>
     </div>
+    </>
   );
 }

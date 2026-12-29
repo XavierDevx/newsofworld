@@ -39,6 +39,7 @@ export interface Concept {
 export interface Dossier extends DossierRef {
   as_of: string;
   draft: boolean;
+  licence: string | null;
   evidence: Evidence[];
   events: ContextEvent[];
   now: string[];
@@ -51,6 +52,7 @@ export interface Dossier extends DossierRef {
 }
 export interface DossierSummary extends DossierRef {
   as_of: string;
+  draft: boolean;
 }
 
 /** The file's content, or null when there is no such file: a static host may answer a missing one

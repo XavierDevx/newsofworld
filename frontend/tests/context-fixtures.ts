@@ -22,6 +22,7 @@ export const dossier = {
   title: words("Cierre del puerto", "The harbour closes"),
   as_of: "2026-12-29",
   draft: true,
+  licence: "Test licence 1.0" as string | null,
   evidence: [evidence("E1", "A first headline"), evidence("E2", null), evidence("E3", "The current headline")],
   events: [event("old", "2015-05", ["E1"]), event("mid", "2026-01-03", ["E2"]), event("today", "2026-12-28", ["E3"])],
   now: ["today"],
@@ -44,7 +45,7 @@ export async function mockContext(page: Page, dossiers: (typeof dossier)[] = [do
   await page.route("**/context/*.json", async (route) => {
     const name = new URL(route.request().url()).pathname.split("/").pop()!.replace(".json", "");
     if (name === "index") {
-      return route.fulfill({ json: dossiers.map(({ id, title, as_of }) => ({ id, title, as_of })) });
+      return route.fulfill({ json: dossiers.map(({ id, title, as_of, draft }) => ({ id, title, as_of, draft })) });
     }
     const found = dossiers.find((d) => d.id === name);
     if (found) return route.fulfill({ json: found });

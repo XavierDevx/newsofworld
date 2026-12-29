@@ -42,6 +42,17 @@ function basisKey(dossier: Dossier, relation: Relation) {
   return opened ? ("basis_stated" as const) : ("basis_stated_summary" as const);
 }
 
+/** The fact a relation points at: without it a "cause" can be read as belonging to another fact. */
+function Target({ dossier, id, select }: { dossier: Dossier; id: string; select: (id: string) => void }) {
+  const { lang } = useI18n();
+  const target = dossier.events.find((e) => e.id === id)!;
+  return (
+    <button type="button" className="context-target" onClick={() => select(id)}>
+      {target.line[lang]} ({formatEventDate(target.date, lang)})
+    </button>
+  );
+}
+
 function Context({ dossier }: { dossier: Dossier }) {
   const { t, lang } = useI18n();
   const [selected, select] = useState(dossier.now[dossier.now.length - 1]!);
@@ -55,6 +66,7 @@ function Context({ dossier }: { dossier: Dossier }) {
         <h1 className="page-title">{dossier.title[lang]}</h1>
         <p className="context-outlet">{t("contextAsOf", { date: formatEventDate(dossier.as_of, lang) })}</p>
         {dossier.draft ? <p className="context-draft">{t("contextDraft")}</p> : null}
+        {dossier.licence ? <p className="context-outlet">{t("contextLicence", { licence: dossier.licence })}</p> : null}
       </div>
       {dossier.concepts.length ? (
         <div className="context-views">
@@ -70,6 +82,7 @@ function Context({ dossier }: { dossier: Dossier }) {
         <ConceptGraph dossier={dossier} />
       ) : (
         <>
+          <p className="context-outlet">{t("contextEnd")}</p>
           <EventTimeline points={timeline(dossier)} selected={selected} select={select} />
           <div className="context-columns">
             <section className="context-detail" aria-live="polite">
@@ -83,7 +96,8 @@ function Context({ dossier }: { dossier: Dossier }) {
                     <strong>
                       {t(`kind_${r.kind}`)} ({t(basisKey(dossier, r))}):
                     </strong>{" "}
-                    {r.line[lang]}
+                    {r.line[lang]}{" "}
+                    <Target dossier={dossier} id={r.target} select={select} />
                   </p>
                   {r.evidence.length ? <EvidenceLinks dossier={dossier} ids={r.evidence} /> : null}
                 </div>

@@ -82,10 +82,13 @@ export function ConceptGraph({ dossier }: { dossier: Dossier }) {
           </p>
         ) : concept.other ? (
           <p>
-            {t("contextLeadsTo")} {concept.other[lang]}. {t("contextNoDossier")}
+            {t("contextAnotherEvent")} {concept.other[lang]}. {t("contextNoDossier")}
           </p>
         ) : null}
-        <p className="context-outlet">{t("contextGraphKey")}</p>
+        <p className="context-outlet">
+          {t("contextGraphKey")}
+          {placed.some((p) => p.other) ? ` ${t("contextGraphKeyOther")}` : ""}
+        </p>
       </section>
     </div>
   );

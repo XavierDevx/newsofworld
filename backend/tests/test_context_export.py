@@ -19,6 +19,7 @@ def dossier(dossier_id: str = "los-bronces-2026", *, reviewed: bool = False, **e
     if reviewed:
         for item in data["evidence"]:
             item["checked"] = "reviewed"
+        data["licence"] = "CC BY-SA 4.0"
     return data | extra
 
 
@@ -67,7 +68,8 @@ def test_drafts_flag_exports_them_marked(tmp_path: Path) -> None:
         for i in x["evidence"]
     }
     assert {e["id"] for e in data["evidence"]} == used
-    assert read(out / "index.json")[0].keys() == {"id", "title", "as_of"}
+    assert read(out / "index.json")[0].keys() == {"id", "title", "as_of", "draft"}
+    assert read(out / "index.json")[0]["draft"] is True
 
 
 def test_a_reviewed_dossier_is_published_and_not_a_draft(tmp_path: Path) -> None:
@@ -159,3 +161,10 @@ def test_committed_export_matches_the_dossiers(tmp_path: Path) -> None:
     assert files(committed) == files(out)
     for name in files(out):
         assert read(committed / name) == read(out / name), name
+
+
+def test_reviewed_links_without_a_licence_are_not_published(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    data = dossier(reviewed=True)
+    del data["licence"]
+    assert export(src_with(tmp_path, data), out) == []
