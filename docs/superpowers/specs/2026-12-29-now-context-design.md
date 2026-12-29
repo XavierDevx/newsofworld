@@ -41,15 +41,15 @@ He approved the shape of a mock-up of the Cuba case ("Es la idea").
 - Non-goals: collecting news in bulk; context for every story; Bluesky; accounts.
 - Anti-goals: a graph where everything connects to everything; a timeline that looks complete when it is not; an interface that hides unverified facts.
 
-## 5. Approaches to producing a dossier (**Javier has not chosen**)
+## 5. Approaches to producing a dossier (chosen by Javier on 2026-12-29: **A**)
 
 | | How | For | Against |
 |---|---|---|---|
-| A. On request (recommended now) | Javier picks the event; an assistant researches, opens the sources, writes the dossier; he reviews | Worked for the two cases tried; no new system | Does not scale; a few events only |
+| A. On request (**chosen**) | Javier picks the event; an assistant researches, opens the sources, writes the dossier; he reviews | Worked for the two cases tried; no new system | Does not scale; a few events only |
 | B. Assisted selection | Code retrieves candidates; an LLM picks among them; he reviews | Repeatable | Retrieval is unproven: see below |
 | C. Automatic | As B without review | Scales | Publishes unchecked accusations about real people; rejected |
 
-The recommendation is A until retrieval is shown to work, then B (Task 44 phase 3 gate).
+**Decision: A** ("A pedido, yo reviso"). B can be reconsidered only once retrieval is shown to work (Task 44 phase 3 gate).
 
 **What is known about retrieval (Task 44, one case, Los Bronces).** Matching evidence links found nothing. Spanish Wikipedia's articles narrate several antecedents and cite the official records, but not the 2015 fine. Wikidata gave no usable dates. GDELT answered 429 and is not evaluated. A case with little attention may have no article at all.
 
@@ -70,7 +70,7 @@ Storage follows Task 44: dossiers are small JSON files; no always-on database.
 
 ## 7. Open questions
 
-1. Production approach (section 5). Recommendation: A.
+1. ~~Production approach~~ Decided: A (section 5).
 2. "Read inside" for the reader. All 138 registry sources are `link_only`. Recommendation: show the title and short extract from the feed, link out for the rest; full text only for sources whose terms allow it, one by one.
 3. Second dossier, needed before the graph means anything. Recommendation: Cuba.
 4. Task 44 questions 5 and 6 (licence of published dossiers; a person opens every link before publishing). Recommendation: yes to both.
