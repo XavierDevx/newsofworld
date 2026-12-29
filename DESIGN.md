@@ -148,7 +148,7 @@ Story page:
 - Spacing on a 4 px base; the vertical rhythm between list items is 24 px, inside an item 8 px.
 - Tap targets 44 px at least for controls (navigation, buttons, choices, the list item as one block). Links inside a list of sources are at least 24 px tall, and the citation marker `[n]` inside a paragraph is about 28 px wide and a line tall: WCAG 2.2 AA (2.5.8), because a 44 px marker would overlap the next line of the prose. *(Amended after the front-end review; confirmed by Javier 2026-12-09.)*
 - No images in lists. A story has no thumbnail; the product reads text.
-- Header: Home, Digest, Settings (Stories was merged into the Digest, 5.13; the Sources tab was replaced by the Home, 5.14, and the Sources page stays reachable from it). Nothing else. Settings is a page, not a menu (section 9.1).
+- Header: Home, Digest, Context (5.19, added 2026-12-29), Settings (Stories was merged into the Digest, 5.13; the Sources tab was replaced by the Home, 5.14, and the Sources page stays reachable from it). Nothing else. Settings is a page, not a menu (section 9.1).
 
 ## 5. Components (the vocabulary the front end is allowed)
 
@@ -228,6 +228,13 @@ One quiet link, in the style of the header links: a small icon, the city and "12
 An address that leads nowhere, or a story the API does not have (404, or 422 for an id that is not a number). One drawing, then an `h1` that says what is missing ("This page does not exist." / "This story does not exist."), one sentence on why it may be, and two ways on: "Read today's digest" (the primary button, the same name as on the Home) and "Go to Home". The drawing is the logo's line (5.15, the idea of Task 34 section 5) stopping short of an empty dashed circle where its dot should be. It is the one exception to the "no illustration" of 5.7, and only here: no other empty or error state gets a drawing. It is `aria-hidden`, uses `text` and `text-3`, and never moves. The document title is "Page not found" or "Story not found". A story keeps its Back link (5.16); an error that a retry could fix keeps the state of 5.7. The host serves `index.html` with status 200 for any path (`netlify.toml`), so this is a screen of the app, not an HTTP 404.
 
 **Spanish names (Task 36).** The Digest page is "Portada" in Spanish, so that "Resumen" means only a story's summary. An outlet with no country of its own reads "International" / "Internacional". A link that opens a new tab says so to a screen reader.
+
+### 5.19 Context pages (design `docs/superpowers/specs/2026-12-29-now-context-design.md`, approved by Javier 2026-12-29)
+`/context` lists the dossiers; `/context/:id` shows one. It departs from the one-column rule of section 1 on purpose: the job here is to see how facts follow one another and what they connect to.
+
+- **Timeline**: the facts oldest first on one horizontal line, the current fact last with a larger mark; choosing one shows it below with its relation and, beside or under it, the news that supports it. A gap is dashed, hollow and says in words what is missing. The line scrolls inside itself, never the page, and opens at its current end.
+- **Concept graph**: the event in the centre, its concepts around it (solid line), and the other events they lead to (dashed line). The same information is reachable as buttons and text.
+- A draft says so under the title, in the `no-source` colour. Unconfirmed notes say that no source supports them.
 
 ## 6. What is taken from Fluent, and what is not
 

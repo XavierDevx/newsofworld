@@ -130,7 +130,7 @@ test.describe("the view selector (Today, Latest, Week)", () => {
 
   test("the header has no Stories link any more", async ({ page }) => {
     await page.goto("/digest");
-    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Home", "Digest", "Settings"]);
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Home", "Digest", "Context", "Settings"]);
   });
 });
 
@@ -939,12 +939,12 @@ test.describe("header, theme button and footer", () => {
     await expect(page.locator("a.item").first()).toBeVisible(); // the page has settled: a Tab before that can restart from the top
     await page.keyboard.press("Tab"); // skip link
     const names: string[] = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       await page.keyboard.press("Tab");
       names.push(await page.evaluate(() => (document.activeElement as HTMLElement).getAttribute("aria-label") ?? document.activeElement!.textContent ?? ""));
     }
-    expect(names.slice(0, 5)).toEqual(["NOW", "Home", "Digest", "Settings", "Add weather"]);
-    expect(names[5]).toMatch(/^Theme:/);
+    expect(names.slice(0, 6)).toEqual(["NOW", "Home", "Digest", "Context", "Settings", "Add weather"]);
+    expect(names[6]).toMatch(/^Theme:/);
   });
 
   test("every page ends with the licences and a link to the repository, at the bottom of the window", async ({ page }) => {
@@ -1096,7 +1096,7 @@ test.describe("home, loading screen", () => {
 
   test("the Sources tab is gone, but the page and its profiles are one link away", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Home", "Digest", "Settings"]);
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Home", "Digest", "Context", "Settings"]);
     await page.getByRole("link", { name: "All sources and their profiles" }).click();
     await expect(page).toHaveURL(/\/sources$/);
     await expect(page.getByRole("heading", { level: 1, name: "Sources" })).toBeVisible();

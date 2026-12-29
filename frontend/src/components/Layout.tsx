@@ -24,8 +24,9 @@ function RouteChange() {
 }
 
 /** Lists and the story use a wide screen (see DESIGN.md 4); reading and settings keep the reading measure. */
-function layoutOf(raw: string): "list" | "story" | undefined {
+function layoutOf(raw: string): "list" | "story" | "context" | undefined {
   const pathname = raw.length > 1 ? raw.replace(/\/+$/, "") : raw;
+  if (/^\/context\/[^/]+$/.test(pathname)) return "context";
   if (pathname === "/digest" || pathname === "/sources") return "list";
   if (/^\/story\/[^/]+$/.test(pathname)) return "story"; // a longer address is an unknown page
   return undefined;
@@ -52,6 +53,7 @@ export function Layout() {
                 {t("navHome")}
               </NavLink>
               <NavLink to="/digest">{t("navDigest")}</NavLink>
+              <NavLink to="/context">{t("navContext")}</NavLink>
               <NavLink to="/settings">{t("navSettings")}</NavLink>
             </nav>
             <WeatherChip where="header" />

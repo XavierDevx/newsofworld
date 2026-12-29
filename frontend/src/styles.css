@@ -1305,3 +1305,184 @@ legend {
     animation: reveal 0s 15s forwards !important;
   }
 }
+
+/* Context pages (DESIGN.md 5.19). */
+.context-top > * + *,
+.context-detail > * + *,
+.context-positions > li + li {
+  margin-top: 0.5rem;
+}
+
+.context-outlet {
+  color: var(--text-3);
+  font-size: var(--s-1);
+}
+
+.context-draft {
+  color: var(--no-source);
+  font-size: var(--s-1);
+}
+
+.context-heading {
+  font-size: var(--s0);
+  margin-bottom: 0.5rem;
+}
+
+.context-list li {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.context-list a {
+  font-family: var(--font-read);
+  font-size: var(--s2);
+}
+
+.context-fact {
+  font-family: var(--font-read);
+  font-size: var(--s2);
+  line-height: 1.4;
+}
+
+.context-detail {
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  padding: 1.25rem;
+}
+
+.context-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.context-news a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.375rem 0;
+}
+
+.context-headline {
+  font-family: var(--font-read);
+  font-size: var(--s1);
+}
+
+.timeline {
+  overflow-x: auto;
+  padding: 0.25rem 0;
+}
+
+.timeline ol {
+  display: flex;
+}
+
+.timeline li {
+  flex: 1 0 9rem;
+  display: flex;
+}
+
+.timeline button,
+.timeline-gap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0.375rem;
+  text-align: center;
+}
+
+.timeline button {
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.timeline button[aria-pressed="true"] {
+  background: var(--sunken);
+}
+
+.timeline button:focus-visible {
+  outline-offset: -3px;
+}
+
+.timeline-date {
+  color: var(--text-2);
+  font-size: var(--s-1);
+}
+
+/* the line is drawn by each mark's two halves; a gap is dashed and hollow, not only another colour */
+.timeline-mark {
+  position: relative;
+  align-self: stretch;
+  height: 1rem;
+  margin: 0 -0.375rem;
+}
+
+.timeline-mark::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 2px solid var(--border-strong);
+}
+
+.timeline-mark::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.875rem;
+  height: 0.875rem;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--surface);
+}
+
+.timeline button[aria-pressed="true"] .timeline-mark::after {
+  background: var(--accent);
+}
+
+.timeline-now .timeline-mark::after {
+  width: 1.125rem;
+  height: 1.125rem;
+  border-color: var(--text);
+}
+
+.timeline li:first-child .timeline-mark::before {
+  left: 50%;
+}
+
+.timeline li:last-child .timeline-mark::before {
+  right: 50%;
+}
+
+.timeline-gap {
+  color: var(--text-2);
+}
+
+.timeline-gap .timeline-mark::before,
+.timeline-gap .timeline-mark::after {
+  border-style: dashed;
+}
+
+.timeline-gap .timeline-mark::after {
+  border-color: var(--border-strong);
+  background: var(--base);
+}
+
+@media (min-width: 64rem) {
+  .context-columns {
+    grid-template-columns: minmax(0, 38rem) minmax(16rem, 1fr);
+    column-gap: 3rem;
+  }
+}

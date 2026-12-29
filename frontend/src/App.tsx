@@ -1,6 +1,8 @@
 import { Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { NotFound } from "./components/NotFound";
+import { ContextList } from "./pages/ContextList";
+import { ContextPage } from "./pages/ContextPage";
 import { useI18n } from "./i18n";
 import { ReaderPage } from "./pages/Reader";
 import { HomePage } from "./pages/Home";
@@ -24,6 +26,8 @@ export function App() {
         <Route path="digest" element={<StoryList />} />
         <Route path="stories" element={<StoriesRedirect />} />
         <Route path="story/:id" element={<StoryPage />} />
+        <Route path="context" element={<ContextList />} />
+        <Route path="context/:id" element={<ContextPage />} />
         <Route path="sources" element={<SourcesPage />} />
         <Route path="read" element={<ReaderPage />} />
         <Route path="settings" element={<SettingsPage />} />
