@@ -29,7 +29,7 @@
       "id": "E5",
       "url": "https://www.axios.com/2026/05/17/us-military-drones-cuba",
       "publisher": "Axios",
-      "checked": "search_summary"
+      "checked": "reviewed"
     },
     {
       "id": "E6",
@@ -118,8 +118,8 @@
       "id": "drone-report-2026",
       "date": "2026-05-17",
       "line": {
-        "en": "Axios reports, citing classified intelligence, that Cuba gathered more than 300 military drones; Cuba denies it",
-        "es": "Axios informa, citando inteligencia clasificada, que Cuba reunió más de 300 drones militares; Cuba lo niega"
+        "en": "Axios, citing classified intelligence: Cuba acquired over 300 military drones; Cuba replies it is preparing against possible aggression",
+        "es": "Axios, con inteligencia clasificada: Cuba adquirió más de 300 drones militares; Cuba responde que se prepara ante una posible agresión"
       },
       "status": "alleged",
       "actors": [
@@ -130,8 +130,7 @@
         "Cuba"
       ],
       "evidence": [
-        "E5",
-        "E1"
+        "E5"
       ]
     },
     {
