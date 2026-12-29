@@ -78,13 +78,15 @@ Tasks 3 to 8 do not wait for this one. Task 9 does.
 
 ```python
 def test_every_shipped_feed_has_a_category() -> None:
-    entries = load_registry(REGISTRY)  # the path the other registry tests use
+    entries = load_registry(ROOT / "sources" / "sources.yaml")
     assert [e.id for e in entries if e.category is None] == []
 
 def test_an_unknown_category_is_refused() -> None:
     with pytest.raises(ValidationError):
-        SourceEntry(**{**VALID, "category": "politica"})
+        SourceEntry(**{**valid_entry(), "category": "politica"})
 ```
+
+`valid_entry()` is a test helper returning the fields of the first shipped entry as a dict.
 
 - [ ] **Step 2: Run** `cd backend && .venv/bin/pytest -q tests/test_registry.py`. Expected: FAIL (`category` is an extra field).
 - [ ] **Step 3: Add the fields; assign the 138 categories** by the feed's own subject; a general Chilean outlet is `chile`, any other general feed `mundo`. Put the count per category in the commit message so Javier can check it. Apply Task 2's verdicts if they exist.
@@ -188,7 +190,7 @@ The two `...` tests assert exactly what their names say; write them out before r
 
 **Produces:** `matches(text: string, query: string): boolean` (ignores case and accents); `search(query, items, dossiers) -> {news, events, facts}`.
 
-- [ ] **Step 1: Failing tests.** Unit: `matches("Economía", "economia")`; search finds by outlet name, extract and fact. Browser: the compact line labels first fact, last fact and each gap (on 360 px only the two dates); "Ver cómo llegamos" opens in place with `aria-expanded` and shows the selected fact's sources; the newest `as_of` wins; with an empty index, or a dossier that fails to load, there is no block and the news shows; a draft never appears from a normal export; focusing the search box loads the other category files, and a file that fails is named under the results.
+- [ ] **Step 1: Failing tests.** Unit: `matches("Economía", "economia")`; search finds by outlet name, extract and fact. Browser: the compact line labels first fact, last fact and each gap (on 360 px only the two dates); "Ver cómo llegamos" opens in place with `aria-expanded` and shows the selected fact's sources; the newest `as_of` wins; with an empty index, or a dossier that fails to load, there is no block and the news shows; a draft never appears from a normal export; at 1440×900 the block and ten news rows are visible without scrolling; focusing the search box loads the other category files, and a file that fails is named under the results.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** unit and browser tests. Expected: PASS.
