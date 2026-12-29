@@ -65,13 +65,13 @@
       "id": "E11",
       "url": "https://www.cnnchile.com/pais/gobierno-kast-declaracion-ataque-estados-unidos-cuba/",
       "publisher": "CNN Chile",
-      "checked": "opened"
+      "checked": "reviewed"
     },
     {
       "id": "E12",
       "url": "https://www.eldinamo.cl/politica/2026/12/28/diputados-del-pc-y-fa-presionan-a-kast-para-que-condene-ataque-de-ee-uu-contra-cuba/",
       "publisher": "El Dínamo",
-      "checked": "opened"
+      "checked": "reviewed"
     }
   ],
   "events": [
