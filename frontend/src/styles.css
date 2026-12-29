@@ -919,6 +919,90 @@ legend {
   margin-bottom: 0;
 }
 
+.event-strip {
+  padding: 0.5rem 0.875rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.event-strip > * + * {
+  margin-top: 0.375rem;
+}
+
+.event-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+}
+
+.event-head h2 {
+  font-size: var(--s1);
+}
+
+.event-head button {
+  margin-left: auto;
+  min-height: 44px;
+}
+
+/* first fact, gaps, last fact on one line: the gap is dashed */
+.event-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  border-top: 2px solid var(--border-strong);
+  padding-top: 0.375rem;
+  font-size: var(--s-1);
+}
+
+.event-line li {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.event-line li:last-child {
+  text-align: right;
+}
+
+.event-gap {
+  color: var(--text-3);
+  border-top: 2px dashed var(--border-strong);
+  margin-top: calc(-0.375rem - 2px);
+  padding-top: 0.375rem;
+  text-align: center;
+}
+
+/* a phone keeps the two dates; the dashed stretch says there is a gap, and a screen reader reads it */
+@media (max-width: 36rem) {
+  .event-line span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .event-gap {
+    min-height: 1rem;
+  }
+}
+
+.search-box {
+  flex: 1 1 8rem;
+  min-width: 0;
+  max-width: 20rem;
+  min-height: 44px;
+  padding: 0 0.625rem;
+  background: var(--sunken);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  font: inherit;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

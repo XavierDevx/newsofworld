@@ -1,7 +1,9 @@
 import { Link, useSearchParams } from "react-router-dom";
+import { EventStrip } from "../components/EventStrip";
 import { NewsFilters } from "../components/NewsFilters";
 import { NewsList } from "../components/NewsList";
 import { Show } from "../components/Remote";
+import { SearchResults } from "../components/SearchResults";
 import { formatEventDate, loadIndex } from "../context";
 import { useI18n } from "../i18n";
 import { relativeTime } from "../lib";
@@ -15,11 +17,19 @@ export function EntryPage() {
   useTitle("");
   const [params] = useSearchParams();
   const filter = parseFilter(params.get("c"));
+  const query = (params.get("q") ?? "").trim();
   return (
     <>
       <h1 className="visually-hidden">{t("newsTitle")}</h1>
-      <NewsFilters current={filter} />
-      {filter === "eventos" ? <Events /> : <News key={filter} name={filter === "all" ? "latest" : filter} />}
+      {query ? (
+        <SearchResults query={query} />
+      ) : (
+        <>
+          <EventStrip />
+          <NewsFilters current={filter} />
+          {filter === "eventos" ? <Events /> : <News key={filter} name={filter === "all" ? "latest" : filter} />}
+        </>
+      )}
     </>
   );
 }

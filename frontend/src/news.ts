@@ -1,5 +1,5 @@
 // The news list: static JSON written by `python -m now.newsfeed`. No API.
-import { readJson } from "./context";
+import { loadDossier, loadIndex, readJson, type Dossier } from "./context";
 
 export const CATEGORIES = [
   "chile",
@@ -60,3 +60,66 @@ export const loadNews = (name: "latest" | Category, signal: AbortSignal) =>
   required<NewsItem[]>(`/news/${name}.json`, signal);
 export const loadStatus = (signal: AbortSignal) => required<NewsStatus>("/news/status.json", signal);
 export const loadSources = (signal: AbortSignal) => required<SourceProfile[]>("/sources.json", signal);
+
+const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** Every word of the query is somewhere in the text, whatever the case or the accents. */
+export function matches(text: string, query: string): boolean {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  const folded = fold(text);
+  return words.length > 0 && words.every((word) => folded.includes(word));
+}
+
+export function search(query: string, items: NewsItem[], names: Map<string, string>, dossiers: Dossier[]) {
+  return {
+    news: items.filter((i) => matches(`${i.title} ${i.extract} ${names.get(i.source) ?? i.source}`, query)),
+    events: dossiers.filter((d) => matches(`${d.title.es} ${d.title.en}`, query)),
+    facts: dossiers.flatMap((dossier) =>
+      dossier.events.filter((e) => matches(`${e.line.es} ${e.line.en}`, query)).map((event) => ({ dossier, event })),
+    ),
+  };
+}
+
+export interface Everything {
+  items: NewsItem[];
+  names: Map<string, string>;
+  dossiers: Dossier[];
+  /** What could not be loaded, and so was not searched. */
+  failed: (Category | "eventos")[];
+}
+
+async function loadEverything(): Promise<Everything> {
+  const { signal } = new AbortController(); // shared by the box and the results: nobody cancels it
+  const failed: Everything["failed"] = [];
+  const files = await Promise.all(
+    CATEGORIES.map((c) => loadNews(c, signal).catch(() => (failed.push(c), [] as NewsItem[]))),
+  );
+  const names = await loadSources(signal).then(
+    (all) => new Map(all.map((s) => [s.id, s.name])),
+    () => new Map<string, string>(),
+  );
+  const dossiers = await loadIndex(signal)
+    .then((index) => Promise.all(index.map((d) => loadDossier(d.id, signal))))
+    .then(
+      (all) => all.filter((d) => d !== null),
+      () => (failed.push("eventos"), []),
+    );
+  const items = files.flat().sort((a, b) => b.published.localeCompare(a.published));
+  const order = [...CATEGORIES, "eventos"] as const;
+  return { items, names, dossiers, failed: order.filter((name) => failed.includes(name)) };
+}
+
+const FRESH_MS = 5 * 60_000;
+let held: { at: number; all: Promise<Everything> } | null = null;
+
+/** Every category file, fetched when the search box is first used and held for a few minutes. */
+export function everything(): Promise<Everything> {
+  if (!held || Date.now() - held.at > FRESH_MS) {
+    const mine = (held = { at: Date.now(), all: loadEverything() });
+    // something missing is asked for again next time
+    mine.all.then((got) => {
+      if (got.failed.length && held === mine) held = null;
+    });
+  }
+  return held.all;
+}

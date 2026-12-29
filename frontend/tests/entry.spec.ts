@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { mockContext } from "./context-fixtures";
+import { dossier, mockContext } from "./context-fixtures";
 import { mockApi } from "./fixtures";
 import { mockNews } from "./news-fixtures";
 
@@ -95,4 +95,90 @@ test.describe("the entry screen: news", () => {
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     });
   }
+});
+
+const older = { ...dossier, id: "bridge", title: { es: "El puente", en: "The bridge" }, as_of: "2026-12-01" };
+
+test.describe("the entry screen: event block and search", () => {
+  test.beforeEach(async ({ page }) => {
+    await mockApi(page);
+    await mockContext(page, [older, dossier]);
+    await mockNews(page);
+  });
+  const block = (page: Page) => page.locator(".event-strip");
+
+  test("the newest dossier is on top: first fact, gap, last fact, with ten rows still in view", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await expect(block(page).getByRole("heading", { name: "The harbour closes" })).toBeVisible();
+    for (const text of ["May 2015", "Fact old", "Nothing gathered in between", "28 December 2026", "Fact today"])
+      await expect(block(page).getByText(text)).toBeVisible();
+    await expect(rows(page)).toHaveCount(25);
+    expect(await inViewport(page, 900)).toBeGreaterThanOrEqual(10);
+  });
+
+  test("on a phone the line keeps only the two dates, and the first news is still on screen", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto("/");
+    await expect(block(page).getByText("May 2015")).toBeVisible();
+    // kept for screen readers, drawn in a pixel
+    expect((await block(page).getByText("Fact old").boundingBox())!.width).toBeLessThanOrEqual(1);
+    expect(await inViewport(page, 740)).toBeGreaterThanOrEqual(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  });
+
+  test("it opens in place with every fact and the chosen one's sources", async ({ page }) => {
+    await page.goto("/");
+    const button = block(page).getByRole("button", { name: "See how we got here" });
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await button.click();
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    await expect(block(page).getByRole("button", { name: /Fact mid/ })).toBeVisible();
+    await expect(block(page).getByRole("link", { name: /The current headline/ })).toBeVisible();
+    await block(page).getByRole("button", { name: /Fact mid/ }).click();
+    await expect(block(page).getByRole("link", { name: /Outlet E2/ })).toBeVisible();
+    await expect(block(page).getByRole("link", { name: "Full page" })).toHaveAttribute("href", "/context/harbour");
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+
+  test("no dossier, or one that fails to load, leaves no frame and keeps the news", async ({ page }) => {
+    await mockContext(page, []);
+    await page.goto("/");
+    await expect(rows(page)).toHaveCount(25);
+    await expect(block(page)).toHaveCount(0);
+    await page.route("**/context/*.json", (route) => route.fulfill({ status: 500, body: "" }));
+    await page.reload();
+    await expect(rows(page)).toHaveCount(25);
+    await expect(block(page)).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("search finds news, events and facts, says what it searched and lives in the address", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (r) => asked.push(new URL(r.url()).pathname));
+    await page.goto("/");
+    await expect(rows(page)).toHaveCount(25);
+    expect(asked).not.toContain("/news/economia.json");
+    const box = page.getByRole("searchbox", { name: "Search" });
+    await box.focus();
+    await expect.poll(() => asked).toContain("/news/economia.json");
+    await box.fill("chile 3");
+    await expect(page).toHaveURL(/q=chile\+3|q=chile%203/);
+    await expect(rows(page).filter({ hasText: "Headline chile 3" }).first()).toBeVisible();
+    await expect(page.getByText(/^Searched titles, excerpts, outlet names, event titles and facts/)).toBeVisible();
+    await box.fill("fact mid");
+    await expect(page.locator(`main a[href="/context/harbour"]`, { hasText: "Fact mid" })).toBeVisible();
+    await box.fill("zzzz");
+    await expect(page.getByText("Nothing matches.")).toBeVisible();
+    await box.fill("");
+    await expect(rows(page)).toHaveCount(25);
+  });
+
+  test("a file the search could not read is named", async ({ page }) => {
+    await mockNews(page, { broken: ["economia"] });
+    await page.goto("/?q=headline");
+    await expect(page.getByRole("searchbox", { name: "Search" })).toHaveValue("headline");
+    await expect(page.getByText("Not searched, they could not be loaded: Economy.")).toBeVisible();
+    await expect(rows(page)).toHaveCount(25);
+  });
 });

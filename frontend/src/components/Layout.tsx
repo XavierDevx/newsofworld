@@ -4,6 +4,7 @@ import { useI18n } from "../i18n";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { Footer } from "./Footer";
 import { Logo } from "./Logo";
+import { SearchBox } from "./SearchBox";
 import { ThemeButton } from "./ThemeButton";
 import { WeatherChip } from "./WeatherChip";
 import { WeatherProvider } from "../weatherContext";
@@ -49,6 +50,7 @@ export function Layout() {
               <Logo />
               <Logo mark />
             </Link>
+            {pathname === "/" ? <SearchBox /> : null}
             <nav className="nav" aria-label={t("navLabel")}>
               <NavLink to="/" end>
                 {t("navHome")}

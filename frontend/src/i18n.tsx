@@ -2,6 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { readStored, resolveLanguage, resolveSummaryLanguage, writeStored, type Lang } from "./lib";
 
 const en = {
+  eventOpen: "See how we got here",
+  eventPage: "Full page",
+  searchLabel: "Search",
+  searchScope: "Searched titles, excerpts, outlet names, event titles and facts: {n} found.",
+  searchNone: "Nothing matches.",
+  searchFailed: "Not searched, they could not be loaded: {names}.",
+  searchMore: "Only the first {n} news are shown.",
   newsTitle: "News",
   categoriesLabel: "Categories",
   cat_all: "All",
@@ -213,6 +220,13 @@ const en = {
 export type Key = keyof typeof en;
 
 const es: Record<Key, string> = {
+  eventOpen: "Ver cómo llegamos",
+  eventPage: "Página completa",
+  searchLabel: "Buscar",
+  searchScope: "Se buscó en títulos, extractos, nombres de medios, títulos de eventos y hechos: {n} resultados.",
+  searchNone: "Nada coincide.",
+  searchFailed: "No se buscó en estos porque no cargaron: {names}.",
+  searchMore: "Solo se muestran las primeras {n} noticias.",
   newsTitle: "Noticias",
   categoriesLabel: "Categorías",
   cat_all: "Todo",
