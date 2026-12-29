@@ -630,3 +630,10 @@ def test_reports_are_not_written_inside_the_repository(capsys: pytest.CaptureFix
     assert main([str(CASE), "--out", str(out)], probe=p) == 2
     assert not out.exists() and not seen
     assert "repository" in capsys.readouterr().err
+
+
+def test_wikidata_requests_send_no_maxlag() -> None:
+    p, _, seen = probe(respond)
+    p.run("wikidata", load_case(CASE))
+    assert seen
+    assert all("maxlag" not in r.url.params for r in seen)

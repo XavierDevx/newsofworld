@@ -665,7 +665,9 @@ def _label(entity: object, fallback: str) -> str:
 
 
 class _Wikidata(_Source):
-    """Items found by name, their own dates and their `significant event` (P793) statements."""
+    """Items found by name, their own dates and their `significant event` (P793) statements.
+
+    No `maxlag` here: Wikidata counts the lag of its query service in it and refused these reads."""
 
     def entities(self, ids: list[str], props: str, one: Callable[[Any], None]) -> None:
         for n in range(0, len(ids), 50):
@@ -679,7 +681,6 @@ class _Wikidata(_Source):
                     "props": props,
                     "languages": "es|en",
                     "format": "json",
-                    "maxlag": MAXLAG_S,
                 },
             )
             if data is not None:
@@ -700,7 +701,6 @@ class _Wikidata(_Source):
                         "type": "item",
                         "limit": str(SEARCH_LIMIT),
                         "format": "json",
-                        "maxlag": MAXLAG_S,
                     },
                 )
                 if data is None:
