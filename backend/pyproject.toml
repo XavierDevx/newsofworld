@@ -5,7 +5,9 @@ description = "NOW: News of World backend"
 requires-python = ">=3.12"
 license = "LicenseRef-PolyForm-Noncommercial-1.0.0"
 dependencies = [
-  "fastapi>=0.115",
+  # capped: 0.170 answers HEAD on GET routes, which the Cloudflare Worker (a copy of the deployed
+  # 0.166 API) does not; lift it together with the Worker
+  "fastapi>=0.115,<0.170",
   "uvicorn>=0.30",
   "sqlalchemy>=2.0",
   "alembic>=1.13",
