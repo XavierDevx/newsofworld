@@ -148,3 +148,6 @@ Decisions taken in the fix: a date without a year takes the last year written be
 unknown template is dropped; a Chile group takes the second place in the run; The Diplomat is not read; a 429 ends the run's use of Wikipedia.
 Accepted limits: `{{sfn}}` references give nothing (no link); a published dossier not made by this job is recognised only by the articles it cites
 or by the model reading its title; Wikipedia's terms were not read; the providers' output maximum (8192 asked) is not verified.
+
+2026-12-30: pull request #2 (timeline drafts) merged at Javier's request. `cloudflare/package.json` overrides `ws` to 8.23.4 (advisories
+GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr, through wrangler and miniflare); the merge redeploys the unchanged Worker.
