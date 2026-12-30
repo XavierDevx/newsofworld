@@ -485,3 +485,32 @@ def test_a_source_that_is_a_section_stores_its_outlet(session: Session) -> None:
     session.commit()
     assert session.get(Source, "main").outlet is None
     assert session.get(Source, "main-sci").outlet == "main"
+
+
+def _linking(link: str) -> str | None:
+    """The URL fetch_feed gives for a one-item feed with this <link>; None when the item is dropped."""
+    body = f"<rss version='2.0'><channel><item><title>t</title><link>{link}</link></item></channel></rss>"
+    client = client_for(**{"a.example": httpx.Response(200, content=body.encode())})
+    result = fetch_feed(make_source(), client, None)
+    assert result.status == "ok"
+    return result.items[0].url if result.items else None
+
+
+@pytest.mark.parametrize(
+    ("link", "expected"),
+    [
+        # Interferencia's feed: the anchor of the story, percent-encoded, where the URL belongs
+        (
+            "https://a.example/%3Ca%20href%3D%22/articulos/nota-uno%22%3ENota%20uno%3C/a%3E",
+            "https://a.example/articulos/nota-uno",
+        ),
+        # an anchor that leads to another host, or has no href, is not an address to publish
+        ("https://a.example/%3Ca%20href%3D%22https://evil.example/x%22%3Et%3C/a%3E", None),
+        ("https://a.example/%3Ca%20href%3D%22//evil.example/x%22%3Et%3C/a%3E", None),
+        ("https://a.example/%3Ca%20name%3D%22x%22%3Et%3C/a%3E", None),
+        # markup in a query is part of an ordinary address
+        ("https://a.example/s?q=%3Ca%20href%3D", "https://a.example/s?q=%3Ca%20href%3D"),
+    ],
+)
+def test_fetch_feed_unwraps_a_link_that_is_an_html_anchor(link: str, expected: str | None) -> None:
+    assert _linking(link) == expected

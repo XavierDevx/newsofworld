@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from typing import Literal
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 
 import feedparser
 import httpx
@@ -242,7 +242,7 @@ def fetch_feed(source: SourceEntry, client: httpx.Client, state: FetchState | No
         return FetchResult("error", error=f"malformed feed: {type(parsed.bozo_exception).__name__}")
     items = []
     for e in parsed.entries:
-        url = e.get("link")
+        url = _unwrap_anchor(e.get("link") or "")
         if not url:
             continue
         pp = e.get("published_parsed") or e.get("updated_parsed")
@@ -267,6 +267,24 @@ def fetch_feed(source: SourceEntry, client: httpx.Client, state: FetchState | No
         etag=resp.headers.get("ETag"),
         last_modified=resp.headers.get("Last-Modified"),
     )
+
+
+def _unwrap_anchor(link: str) -> str:
+    """Some feeds (Interferencia) put the story's whole `<a href="...">title</a>` where its URL goes,
+    percent-encoded onto the site's address. The href is the address; "" when there is none or it
+    leads to another host."""
+    try:
+        parts = urlsplit(link)
+        path = unquote(parts.path)
+        if not path.lstrip("/").lower().startswith("<a "):
+            return link
+        href = re.search(r'\bhref="([^"]*)"', path)
+        if not href:
+            return ""
+        target = urljoin(link, html.unescape(href[1]))
+        return target if urlsplit(target).netloc == parts.netloc else ""
+    except ValueError:
+        return link  # malformed: _canonical_or_none refuses it
 
 
 def _extract(summary: str) -> str:
