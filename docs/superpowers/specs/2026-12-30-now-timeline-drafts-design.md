@@ -7,6 +7,9 @@ Date: 2026-12-30 · Status: **approved by Javier on 2026-12-30** · Builds on `2
 selection (B) until retrieval was shown to work. This is B. Retrieval is shown only for heavily covered
 affairs (Cuba: 2 of 5 antecedents found), so section 8 sets the condition to keep it.
 
+**Amended 2026-12-30 (approved by Javier): Wikipedia's current events portal is a second source of candidates**
+(section 3, step 5). The implementation plan does not include it yet.
+
 ## 1. Intent
 
 Javier, literal: "ahora el próximo foco es encontrar una forma de generar automáticamente bajo una noticia su
@@ -33,8 +36,13 @@ One run a day:
    languages, or an event and its wider crisis), or none. General context (a country, a person) counts as
    none. Groups that share an article are one affair.
 4. Skip an affair already drafted, discarded or published.
-5. Candidates: those articles' dated sentences that carry a reference and are dated before the current event
-   (the group's news), not before the affair began.
+5. Candidates, from two places, all dated before the current event (the group's news):
+   - those articles' dated sentences that carry a reference, not before the affair began;
+   - the entries of the English `Portal:Current events` day pages that carry a reference and name the affair,
+     from the earliest article candidate on and at most 12 months back. In step 3 the model also gives up to 3
+     English proper names for the affair; code keeps the entries holding one of them as a whole word.
+   The day pages are read once a run, 50 to a request, and kept in memory only. At most 150 candidates reach
+   the model: the article's first, then the portal's, newest first; the sheet says how many were left out.
 6. The model picks at most 5 by id and writes one line in our words, in en and es, for each. For every other
    candidate it writes one line too, so that an omission can be seen. It also writes the current event's line
    from the headlines, and for each antecedent a line saying how it precedes the current event. With fewer
@@ -50,8 +58,10 @@ One run a day:
 - Code, not the model, sets what could turn a claim into an accusation: status is `reported`, every relation
   is `precedent` and `inferred`, actors and places are empty. A chain of fewer than 3 gets the `unconfirmed`
   entry the format asks for. Javier changes any of these in review.
-- Dates and links come from code, never from the model. The model can only choose ids it was given.
-- Each antecedent links the Wikipedia article at the revision read, and the reference it cites.
+- Dates and links come from code, never from the model. The model can only choose ids it was given. It returns
+  each id with that candidate's date, and code drops a choice where the two do not match.
+- Each antecedent links the Wikipedia page read (article or portal day) at that revision, and the reference it
+  cites. A portal date is the day the entry is filed under, which may be a day after the fact: review checks it.
 - Nothing is marked opened or reviewed. A new evidence state, `unopened`, says so.
 - Stretches over 90 days with nothing gathered are gaps.
 - No sentence of Wikipedia or of a feed is stored: candidates live in memory during the run.
@@ -94,6 +104,11 @@ milestone each). Otherwise the job is turned off and the finding recorded.
 - That a model can tell an article about the affair from general context (untested; text similarity could not).
 - Milestone selection: one run, 4 good of 6, omitted a key one, and not with the product's model.
 - How many groups qualify with `none` feeds out: the 62 groups of measurement 1 used all 138.
+- The portal, one case (Cuba, 2026): 67 referenced entries named Cuba, a few of them unrelated; they held 2 of
+  the dossier's 5 antecedents and none of the military run-up. In three runs of a small model (not the
+  product's) over the 61 dated before the attack, only 2 entries were chosen all three times, and one run gave
+  two wrong entry numbers.
+- Selection by proper names over a whole run, and how much of a Chilean affair the English portal holds.
 
 ## 10. Decided with the approval
 
