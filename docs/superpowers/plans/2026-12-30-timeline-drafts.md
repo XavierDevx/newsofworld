@@ -59,7 +59,7 @@
 
 **Interfaces:** Produces `Evidence.checked: Literal["unopened", "search_summary", "opened", "reviewed"]`.
 
-- [ ] **Step 1: Failing test** `test_an_unopened_link_is_accepted_and_is_not_publishable`: a dossier whose evidence says `unopened` loads; `reviewed_links(d) is False`; `publishable(d) is False`; `to_markdown` carries the draft notice in `en` and `es`.
+- [ ] **Step 1: Failing test** `test_an_unopened_link_is_accepted_and_is_not_publishable`: a dossier whose evidence says `unopened` loads; `reviewed_links(d) is False`; `publishable(d) is False`; `render_markdown` carries the draft notice in `en` and `es`.
 - [ ] **Step 2:** `cd backend && .venv/bin/pytest -q tests/test_context.py`. Expected: FAIL on the literal.
 - [ ] **Step 3:** Add the value; change the draft notice to "some links have not been opened yet" without saying where their words come from (both languages). `grep -rn "search_summary" backend frontend/src` and cover any other place that lists the values.
 - [ ] **Step 4:** `make check`. Expected: PASS.
@@ -135,7 +135,7 @@
 **Files:** Create `backend/now/drafts.py`, `backend/tests/test_drafts.py`.
 
 **Interfaces:**
-- Consumes: `Group`, `Candidate`, `Selection`, `context.Dossier`, `to_markdown`.
+- Consumes: `Group`, `Candidate`, `Selection`, `context.Dossier`, `render_markdown`.
 - Produces: `build(group: Group, selection: Selection, candidates: list[Candidate], today: date) -> Dossier` (raises `ValueError`);
 - `sheet(dossier: Dossier, group: Group, selection: Selection, candidates: list[Candidate], left_out: int) -> str`.
 
@@ -166,6 +166,7 @@
   - an affair whose article is in `state.json` (discarded drafts stay there) or cited by a published dossier is skipped, in either language;
   - two groups with the same article make one draft;
   - `Refused`, `LLMError` or `ValueError` on the first affair: the second is still drafted, exit 0;
+  - a run with nothing to propose says so and exits 0;
   - `--dry-run` writes nothing and prints, per group, its outlets and the articles the model chose;
   - a missing key exits 2 naming it; half the feeds failing exits 1 and writes nothing.
 - [ ] **Step 2:** `.venv/bin/pytest -q tests/test_drafts.py`. Expected: FAIL.
@@ -177,7 +178,7 @@
 
 **Files:** Create `ops/drafts/draft.yml`, `ops/drafts/README.md`. Modify `docs/tasks/task-45-timeline-from-wikipedia.md`, `docs/reviews/phase1-ledger.md`, `CLAUDE.md`.
 
-- [ ] **Step 1:** `draft.yml`: daily schedule and manual run; `permissions: contents: write`; actions pinned by SHA as in `publish.yml`; checks out this repository at `main` without credentials; installs from `backend/requirements-worker.txt` with hashes; `NOW_LLM_PROVIDER`, `NOW_LLM_MODEL` as variables and the key as a secret; commits `drafts/` and `state.json` only. It does nothing unless the repository is private.
+- [ ] **Step 1:** `draft.yml`: daily schedule and manual run; `permissions: contents: write`; actions pinned by SHA as in `publish.yml`; checks out this repository at `main` without credentials; installs the embedder and `backend/requirements-worker.txt` the way `worker.yml` does, with hashes; `NOW_LLM_PROVIDER`, `NOW_LLM_MODEL` as variables and the key as a secret; commits `drafts/` and `state.json` only. It does nothing unless the repository is private.
 - [ ] **Step 2:** `README.md`, for Javier: create the repository, copy the file, add variable and key, run once with dry run, how to review, discard and publish a draft, and the condition of section 8 of the design (after 4 drafts, at least 2 publishable, else turn it off).
 - [ ] **Step 3:** Records: state, rulings, accepted limits. `make check`. Commit.
 
