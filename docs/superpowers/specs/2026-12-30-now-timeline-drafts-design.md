@@ -18,7 +18,7 @@ que sea similar es porque el hecho es algo importante." Chosen on 2026-12-30: th
 
 - Goals: drafts appear without being asked; reviewing one costs less than writing it; nothing unreviewed is public.
 - Non-goals: publishing without review; concept graph, positions and cause relations in a draft (added by
-  hand); a draft for every story; searching sources beyond Wikipedia and its references.
+  hand; the only relation a draft makes is an inferred precedent); a draft for every story; searching sources beyond Wikipedia and its references.
 - Anti-goals: an invented or misdated fact that passes review because it looked finished; a queue of drafts
   that piles up unread.
 
@@ -27,20 +27,29 @@ que sea similar es porque el hecho es algo importante." Chosen on 2026-12-30: th
 One run a day:
 
 1. Read the feeds. Feeds with `news_use: none` are not read. Group with the v1 clustering (0.78, 72 h).
-2. Keep groups with 3 or more distinct outlets (Chile: 2). Most outlets first.
-3. Search Wikipedia (es, en). The model names which result is an article **about the affair**, or none.
-   General context (a country, a person) counts as none. Groups that name the same article are one affair.
+2. Keep groups with 3 or more distinct outlets (Chile: 2) from mundo, chile, tecnologia, salud and economia;
+   sport, film/TV and videogames are left out. Most outlets first.
+3. Search Wikipedia (es, en). The model names which results are articles **about the affair** (up to 3: both
+   languages, or an event and its wider crisis), or none. General context (a country, a person) counts as
+   none. Groups that share an article are one affair.
 4. Skip an affair already drafted, discarded or published.
-5. Candidates: the article's dated sentences that carry a reference and are older than the affair.
+5. Candidates: those articles' dated sentences that carry a reference and are dated before the current event
+   (the group's news), not before the affair began.
 6. The model picks at most 5 by id and writes one line in our words, in en and es, for each. For every other
-   candidate it writes one line too, so that an omission can be seen.
+   candidate it writes one line too, so that an omission can be seen. It also writes the current event's line
+   from the headlines, and for each antecedent a line saying how it precedes the current event. With fewer
+   than 2 antecedents there is no draft.
 7. Code builds a dossier in the existing format and runs its checks. A failing draft is dropped and counted.
-8. At most 2 new drafts a week; a run with nothing to propose says so.
+8. At most 2 new drafts a week, and none while 4 wait for review. A run with nothing to propose says so.
 
 ## 4. The draft
 
-- Same format as `context/dossiers/`. Timeline only: events, evidence, chain, gaps; the current event and the
-  related news (titles and links of the group).
+- Same format as `context/dossiers/`: events, evidence, chain, relations, gaps.
+- The related news is the current event's evidence: up to 3 links of the group, with the outlet's name. The
+  other links of the group are listed only in the private Markdown. No headline is stored.
+- Code, not the model, sets what could turn a claim into an accusation: status is `reported`, every relation
+  is `precedent` and `inferred`, actors and places are empty. A chain of fewer than 3 gets the `unconfirmed`
+  entry the format asks for. Javier changes any of these in review.
 - Dates and links come from code, never from the model. The model can only choose ids it was given.
 - Each antecedent links the Wikipedia article at the revision read, and the reference it cites.
 - Nothing is marked opened or reviewed. A new evidence state, `unopened`, says so.

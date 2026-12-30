@@ -21,6 +21,11 @@ The timeline is a **draft that Javier reviews before it is published**. Nothing 
 automatically. This matches option A of the context design
 (`docs/superpowers/specs/2026-12-29-now-context-design.md`).
 
+## Design (2026-12-30, not approved)
+
+Javier chose "El sistema propone" and "Con modelo". The design is
+`docs/superpowers/specs/2026-12-30-now-timeline-drafts-design.md`.
+
 ## Working idea (not approved as a design)
 
 Similarity between reports picks the affair, Wikipedia brings its past, and the same group brings the
