@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from threading import Barrier
+from urllib.parse import quote
 
 import httpx
 import pytest
@@ -514,3 +515,39 @@ def _linking(link: str) -> str | None:
 )
 def test_fetch_feed_unwraps_a_link_that_is_an_html_anchor(link: str, expected: str | None) -> None:
     assert _linking(link) == expected
+
+
+def _anchor(tag: str) -> str:
+    return "https://a.example/" + quote(f"{tag}t</a>", safe="/")
+
+
+@pytest.mark.parametrize(
+    ("tag", "expected"),
+    [
+        # a relative href is relative to the site, never to the broken address around it
+        ('<a href="articulos/x">', "https://a.example/articulos/x"),
+        ('<a href="./x">', "https://a.example/x"),
+        ('<a href="">', None),
+        ('<a href="#top">', None),
+        ('<a href="?q=1">', None),
+        ('<a data-href="/bad" href="/good">', "https://a.example/good"),
+        ("<a href='/single'>", "https://a.example/single"),
+        ('<a HREF="/upper">', "https://a.example/upper"),
+        ('<a\nhref="/newline">', "https://a.example/newline"),
+        ('<a href="/s?a=1&amp;b=2">', "https://a.example/s?a=1&b=2"),
+        ('<a href="https://user@a.example/x">', None),
+    ],
+)
+def test_fetch_feed_reads_the_href_of_an_anchor_link(tag: str, expected: str | None) -> None:
+    assert _linking(_anchor(tag)) == expected
+
+
+def test_fetch_feed_keeps_only_the_text_of_an_anchor_title() -> None:
+    body = (
+        "<rss version='2.0'><channel><item><link>https://a.example/n</link>"
+        '<title>&lt;a href="/n"&gt;Nota uno&lt;/a&gt;</title></item>'
+        "<item><link>https://a.example/m</link><title>x &lt; y y z &gt; w</title></item></channel></rss>"
+    )
+    client = client_for(**{"a.example": httpx.Response(200, content=body.encode())})
+    titles = [i.title for i in fetch_feed(make_source(), client, None).items]
+    assert titles == ["Nota uno", "x < y y z > w"]

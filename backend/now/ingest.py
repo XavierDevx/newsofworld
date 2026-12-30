@@ -256,7 +256,7 @@ def fetch_feed(source: SourceEntry, client: httpx.Client, state: FetchState | No
             FeedItem(
                 guid=_clean(str(e.get("id") or url))[:GUID_MAX],
                 url=url,
-                title=_clean((e.get("title") or "").strip())[:TITLE_MAX],
+                title=_title(e.get("title") or ""),
                 published_at=published,
                 summary=_clean(e.get("summary", ""))[:EXTRACT_SCAN_MAX],
             )
@@ -269,22 +269,33 @@ def fetch_feed(source: SourceEntry, client: httpx.Client, state: FetchState | No
     )
 
 
+# some feeds (Interferencia) put a whole `<a href="...">title</a>` where a URL or a title goes
+_ANCHOR = re.compile(r"\s*<a\s", re.IGNORECASE)
+_HREF = re.compile(r"""(?<![\w-])href\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
+
+
 def _unwrap_anchor(link: str) -> str:
-    """Some feeds (Interferencia) put the story's whole `<a href="...">title</a>` where its URL goes,
-    percent-encoded onto the site's address. The href is the address; "" when there is none or it
-    leads to another host."""
+    """The link, or the href when the link is an anchor percent-encoded onto the site's address;
+    "" when the anchor has no address of its own on that host."""
     try:
         parts = urlsplit(link)
         path = unquote(parts.path)
-        if not path.lstrip("/").lower().startswith("<a "):
+        if not _ANCHOR.match(path.lstrip("/")):
             return link
-        href = re.search(r'\bhref="([^"]*)"', path)
-        if not href:
+        found = _HREF.search(path)
+        href = html.unescape(found[1] or found[2] or "").strip() if found else ""
+        if not href or href.startswith(("#", "?")):
             return ""
-        target = urljoin(link, html.unescape(href[1]))
+        # against the site's root: a relative href is not relative to the broken address around it
+        target = urljoin(f"{parts.scheme}://{parts.netloc}/", href)
         return target if urlsplit(target).netloc == parts.netloc else ""
     except ValueError:
         return link  # malformed: _canonical_or_none refuses it
+
+
+def _title(text: str) -> str:
+    text = _clean(text.strip())
+    return (_extract(text) if _ANCHOR.match(text) else text)[:TITLE_MAX]
 
 
 def _extract(summary: str) -> str:

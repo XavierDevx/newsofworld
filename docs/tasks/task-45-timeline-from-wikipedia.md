@@ -120,7 +120,16 @@ ids, so it could not invent a fact.
 - How sentences are reused: Wikipedia text is CC BY-SA (attribution and share-alike), and the dossier
   licence is still undecided.
 
-## Open finding
+## Finding: Interferencia's links (fixed)
 
-One Interferencia feed entry gives a link with HTML inside it, and the news build lets it through, so it
-would be published broken. Not fixed.
+Its feed puts an `<a href>` element, percent-encoded, where each link goes (10 of 10 entries on
+2026-12-30), and the same element as each title. `fetch_feed` now takes the href (same host only) and the
+title's text. A risk review by a second agent found no critical problem; its minor findings are fixed.
+
+**Accepted limit, not checked:** the database may hold Interferencia rows with the broken address. A
+corrected item would be stored next to such a row, not over it. Neon refused the query (quota exceeded,
+resets on 2027-01-01). Check it before the worker is turned on:
+
+```sql
+SELECT count(*) FROM articles WHERE source_id = 'interferencia' AND canonical_url LIKE '%\%3C%';
+```
