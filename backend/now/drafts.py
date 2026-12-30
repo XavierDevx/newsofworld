@@ -1,21 +1,42 @@
 """Timeline drafts for a person to review (design 2026-12-30).
 
+    python -m now.drafts OUT --published ../context/dossiers [--dry-run]
+
+It reads the feeds, keeps the affairs several outlets cover, finds what Wikipedia and its current
+events portal date and cite about each, and lets a model pick the milestones. What it prints goes
+to a log: counts, ids and article addresses, never a headline or a model's words.
+
 `build` turns what the model chose into a dossier of the existing format, `sheet` into the page
 Javier reads. Code owns every date and link; the model gave ids and lines. No headline, feed
 extract or Wikipedia sentence is written anywhere."""
 
+import argparse
 import datetime as dt
 import itertools
+import json
+import os
 import re
+import sys
 import unicodedata
-from urllib.parse import urlsplit
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote, urlsplit
 
+import httpx
 from pydantic import ValidationError
 
-from now.affairs import Group
+from now import wiki
+from now.affairs import Group, qualifying, readable
+from now.cluster import Embedder, get_embedder
 from now.context import GAP_DAYS, Dossier, Evidence, period, render_markdown
-from now.drafting import Candidate, Selection
-from now.registry import SourceEntry, outlet_of
+from now.drafting import About, Candidate, Selection, about, select
+from now.ingest import DomainLimiter
+from now.llm import LLMProvider, provider_from_env
+from now.newsfeed import REGISTRY, fetch_all
+from now.registry import SourceEntry, load_registry, outlet_of
 
 LICENCE = "CC BY-SA 4.0"  # lines written from Wikipedia may derive from its text
 NOW_LINKS = 3
@@ -189,3 +210,228 @@ def sheet(
         out += ["", "### Otros enlaces del grupo", ""]
         out += [f"- [{_publisher(u)}]({u})" for u in rest]
     return "\n".join(out) + "\n"
+
+
+# ---- the run ----------------------------------------------------------------
+
+LANGS = ("es", "en")
+MAX_WAITING = 4
+MAX_PER_WEEK = 2
+MAX_GROUPS = 10
+MAX_CANDIDATES = 150
+MIN_CHOSEN = 2
+PORTAL_DAYS = 365
+API_PACE_S = 1.0
+PORTAL_PACE_S = 6.0  # one request every 6 s; a shared address was refused at that pace once
+MODEL_TIMEOUT_S = 180.0  # up to 150 candidates, a line for each: a long answer
+_WIKI_PAGE = re.compile(r"https://(es|en)\.wikipedia\.org/wiki/([^#?]+)")
+
+
+def _key(lang: str, title: str) -> str:
+    return f"{lang}:{title}"
+
+
+def _read_state(out: Path) -> list[dict[str, Any]]:
+    path = out / "state.json"
+    if not path.exists():
+        return []
+    found: list[dict[str, Any]] = json.loads(path.read_text(encoding="utf-8"))
+    return found
+
+
+def _write(path: Path, text: str) -> None:
+    """Whole or not at all."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".part")
+    partial.write_text(text, encoding="utf-8")
+    os.replace(partial, path)
+
+
+def _published(folder: Path) -> set[str]:
+    """The articles the published dossiers cite."""
+    found: set[str] = set()
+    for path in sorted(folder.glob("*.json")):
+        for evidence in json.loads(path.read_text(encoding="utf-8")).get("evidence", []):
+            match = _WIKI_PAGE.match(str(evidence.get("url", "")))
+            if match:
+                found.add(_key(match[1], unquote(match[2]).replace("_", " ")))
+    return found
+
+
+class _Portal:
+    """The portal, read at most once a run and only when an affair needs it."""
+
+    def __init__(self, client: httpx.Client, today: dt.date) -> None:
+        self.client, self.today = client, today
+        self.entries: list[wiki.Entry] | None = None
+        self.read = True
+
+    def all(self) -> list[wiki.Entry]:
+        if self.entries is None:
+            first, last = self.today - dt.timedelta(PORTAL_DAYS), self.today - dt.timedelta(1)
+            try:
+                self.entries = wiki.portal(self.client, DomainLimiter(PORTAL_PACE_S), first, last)
+            except wiki.Refused as exc:  # not retried: the run goes on with the articles
+                print(f"portal not read: {exc}")
+                self.entries, self.read = [], False
+        return self.entries
+
+
+@dataclass
+class _Found:
+    candidates: list[Candidate]
+    left_out: int
+
+
+def _about(
+    client: httpx.Client, limiter: DomainLimiter, provider: LLMProvider, group: Group
+) -> About:
+    pages: list[wiki.Page] = []
+    for lang in LANGS:
+        titles = [i.title for i in group.items if i.language == lang]
+        words = wiki.terms(titles or [i.title for i in group.items])
+        pages += wiki.search(client, limiter, lang, words)
+    return about(provider, [i.title for i in group.items], pages)
+
+
+def _candidates(
+    client: httpx.Client, limiter: DomainLimiter, portal: _Portal, group: Group, found: About
+) -> _Found:
+    """The articles' facts first, then the portal's, newest first, up to the cap."""
+    rows: list[tuple[str, str, tuple[str, ...], str, str]] = []  # date, text, refs, page, source
+    for page in found.pages:
+        article = wiki.read(client, limiter, page, group.date.year)
+        if article:
+            rows += [(s.date, s.text, s.refs, article.url, "article") for s in article.sentences]
+
+    def keep(some: list[tuple[str, str, tuple[str, ...], str, str]]) -> list[Any]:
+        good = [r for r in some if before(r[0], group) and any(usable(u) for u in r[2])]
+        return sorted(good, key=lambda r: (period(r[0])[0], r[1]), reverse=True)
+
+    articles = keep(rows)
+    named = []
+    if found.names:
+        floor = group.date - dt.timedelta(PORTAL_DAYS)
+        dated = [period(r[0])[0] for r in articles if len(r[0]) == 10]
+        first = max(min(dated), floor) if dated else floor
+        named = keep(
+            [
+                (e.date, e.text, e.refs, e.page_url, "portal")
+                for e in wiki.naming(portal.all(), found.names)
+                if dt.date.fromisoformat(e.date) >= first
+            ]
+        )
+    both = articles + named
+    kept = [
+        Candidate(f"c{n}", date, text, refs, page, "portal" if source == "portal" else "article")
+        for n, (date, text, refs, page, source) in enumerate(both[:MAX_CANDIDATES], 1)
+    ]
+    return _Found(kept, max(len(both) - MAX_CANDIDATES, 0))
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    client: httpx.Client | None = None,
+    provider: LLMProvider | None = None,
+    embedder: Embedder | None = None,
+    today: dt.date | None = None,
+) -> int:
+    parser = argparse.ArgumentParser(description="Leave timeline drafts to be reviewed.")
+    parser.add_argument("out", type=Path)
+    parser.add_argument("--published", type=Path, required=True)
+    parser.add_argument("--registry", type=Path, default=REGISTRY)
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+    now = dt.datetime.now(dt.UTC)
+    today = today or now.date()
+
+    state = _read_state(args.out)
+    waiting = len(list((args.out / "drafts").glob("*.json")))
+    week_ago = today - dt.timedelta(7)
+    recent = sum(dt.date.fromisoformat(e["created"]) > week_ago for e in state)
+    room = min(MAX_PER_WEEK - recent, MAX_WAITING - waiting)
+    if room <= 0 and not args.dry_run:
+        print(f"nothing asked: {waiting} drafts waiting, {recent} made in the last 7 days")
+        return 0
+
+    if provider is None:
+        try:
+            provider = provider_from_env(os.environ, client=httpx.Client(timeout=MODEL_TIMEOUT_S))
+        except KeyError as exc:
+            print(f"missing {exc.args[0]}", file=sys.stderr)
+            return 2
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+
+    client = client or httpx.Client()
+    registry = readable(load_registry(args.registry))
+    items, failed = fetch_all(registry, client, now)
+    listed = sum(e.category is not None for e in registry)
+    if len(failed) * 2 >= listed:
+        print(f"{len(failed)} of {listed} feeds failed: nothing written", file=sys.stderr)
+        return 1
+
+    groups = qualifying(items, registry, embedder or get_embedder())
+    print(f"{len(items)} items, {len(failed)} feeds failed, {len(groups)} groups qualify")
+
+    limiter = DomainLimiter(API_PACE_S)
+    portal = _Portal(client, today)
+    known = {a for e in state for a in e["articles"]} | _published(args.published)
+    drafted = 0
+    skipped: Counter[str] = Counter()
+    for group in groups[:MAX_GROUPS]:
+        if drafted >= room and not args.dry_run:
+            break
+        try:
+            found = _about(client, limiter, provider, group)
+            keys = [_key(p.lang, p.title) for p in found.pages]
+            if args.dry_run:
+                print(
+                    f"{group.category}, {group.outlets} outlets: {', '.join(keys) or 'no article'}"
+                )
+                continue
+            if not keys:
+                skipped["no article"] += 1
+                continue
+            if known & set(keys):
+                skipped["already known"] += 1
+                continue
+            known |= set(keys)
+            material = _candidates(client, limiter, portal, group, found)
+            if len(material.candidates) < MIN_CHOSEN:
+                skipped["too few facts"] += 1
+                continue
+            chosen = select(provider, [i.title for i in group.items], material.candidates)
+            if len(chosen.chosen) < MIN_CHOSEN:
+                skipped["too few milestones"] += 1
+                continue
+            dossier = build(
+                group, chosen, material.candidates, today, registry, found.pages[0].title
+            )
+            target = args.out / "drafts" / f"{dossier.id}.json"
+            if target.exists() or any(e["id"] == dossier.id for e in state):
+                skipped["already known"] += 1
+                continue
+            review = sheet(
+                dossier, group, chosen, material.candidates, material.left_out, portal.read
+            )
+            _write(target.with_suffix(".md"), review)
+            _write(target, dossier.model_dump_json(indent=2, exclude_none=True) + "\n")
+            state.append({"id": dossier.id, "articles": keys, "created": today.isoformat()})
+            _write(args.out / "state.json", json.dumps(state, ensure_ascii=False, indent=2) + "\n")
+            drafted += 1
+            print(f"drafted {dossier.id}: {len(material.candidates)} candidates, {', '.join(keys)}")
+        except Exception as exc:  # noqa: BLE001 - one affair must not stop the run
+            # the type only: a message can quote a headline or the model's answer
+            skipped[f"failed ({type(exc).__name__})"] += 1
+
+    if not args.dry_run:
+        print(f"{drafted} drafted" if drafted else "nothing to propose")
+    if skipped:
+        print("skipped: " + ", ".join(f"{n} {why}" for why, n in sorted(skipped.items())))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

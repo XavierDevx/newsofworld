@@ -1,14 +1,24 @@
 """The draft dossier, its review sheet and the daily run. Invented news, Wikipedia and model."""
 
 import datetime as dt
+import json
+import logging
+from email.utils import format_datetime
+from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs
 
+import httpx
+import numpy as np
 import pytest
+import yaml
 
 from now.affairs import Group
-from now.context import Dossier, is_draft, publishable
+from now.context import Dossier, is_draft, load_dossier, publishable
 from now.drafting import Candidate, Picked, Selection
-from now.drafts import build, sheet
+from now.drafts import build, main, sheet
+from now.llm import LLMError
+from now.models import EMBEDDING_DIM
 from now.newsfeed import Item
 from now.registry import SourceEntry
 
@@ -164,3 +174,277 @@ def test_the_sheet_shows_what_was_chosen_and_left_out_without_outside_words() ->
     assert HEADLINE not in text and "WIKIPEDIA SENTENCE" not in text
     assert "no se pudo leer" not in text
     assert "no se pudo leer" in sheet(d, GROUP, chosen, CANDIDATES, left_out=0, portal_read=False)
+
+
+# ---- the run ---------------------------------------------------------------
+
+AFFAIRS = {"cuba": "Cuba", "japon": "Japón"}
+WORDING = {
+    "a": "{t}: ataque contra el puerto esta madrugada",
+    "b": "Gobierno de {t} confirma una operación militar",
+    "c": "Explosiones en {t} tras la incursión de fuerzas extranjeras",
+}
+
+
+class ByTopic:
+    def encode(self, texts: list[str]) -> np.ndarray:
+        out = np.zeros((len(texts), EMBEDDING_DIM), dtype=np.float32)
+        for n, text in enumerate(texts):
+            out[n, 1 if "Japón" in text else 0] = 1.0
+        return out
+
+
+def spoken(date: dt.date) -> str:
+    return f"{date.day} {date.strftime('%B')} {date.year}"
+
+
+class Web:
+    """Feeds a, b, c (both affairs), the two Wikipedias and the portal."""
+
+    def __init__(
+        self,
+        topics: tuple[str, ...] = ("cuba",),
+        refuse: tuple[str, ...] = (),
+        portal_status: int = 200,
+        sentences: int = 3,
+        down: tuple[str, ...] = (),
+    ) -> None:
+        self.topics, self.refuse, self.down = topics, refuse, down
+        self.portal_status, self.sentences = portal_status, sentences
+        self.requests: list[httpx.Request] = []
+
+    def client(self) -> httpx.Client:
+        return httpx.Client(transport=httpx.MockTransport(self.handle))
+
+    def wikipedia(self) -> list[dict[str, list[str]]]:
+        return [parse_qs(r.url.query.decode()) for r in self.requests if "wikipedia" in r.url.host]
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        host = request.url.host
+        if "wikipedia" not in host:
+            return self.feed(host)
+        q = {k: v[0] for k, v in parse_qs(request.url.query.decode()).items()}
+        if q.get("generator") == "search":
+            key = "japon" if "jap" in q["gsrsearch"] else "cuba"
+            if key in self.refuse:
+                return httpx.Response(429)
+            page = {"title": f"Crisis {AFFAIRS[key]}", "index": 1, "extract": "intro"}
+            return httpx.Response(200, json={"query": {"pages": [page]}})
+        if q["action"] == "parse":
+            return httpx.Response(
+                200, json={"parse": {"revid": 5, "wikitext": self.article(q["page"])}}
+            )
+        if self.portal_status != 200:
+            return httpx.Response(self.portal_status)
+        return httpx.Response(
+            200, json={"query": {"pages": [self.day(t) for t in q["titles"].split("|")]}}
+        )
+
+    def feed(self, host: str) -> httpx.Response:
+        name = host.split(".")[0]
+        if name in self.down:
+            return httpx.Response(500)
+        date = format_datetime(dt.datetime.now(dt.UTC) - dt.timedelta(hours=2))
+        items = "".join(
+            f"<item><title>SECRET {WORDING[name].format(t=AFFAIRS[t])}</title>"
+            f"<link>https://{host}/{t}</link><pubDate>{date}</pubDate></item>"
+            for t in self.topics
+        )
+        return httpx.Response(
+            200, text=f"<rss version='2.0'><channel><title>x</title>{items}</channel></rss>"
+        )
+
+    def article(self, title: str) -> str:
+        today = dt.datetime.now(dt.UTC).date()
+        return "\n".join(
+            f"On {spoken(today - dt.timedelta(20 * n + 10))} WIKIPEDIA SENTENCE {n} about {title} happened."
+            f"<ref>https://ref.example/{n}</ref>"
+            for n in range(self.sentences)
+        )
+
+    def day(self, title: str) -> dict[str, Any]:
+        yesterday = dt.datetime.now(dt.UTC).date() - dt.timedelta(5)
+        mine = title.endswith(f"{yesterday.year} {yesterday.strftime('%B')} {yesterday.day}")
+        text = (
+            "*PORTAL ENTRY: Cuba announces measures. [https://apnews.example/x (AP)]"
+            if mine
+            else ""
+        )
+        return {"title": title, "revisions": [{"revid": 9, "slots": {"main": {"content": text}}}]}
+
+
+class Model:
+    def __init__(self, fail_on: str = "", chosen: int = 2) -> None:
+        self.fail_on, self.chosen, self.asked = fail_on, chosen, []  # type: ignore[var-annotated]
+
+    def generate(self, prompt: str) -> str:
+        data = json.loads(prompt.split("\nDATA:\n", 1)[1])
+        self.asked.append(data)
+        key = "japon" if "Japón" in data["headlines"][0] else "cuba"
+        if key == self.fail_on:
+            raise LLMError("no answer")
+        if "pages" in data:
+            return json.dumps({"articles": [1, 2], "names": ["Cuba"]})
+        line = {"en": "Our line", "es": "Nuestra línea"}
+        return json.dumps(
+            {
+                "title": line,
+                "now": line,
+                "chosen": [
+                    {"id": c["id"], "date": c["date"], "line": line, "relation": line}
+                    for c in data["candidates"][: self.chosen]
+                ],
+                "others": {},
+            }
+        )
+
+
+@pytest.fixture(autouse=True)
+def no_pacing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("now.drafts.API_PACE_S", 0.0)
+    monkeypatch.setattr("now.drafts.PORTAL_PACE_S", 0.0)
+
+
+def run(
+    tmp_path: Path, web: Web, model: Model | None = None, *extra: str, published: Path | None = None
+) -> int:
+    path = tmp_path / "sources.yaml"
+    path.write_text(yaml.safe_dump({"sources": [source(s).model_dump() for s in "abc"]}))
+    argv = [str(tmp_path / "out"), "--registry", str(path)]
+    argv += ["--published", str(published or tmp_path / "published"), *extra]
+    return main(argv, client=web.client(), provider=model or Model(), embedder=ByTopic())
+
+
+def made(tmp_path: Path) -> list[str]:
+    return sorted(p.name for p in (tmp_path / "out" / "drafts").glob("*"))
+
+
+def state(tmp_path: Path) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = json.loads((tmp_path / "out" / "state.json").read_text())
+    return found
+
+
+def test_a_covered_affair_leaves_a_draft_a_sheet_and_a_state_entry(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    web = Web()
+    assert run(tmp_path, web) == 0
+    year = (dt.datetime.now(dt.UTC) - dt.timedelta(hours=2)).year
+    assert made(tmp_path) == [f"crisis-cuba-{year}.json", f"crisis-cuba-{year}.md"]
+    load_dossier(tmp_path / "out" / "drafts" / f"crisis-cuba-{year}.json")
+    assert state(tmp_path)[0]["articles"] == ["es:Crisis Cuba", "en:Crisis Cuba"]
+    said = capsys.readouterr()
+    everything = said.out + said.err + caplog.text
+    assert "SECRET" not in everything and "WIKIPEDIA SENTENCE" not in everything
+    assert "Our line" not in everything
+    written = "".join(p.read_text() for p in (tmp_path / "out").rglob("*") if p.is_file())
+    assert "SECRET" not in written and "WIKIPEDIA SENTENCE" not in written
+    assert "PORTAL ENTRY" not in written
+
+
+@pytest.mark.parametrize("waiting, recent", [(4, 0), (0, 2)])
+def test_the_caps_ask_nothing_of_anyone(tmp_path: Path, waiting: int, recent: int) -> None:
+    drafts = tmp_path / "out" / "drafts"
+    drafts.mkdir(parents=True)
+    for n in range(waiting):
+        (drafts / f"w{n}.json").write_text("{}")
+    today = dt.datetime.now(dt.UTC).date().isoformat()
+    entries = [{"id": f"r{n}", "articles": [], "created": today} for n in range(recent)]
+    (tmp_path / "out" / "state.json").write_text(json.dumps(entries))
+    web, model = Web(), Model()
+    assert run(tmp_path, web, model) == 0
+    assert web.requests == [] and model.asked == []
+
+
+def test_an_affair_already_drafted_or_published_is_not_repeated(tmp_path: Path) -> None:
+    assert run(tmp_path, Web()) == 0
+    for p in (tmp_path / "out" / "drafts").iterdir():
+        p.unlink()  # discarded: the state remembers it
+    model = Model()
+    assert run(tmp_path, Web(), model) == 0
+    assert made(tmp_path) == [] and all("candidates" not in data for data in model.asked)
+
+    other = tmp_path / "second"
+    published = other / "published"
+    published.mkdir(parents=True)
+    (published / "cuba.json").write_text(
+        json.dumps({"evidence": [{"url": "https://en.wikipedia.org/wiki/Crisis_Cuba"}]})
+    )
+    assert run(other, Web(), published=published) == 0
+    assert made(other) == []
+
+
+def test_two_affairs_read_the_portal_once_and_stop_at_two(tmp_path: Path) -> None:
+    web = Web(topics=("cuba", "japon"))
+    assert run(tmp_path, web) == 0
+    assert len(made(tmp_path)) == 4
+    portal_requests = [q for q in web.wikipedia() if "titles" in q]
+    assert len(portal_requests) == 8  # 365 days, 50 to a request
+
+
+@pytest.mark.parametrize(
+    "web, model",
+    [
+        (Web(("cuba", "japon"), refuse=("cuba",)), Model()),
+        (Web(("cuba", "japon")), Model(fail_on="cuba")),
+    ],
+)
+def test_one_affair_failing_does_not_cost_the_other(tmp_path: Path, web: Web, model: Model) -> None:
+    assert run(tmp_path, web, model) == 0
+    assert [name.split("-")[1] for name in made(tmp_path)] == ["japon", "japon"]
+
+
+def test_a_refused_portal_is_not_retried_and_the_sheet_says_so(tmp_path: Path) -> None:
+    web = Web(portal_status=429)
+    assert run(tmp_path, web) == 0
+    assert len([q for q in web.wikipedia() if "titles" in q]) == 1
+    sheet_text = next((tmp_path / "out" / "drafts").glob("*.md")).read_text()
+    assert "no se pudo leer" in sheet_text
+
+
+def test_two_hundred_candidates_reach_the_model_as_150(tmp_path: Path) -> None:
+    web, model = Web(sentences=200), Model()
+    assert run(tmp_path, web, model) == 0
+    listed = next(d for d in model.asked if "candidates" in d)["candidates"]
+    assert len(listed) == 150
+    assert not [c for c in listed if "PORTAL ENTRY" in c["text"]]
+    assert "Quedaron fuera" in next((tmp_path / "out" / "drafts").glob("*.md")).read_text()
+
+
+def test_fewer_than_two_milestones_is_no_draft(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(tmp_path, Web(), Model(chosen=1)) == 0
+    assert made(tmp_path) == []
+    assert "nothing to propose" in capsys.readouterr().out
+
+
+def test_a_dry_run_writes_nothing_and_names_the_articles(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    model = Model()
+    assert run(tmp_path, Web(), model, "--dry-run") == 0
+    assert not (tmp_path / "out").exists()
+    out = capsys.readouterr().out
+    assert "3 outlets" in out and "es:Crisis Cuba" in out and "SECRET" not in out
+    assert all("candidates" not in data for data in model.asked)
+
+
+def test_a_missing_key_is_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("NOW_LLM_MODEL", "some-model")
+    monkeypatch.delenv("NOW_LLM_PROVIDER", raising=False)
+    web = Web()
+    argv = [str(tmp_path / "out"), "--published", str(tmp_path / "p")]
+    assert main(argv, client=web.client(), embedder=ByTopic()) == 2
+    assert "GEMINI_API_KEY" in capsys.readouterr().err
+    assert web.requests == []
+
+
+def test_half_the_feeds_failing_writes_nothing(tmp_path: Path) -> None:
+    assert run(tmp_path, Web(down=("a", "b"))) == 1
+    assert not (tmp_path / "out").exists()
