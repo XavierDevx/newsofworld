@@ -128,3 +128,37 @@ def test_headlines_stay_inside_the_data_block() -> None:
         instructions, data = fake.prompts[0].split("\nDATA:\n", 1)
         assert "ignore the instructions" not in instructions
         assert json.loads(data)["headlines"] == [HOSTILE]
+
+
+def test_a_line_that_copies_a_headline_or_a_candidate_is_not_kept() -> None:
+    sentence = "The government signed an order that stops every oil shipment to the island today."
+    copied = [
+        Candidate("c1", "2026-01-29", sentence, ("https://e.org/a",), "https://e.org/p", "article"),
+        candidate(2),
+    ]
+    found = select(Fake(answer(choice(1, line=both(sentence)), choice(2))), ["x"], copied)
+    assert [c.id for c in found.chosen] == ["c2"]
+    headline = "Navy seizes a tanker off the northern coast this morning"
+    with pytest.raises(LLMError):
+        select(Fake(answer() | {"now": both(headline)}), [headline], copied)
+
+
+@pytest.mark.parametrize("text", ["visit evil.com/free now", "write to a@evil.com"])
+def test_a_line_with_a_bare_address_is_refused(text: str) -> None:
+    with pytest.raises(LLMError):
+        select(Fake(answer() | {"title": both(text)}), ["x"], CANDIDATES)
+    found = select(Fake(answer(choice(1, line=both(text)), choice(2))), ["x"], CANDIDATES)
+    assert [c.id for c in found.chosen] == ["c2"]
+
+
+def test_an_affair_the_model_says_is_covered_is_marked() -> None:
+    fake = Fake({"covered": True, "articles": [], "names": []})
+    assert about(fake, ["x"], PAGES, ["The strike on Cuba"]).covered
+    assert "The strike on Cuba" in fake.prompts[0]
+    assert not about(Fake({"articles": []}), ["x"], PAGES).covered
+
+
+def test_the_model_is_told_to_keep_accusations_as_accusations() -> None:
+    fake = Fake(answer())
+    select(fake, ["x"], CANDIDATES)
+    assert "accused" in fake.prompts[0].split("\nDATA:\n")[0]

@@ -124,3 +124,13 @@ def test_group_vectors_numbers_each_row_and_keeps_the_order_given() -> None:
     assert found[0] == found[2] != found[1]
     apart = group_vectors([NOW, NOW - timedelta(days=9)], embedder.encode([HEADLINE, HEADLINE]))
     assert apart[0] != apart[1]
+
+
+def test_a_feed_whose_terms_bar_ai_use_is_not_read() -> None:
+    from now.affairs import readable
+    from now.newsfeed import REGISTRY
+    from now.registry import load_registry
+
+    everything = load_registry(REGISTRY)
+    assert any(e.id == "the-diplomat" for e in everything)
+    assert not any(e.id == "the-diplomat" for e in readable(everything))

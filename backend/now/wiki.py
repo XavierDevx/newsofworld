@@ -12,6 +12,7 @@ from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -28,12 +29,17 @@ SENTENCE_MIN = 30
 class Refused(Exception):
     """Wikipedia could not be read: refused, failed or unreadable."""
 
+    def __init__(self, message: str, throttled: bool = False) -> None:
+        super().__init__(message)
+        self.throttled = throttled  # told to slow down: nothing more is asked in this run
+
 
 @dataclass(frozen=True)
 class Page:
     lang: str
     title: str
     intro: str
+    item: str = ""  # the Wikidata item, the same in every language
 
 
 @dataclass(frozen=True)
@@ -41,6 +47,7 @@ class Sentence:
     date: str  # YYYY, YYYY-MM or YYYY-MM-DD
     text: str
     refs: tuple[str, ...]
+    year_assumed: bool = False  # the sentence has none: it was taken from the text before it
 
 
 @dataclass(frozen=True)
@@ -57,6 +64,7 @@ class Entry:
     text: str
     refs: tuple[str, ...]
     page_url: str
+    topic: str = ""  # the list line it hangs from
 
 
 _STOP = frozenset(
@@ -97,7 +105,10 @@ def _api(
             ) as response,
         ):
             if response.status_code != 200:
-                raise Refused(f"{lang}.wikipedia.org answered {response.status_code}")
+                raise Refused(
+                    f"{lang}.wikipedia.org answered {response.status_code}",
+                    response.status_code == 429,
+                )
             body = read_body(
                 response.iter_raw(),
                 response.headers.get("content-encoding", ""),
@@ -111,6 +122,14 @@ def _api(
         raise Refused(f"{lang}.wikipedia.org: {type(exc).__name__}") from exc
     if not isinstance(found, dict):
         raise Refused(f"{lang}.wikipedia.org: unexpected answer")
+    # MediaWiki reports most errors with status 200
+    error = found.get("error")
+    if error is not None:
+        code = error.get("code") if isinstance(error, dict) else None
+        if code != "missingtitle":
+            raise Refused(
+                f"{lang}.wikipedia.org: {str(code)[:40]}", code in ("ratelimited", "maxlag")
+            )
     return found
 
 
@@ -128,7 +147,8 @@ def search(client: httpx.Client, limiter: DomainLimiter, lang: str, words: list[
                 "generator": "search",
                 "gsrsearch": " ".join(words[:size]),
                 "gsrlimit": "5",
-                "prop": "extracts",
+                "prop": "extracts|pageprops",
+                "ppprop": "wikibase_item",
                 "exintro": "1",
                 "explaintext": "1",
                 "exlimit": "max",
@@ -137,7 +157,15 @@ def search(client: httpx.Client, limiter: DomainLimiter, lang: str, words: list[
         pages = found.get("query", {}).get("pages", [])
         if pages:
             ranked = sorted(pages, key=lambda p: p.get("index", 0))
-            return [Page(lang, str(p["title"]), str(p.get("extract", ""))) for p in ranked]
+            return [
+                Page(
+                    lang,
+                    str(p["title"]),
+                    str(p.get("extract", "")),
+                    str(p.get("pageprops", {}).get("wikibase_item", "")),
+                )
+                for p in ranked
+            ]
     return []
 
 
@@ -147,47 +175,98 @@ _ES = "enero febrero marzo abril mayo junio julio agosto septiembre octubre novi
 _EN = "January February March April May June July August September October November December"
 _MONTHS = {name.lower(): n % 12 + 1 for n, name in enumerate(f"{_ES} {_EN}".split())}
 _MONTHS["setiembre"] = 9
-_M = "|".join(_MONTHS)
+# English months only with their capital: "12 may face charges" is not the 12th of May
+_M = "(?i:" + "|".join([*_ES.split(), "setiembre"]) + ")|" + "|".join(_EN.split())
 _DATES = [  # (pattern, group of day, month, year)
-    (rf"(\d{{1,2}})(?:\.º|º)? de ({_M})(?: (?:de|del) (\d{{4}}))?", 1, 2, 3),
-    (rf"(\d{{1,2}}) ({_M}),? (\d{{4}})", 1, 2, 3),
-    (rf"({_M}) (\d{{1,2}}), (\d{{4}})", 2, 1, 3),
-    (rf"(\d{{1,2}}) ({_M})\b", 1, 2, None),
-    (rf"({_M})(?: de| of|,)? (\d{{4}})", None, 1, 2),
-    (r"\b(?:en|in|desde|since|durante|during) ((?:19|20)\d\d)\b", None, None, 1),
+    (rf"\b(\d{{1,2}})(?:\.º|º)? de ({_M})\b(?: (?:de|del) (\d{{4}}))?", 1, 2, 3),
+    (rf"\b(\d{{1,2}}) ({_M}),? (\d{{4}})", 1, 2, 3),
+    (rf"\b({_M}) (\d{{1,2}}), (\d{{4}})", 2, 1, 3),
+    (rf"\b(\d{{1,2}}) ({_M})\b", 1, 2, None),
+    (rf"\b({_M}) (\d{{1,2}})\b", 2, 1, None),
+    (rf"\b({_M})(?: de| of|,)? (\d{{4}})", None, 1, 2),
+    (r"\b(?i:en|in|desde|since|durante|during) ((?:19|20)\d\d)\b", None, None, 1),
 ]
+_YEAR = re.compile(r"\b(?:19|20)\d\d\b")
 _MARK = re.compile(r"⟦(\d+)⟧")
+_LOST = "⟬⟭"  # where a template was that may have held words of the sentence
 _REF = re.compile(
     r"<ref([^>/]*(?:/(?!>)[^>/]*)*)(?:/>|>(.*?)</ref>)", flags=re.DOTALL | re.IGNORECASE
 )
+_REF_NAME = re.compile(r"""name\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""")
 _EXTERNAL = re.compile(r"\[(https?://[^\s\]]+)[^\]]*\]")
+_ARCHIVES = frozenset(
+    """archive.org web.archive.org archive.ph archive.today archive.is archive.li archive.md
+    archive.vn archive.fo webcitation.org ghostarchive.org""".split()  # noqa: SIM905
+)
+# a full stop after these does not end a sentence
+_ABBREVIATION = re.compile(
+    r"\b(?:[A-ZÁÉÍÓÚ]|EE|UU|Mr|Mrs|Ms|Dr|Gen|Sen|Rep|Gov|Lt|Col|Sgt|Capt|Adm|Pres|St|Sr|Sra|Jr"
+    r"|No|vs|Gral|Cnel)\.$"
+)
+# notes and marks: removing them leaves the sentence whole
+_SILENT = frozenset(
+    """sfn sfnp harvnb harv efn refn cn fact citation_needed clarify when who which by_whom
+    dead_link failed_verification verification_needed better_source_needed update_inline
+    page_needed as_of_? main see_also further short_description snd spaced_ndash ndash mdash nbsp
+    webarchive""".split()  # noqa: SIM905
+)
 
 
-def _when(sentence: str, year_hint: int) -> str | None:
-    """The first date of a sentence; None when it has none or the date does not exist."""
+def _when(sentence: str, context_year: int | None) -> tuple[str, bool] | None:
+    """The date written first in a sentence, and whether its year came from the context; None when
+    it has none, has no year to take, or does not exist."""
+    best: tuple[int, int, re.Match[str], int | None, int | None, int | None] | None = None
     for pattern, day, month, year in _DATES:
-        found = re.search(pattern, sentence, re.IGNORECASE)
-        if not found:
-            continue
-        y = int(found[year]) if year and found[year] else year_hint
-        if month is None:
-            return f"{y:04d}"
-        m = _MONTHS[found[month].lower()]
-        if day is None:
-            return f"{y:04d}-{m:02d}"
-        try:
-            return dt.date(y, m, int(found[day])).isoformat()
-        except ValueError:
-            return None
-    return None
+        found = re.search(pattern, sentence)
+        if found and (best is None or (found.start(), -found.end()) < (best[0], best[1])):
+            best = (found.start(), -found.end(), found, day, month, year)
+    if best is None:
+        return None
+    _, _, found, day, month, year = best
+    written = int(found[year]) if year and found[year] else None
+    y = written or context_year
+    if y is None:
+        return None
+    assumed = written is None
+    if month is None:
+        return f"{y:04d}", assumed
+    m = _MONTHS[found[month].lower()]
+    if day is None:
+        return f"{y:04d}-{m:02d}", assumed
+    try:
+        return dt.date(y, m, int(found[day])).isoformat(), assumed
+    except ValueError:
+        return None
+
+
+def _template(match: re.Match[str]) -> str:
+    """The words a template shows, nothing for a note, `_LOST` for one not known."""
+    name, *rest = match[1].split("|")
+    key = "_".join(name.lower().split())
+    words = [p.strip() for p in rest if "=" not in p]
+    if key in _SILENT or key.startswith(("cite", "use_", "infobox")):
+        return ""
+    if words:
+        if key in ("ill", "interlanguage_link", "nowrap", "abbr", "linktext", "as_written"):
+            return words[0]
+        if key in ("lang", "transliteration") or key.startswith("lang-"):
+            return words[-1]
+        if key in ("flag", "flagcountry"):
+            return words[0]
+        if key == "us$":
+            return f"US${words[0]}"
+        if key == "convert" and len(words) > 1:
+            return f"{words[0]} {words[1]}"
+    return _LOST
 
 
 def _clean(text: str) -> str:
     """Wikitext to plain words: templates, tables, file links and markup out."""
-    text = re.sub(r"\{\{\s*convert\s*\|([^|{}]*)\|([^|{}]*)[^{}]*\}\}", r"\1 \2", text)
+    text = re.sub(r"&nbsp;|\{\{\s*nbsp\s*\}\}", " ", text)
     while True:  # templates and tables, innermost first
-        text, n = re.subn(r"\{\{[^{}]*\}\}|\{\|(?:(?!\{\|).)*?\|\}", "", text, flags=re.DOTALL)
-        if not n:
+        text, n = re.subn(r"\{\{([^{}]*)\}\}", _template, text)
+        text, tables = re.subn(r"\{\|(?:(?!\{\|).)*?\|\}", "", text, flags=re.DOTALL)
+        if not n and not tables:
             break
     text = re.sub(
         r"\[\[(?:Archivo|File|Image|Imagen|Category|Categoría):(?:\[\[[^\]]*\]\]|[^\[\]])*\]\]",
@@ -198,52 +277,77 @@ def _clean(text: str) -> str:
     return re.sub(r"'{2,}|<[^<>]*>|\[https?://[^\]]*\]", "", text)
 
 
+def _outside(url: str) -> bool:
+    """A page someone published, not an archive's copy of one."""
+    try:
+        host = (urlsplit(url).hostname or "").removeprefix("www.")
+    except ValueError:
+        return False
+    return bool(host) and host not in _ARCHIVES
+
+
 def _links(body: str) -> list[str]:
-    return [u for u in re.findall(r"https?://[^\s|}<\]]+", body) if "archive.org" not in u]
+    return [u for u in re.findall(r"https?://[^\s|}<\]]+", body) if _outside(u)]
 
 
-def _sentences(wikitext: str, year_hint: int) -> Iterator[Sentence]:
+def _split(line: str) -> list[str]:
+    pieces: list[str] = []
+    for piece in re.split(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑ¿\"«“])", line):
+        if pieces and _ABBREVIATION.search(_MARK.sub("", pieces[-1])):
+            pieces[-1] += f" {piece}"
+        else:
+            pieces.append(piece)
+    return pieces
+
+
+def _sentences(wikitext: str) -> Iterator[Sentence]:
     """Every dated sentence of the prose that carries a reference."""
     text = re.sub(r"<!--.*?-->", "", wikitext, flags=re.DOTALL)
+    # {{r|name}} is another way to reuse a reference
+    text = re.sub(r"\{\{\s*r\s*\|([^|{}]+)\}\}", r'<ref name="\1" />', text)
     named: dict[str, list[str]] = {}
     refs: list[tuple[str | None, list[str]]] = []
 
     def keep(match: re.Match[str]) -> str:
-        name = re.search(r"name\s*=\s*[\"']?([^\"'/>]+)", match[1] or "")
-        key = name[1].strip() if name else None
+        name = _REF_NAME.search(match[1] or "")
+        key = next((g for g in name.groups() if g is not None), "").strip() if name else ""
         links = _links(match[2] or "")
         if key and match[2]:
             named[key] = links
-        refs.append((key, links))
+        refs.append((key or None, links))
         return f"⟦{len(refs) - 1}⟧"
 
     text = _clean(_REF.sub(keep, text))
     # a reference written after the stop belongs to that sentence; never across a line break
     text = re.sub(r"([.!?])[ \t]*((?:⟦\d+⟧[ \t]*)+)", r"\2\1 ", text)
+    year: int | None = None  # the last one written: in a heading or in a date
     for line in text.split("\n"):
         line = line.strip()
-        if not line or line[0] in "=|!{}":
+        if line.startswith("="):
+            heading = _YEAR.findall(line)
+            year = int(heading[-1]) if heading else year
             continue
-        for sentence in re.split(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑ¿\"«“])", line.lstrip("*#:; ")):
+        if not line or line[0] in "|!{}":
+            continue
+        for sentence in _split(line.lstrip("*#:; ")):
             urls: list[str] = []
             for mark in _MARK.findall(sentence):
                 key, links = refs[int(mark)]
                 urls += links or named.get(key or "", [])
             clean = _MARK.sub("", sentence).strip()
-            date = _when(clean, year_hint)
-            if date and urls and len(clean) > SENTENCE_MIN:
-                yield Sentence(date, clean, tuple(dict.fromkeys(urls)))
+            when = _when(clean, year)
+            if when and not when[1]:
+                year = int(when[0][:4])
+            if when and urls and len(clean) > SENTENCE_MIN and _LOST not in clean:
+                yield Sentence(when[0], clean, tuple(dict.fromkeys(urls)), when[1])
 
 
 def _revision(lang: str, revid: object) -> str:
     return f"https://{lang}.wikipedia.org/w/index.php?oldid={int(str(revid))}"
 
 
-def read(
-    client: httpx.Client, limiter: DomainLimiter, page: Page, year_hint: int
-) -> Article | None:
-    """The article's dated, referenced sentences; None when there is no such page. A date with no
-    year takes `year_hint`."""
+def read(client: httpx.Client, limiter: DomainLimiter, page: Page) -> Article | None:
+    """The article's dated, referenced sentences; None when there is no such page."""
     found = _api(
         client,
         limiter,
@@ -253,12 +357,12 @@ def read(
     parsed = found.get("parse")
     if not isinstance(parsed, dict):
         return None
-    return Article(
-        page.lang,
-        page.title,
-        _revision(page.lang, parsed["revid"]),
-        tuple(_sentences(str(parsed["wikitext"]), year_hint)),
-    )
+    try:
+        url = _revision(page.lang, parsed["revid"])
+        wikitext = str(parsed["wikitext"])
+    except (KeyError, ValueError) as exc:
+        raise Refused(f"{page.lang}.wikipedia.org: unexpected answer") from exc
+    return Article(page.lang, page.title, url, tuple(_sentences(wikitext)))
 
 
 # ---- current events portal -------------------------------------------------
@@ -269,15 +373,21 @@ def _day_title(date: dt.date) -> str:
 
 
 def _entries(date: str, url: str, wikitext: str) -> Iterator[Entry]:
-    """The list lines of a day page that cite an outside page."""
+    """The list lines of a day page that cite an outside page, each with the line above it."""
     text = re.sub(r"<!--.*?-->", "", wikitext, flags=re.DOTALL)
+    above: dict[int, str] = {}  # list depth -> the words of the last line at it
     for line in _REF.sub("", text).split("\n"):
         if not line.startswith("*"):
+            above = {}
             continue
-        refs = tuple(u for u in _EXTERNAL.findall(line) if "archive.org" not in u)
+        depth = len(line) - len(line.lstrip("*"))
+        refs = tuple(u for u in _EXTERNAL.findall(line) if _outside(u))
         words = " ".join(_clean(_EXTERNAL.sub("", line.lstrip("* "))).split())
-        if refs and words:
-            yield Entry(date, words, refs, url)
+        above = {d: w for d, w in above.items() if d < depth}
+        topic = above[max(above)] if above else ""
+        above[depth] = words
+        if refs and words and _LOST not in words:
+            yield Entry(date, words, refs, url, "" if _LOST in topic else topic)
 
 
 def portal(
@@ -302,14 +412,17 @@ def portal(
         more: dict[str, str] = {}
         for _ in range(MAX_CONTINUES):
             body = _api(client, limiter, "en", params | more)
-            for page in body.get("query", {}).get("pages", []):
-                if page.get("title") in days and page.get("revisions"):
-                    revision = page["revisions"][0]
-                    found += _entries(
-                        days[page["title"]],
-                        _revision("en", revision["revid"]),
-                        str(revision["slots"]["main"]["content"]),
-                    )
+            try:
+                for page in body.get("query", {}).get("pages", []):
+                    if page.get("title") in days and page.get("revisions"):
+                        revision = page["revisions"][0]
+                        found += _entries(
+                            days[page["title"]],
+                            _revision("en", revision["revid"]),
+                            str(revision["slots"]["main"]["content"]),
+                        )
+            except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
+                raise Refused("en.wikipedia.org: unexpected portal answer") from exc
             if "continue" not in body:
                 break
             more = {k: str(v) for k, v in body["continue"].items()}
@@ -323,4 +436,4 @@ def naming(entries: list[Entry], names: list[str]) -> list[Entry]:
     wanted = re.compile(
         r"(?<!\w)(?:" + "|".join(re.escape(n) for n in names) + r")(?!\w)", re.IGNORECASE
     )
-    return [e for e in entries if wanted.search(e.text)]
+    return [e for e in entries if wanted.search(e.text) or wanted.search(e.topic)]

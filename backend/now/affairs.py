@@ -28,10 +28,19 @@ class Group:
         return self.items[0].published.date()
 
 
+# their terms bar text mining or AI use (docs/reviews/feed-terms-review.md): nothing of theirs may
+# reach a model, so the drafts do not read them
+NO_MODEL = frozenset({"the-diplomat"})
+
+
 def readable(registry: list[SourceEntry]) -> list[SourceEntry]:
     """The feeds that may be read, as copies that keep the extract: it is read in memory to group
     them and is never written."""
-    return [e.model_copy(update={"news_use": "extract"}) for e in registry if e.news_use != "none"]
+    return [
+        e.model_copy(update={"news_use": "extract"})
+        for e in registry
+        if e.news_use != "none" and e.id not in NO_MODEL
+    ]
 
 
 def qualifying(items: list[Item], registry: list[SourceEntry], embedder: Embedder) -> list[Group]:

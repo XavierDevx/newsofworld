@@ -9,7 +9,12 @@ The job proposes drafts; nothing is public until you review one and open a pull 
 2. Copy `ops/drafts/draft.yml` to `.github/workflows/draft.yml` in it.
 3. Settings, Secrets and variables, Actions:
    - secret `GEMINI_API_KEY` or `DEEPSEEK_API_KEY`;
-   - variable `NOW_LLM_PROVIDER` (`gemini` or `deepseek`) and `NOW_LLM_MODEL` (required for Gemini).
+   - variable `NOW_LLM_PROVIDER` (`gemini` or `deepseek`) and `NOW_LLM_MODEL` (required for Gemini);
+   - variable `NOW_EMBEDDER_REVISION`: the Hugging Face commit of the grouping model, as in this repository.
+     Unset, the revision floats in a job that holds the key.
+
+   The job sends headlines to the model. The free Gemini tier may use what is sent to improve Google's
+   products (`docs/HANDOFF.md`): use a paid tier or DeepSeek if that matters.
 4. The workflow runs the code on this repository's `main`: the drafts code has to be merged there.
 
 ## First run
@@ -25,6 +30,8 @@ Then run it once with `dry_run` off.
 `drafts/<id>.md` shows the timeline, every candidate with its links, and what was left out.
 
 - Open each link and check it says what the line says. A date from the portal may be a day late.
+- A candidate marked "año supuesto" had no year in its sentence: check it first.
+- A line that names a person next to a crime must say accused or charged, and its link must say so too.
 - Look for what is missing: the discarded list and your own knowledge.
 - **Discard:** delete both files. `state.json` remembers the affair, so it is not proposed again.
 - **Publish:** correct `drafts/<id>.json`, set each evidence `checked` to `reviewed`, move it to
@@ -41,5 +48,6 @@ each). Otherwise disable the workflow and record why.
 ## Check in the first week
 
 - Actions minutes used against the free allowance of a private repository.
-- A skipped `failed (LLMError)`: a long answer may be cut by the model's output limit, which was not verified.
+- A skipped `failed (LLMCut)`: the answer reached the output limit (8192 tokens asked; the provider's own maximum
+  was not verified).
 - `portal not read`: Wikipedia refused; it has refused a shared address before.

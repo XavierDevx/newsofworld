@@ -3,6 +3,7 @@
 import datetime as dt
 import json
 import logging
+import tempfile
 from email.utils import format_datetime
 from pathlib import Path
 from typing import Any
@@ -13,10 +14,11 @@ import numpy as np
 import pytest
 import yaml
 
+from now import drafts as drafts_module
 from now.affairs import Group
 from now.context import Dossier, is_draft, load_dossier, publishable
 from now.drafting import Candidate, Picked, Selection
-from now.drafts import build, main, sheet
+from now.drafts import _ordered, build, main, sheet
 from now.llm import LLMError
 from now.models import EMBEDDING_DIM
 from now.newsfeed import Item
@@ -208,7 +210,9 @@ class Web:
         portal_status: int = 200,
         sentences: int = 3,
         down: tuple[str, ...] = (),
+        refusal: int = 503,
     ) -> None:
+        self.refusal = refusal
         self.topics, self.refuse, self.down = topics, refuse, down
         self.portal_status, self.sentences = portal_status, sentences
         self.requests: list[httpx.Request] = []
@@ -228,7 +232,7 @@ class Web:
         if q.get("generator") == "search":
             key = "japon" if "jap" in q["gsrsearch"] else "cuba"
             if key in self.refuse:
-                return httpx.Response(429)
+                return httpx.Response(self.refusal)
             page = {"title": f"Crisis {AFFAIRS[key]}", "index": 1, "extract": "intro"}
             return httpx.Response(200, json={"query": {"pages": [page]}})
         if q["action"] == "parse":
@@ -301,7 +305,9 @@ class Model:
 
 
 @pytest.fixture(autouse=True)
-def no_pacing(monkeypatch: pytest.MonkeyPatch) -> None:
+def no_pacing(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> None:
+    if "slowly" in request.node.name:
+        return
     monkeypatch.setattr("now.drafts.API_PACE_S", 0.0)
     monkeypatch.setattr("now.drafts.PORTAL_PACE_S", 0.0)
 
@@ -448,3 +454,151 @@ def test_a_missing_key_is_named(
 def test_half_the_feeds_failing_writes_nothing(tmp_path: Path) -> None:
     assert run(tmp_path, Web(down=("a", "b"))) == 1
     assert not (tmp_path / "out").exists()
+
+
+def test_a_429_ends_the_use_of_wikipedia(tmp_path: Path) -> None:
+    web = Web(("cuba", "japon"), refuse=("cuba",), refusal=429)
+    assert run(tmp_path, web) == 0
+    assert made(tmp_path) == [] and len(web.wikipedia()) == 1
+
+
+def test_the_portal_gives_candidates_from_the_first_fact_on(tmp_path: Path) -> None:
+    web, model = Web(), Model()
+    assert run(tmp_path, web, model) == 0
+    listed = next(d for d in model.asked if "candidates" in d)["candidates"]
+    assert [c for c in listed if "PORTAL ENTRY" in c["text"]]
+    # the article's facts first, newest first
+    assert [c["date"] for c in listed[:3]] == sorted((c["date"] for c in listed[:3]), reverse=True)
+    assert "Quedaron fuera" not in next((tmp_path / "out" / "drafts").glob("*.md")).read_text()
+
+
+def test_a_fact_of_today_is_never_offered(tmp_path: Path) -> None:
+    class Today(Web):
+        def article(self, title: str) -> str:
+            now = spoken(dt.datetime.now(dt.UTC).date())
+            late = f"On {now} WIKIPEDIA SENTENCE late about it.<ref>https://ref.example/l</ref>"
+            return super().article(title) + "\n" + late
+
+    model = Model()
+    assert run(tmp_path, Today(), model) == 0
+    listed = next(d for d in model.asked if "candidates" in d)["candidates"]
+    assert not [c for c in listed if "late" in c["text"]]
+
+
+def test_the_same_affair_is_drafted_once_in_a_run_and_across_runs(tmp_path: Path) -> None:
+    class Same(Web):
+        def handle(self, request: httpx.Request) -> httpx.Response:
+            found = super().handle(request)
+            if "generator" in str(request.url) and found.status_code == 200:
+                # one Wikidata item under two names
+                page = found.json()["query"]["pages"][0]
+                page["pageprops"] = {"wikibase_item": "Q1"}
+                return httpx.Response(200, json={"query": {"pages": [page]}})
+            return found
+
+    assert run(tmp_path, Same(("cuba", "japon"))) == 0
+    assert len(made(tmp_path)) == 2  # one draft and its sheet
+    assert "wd:Q1" in state(tmp_path)[0]["articles"]
+
+
+def test_a_published_dossier_that_was_a_draft_is_recognised(tmp_path: Path) -> None:
+    published = tmp_path / "published"
+    published.mkdir()
+    evidence = {
+        "url": "https://es.wikipedia.org/w/index.php?oldid=5",
+        "publisher": "Wikipedia",
+        "title": "Crisis Cuba",
+    }
+    (published / "c.json").write_text(
+        json.dumps({"title": {"es": "El ataque"}, "evidence": [evidence]})
+    )
+    model = Model()
+    assert run(tmp_path, Web(), model, published=published) == 0
+    assert made(tmp_path) == []
+    assert next(d for d in model.asked if "pages" in d)["covered"] == ["El ataque"]
+
+
+def test_known_affairs_do_not_use_up_the_run_and_chile_is_reached() -> None:
+    def group(category: str, n: int) -> Group:
+        return Group((item("a", n),), 3, category)
+
+    groups = [group("mundo", n) for n in range(12)] + [group("chile", 20), group("chile", 21)]
+    order = [g.category for g in _ordered(groups)]
+    assert order[:5] == ["mundo", "chile", "mundo", "mundo", "chile"]
+    assert [g.category for g in _ordered(groups[-2:])] == ["chile", "chile"]
+
+
+def test_a_big_known_affair_leaves_room_for_the_next(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("now.drafts.MAX_GROUPS", 1)
+    published = tmp_path / "published"
+    published.mkdir()
+    cuba = {"url": "https://es.wikipedia.org/wiki/Crisis_Cuba"}
+    (published / "c.json").write_text(json.dumps({"evidence": [cuba]}))
+    assert run(tmp_path, Web(("cuba", "japon")), published=published) == 0
+    assert [name.split("-")[1] for name in made(tmp_path)] == ["japon", "japon"]
+
+
+def test_only_the_groups_allowed_are_looked_at(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("now.drafts.MAX_GROUPS", 1)
+    model = Model()
+    assert run(tmp_path, Web(("cuba", "japon")), model, "--dry-run") == 0
+    assert len(model.asked) == 1
+
+
+def test_a_partly_full_queue_leaves_room_for_what_fits(tmp_path: Path) -> None:
+    drafts = tmp_path / "out" / "drafts"
+    drafts.mkdir(parents=True)
+    for n in range(3):
+        (drafts / f"w{n}.json").write_text("{}")
+    old = (dt.datetime.now(dt.UTC).date() - dt.timedelta(8)).isoformat()
+    entries = [{"id": f"r{n}", "articles": [], "created": old} for n in range(2)]
+    (tmp_path / "out" / "state.json").write_text(json.dumps(entries))
+    assert run(tmp_path, Web(("cuba", "japon"))) == 0
+    assert len(list(drafts.glob("*.json"))) == 4
+
+
+def test_a_dry_run_is_not_held_back_by_the_caps(tmp_path: Path) -> None:
+    drafts = tmp_path / "out" / "drafts"
+    drafts.mkdir(parents=True)
+    for n in range(4):
+        (drafts / f"w{n}.json").write_text("{}")
+    model = Model()
+    assert run(tmp_path, Web(), model, "--dry-run") == 0
+    assert model.asked
+
+
+def test_two_spellings_of_a_link_are_one_and_an_assumed_year_is_marked() -> None:
+    one = candidate(1, "2026-12-01", refs=("https://r.example/x?utm_source=a",))
+    two = candidate(2, "2026-11-01", refs=("https://r.example/x/",), year_assumed=True)
+    d = build(GROUP, selection([one, two]), [one, two], TODAY, REGISTRY, "X")
+    assert len([e for e in d.evidence if "r.example" in e.url]) == 1
+    text = sheet(d, GROUP, selection([one, two]), [one, two], left_out=0, portal_read=True)
+    assert text.count("año supuesto") == 1
+
+
+def test_the_run_asks_wikipedia_slowly() -> None:
+    assert drafts_module.PORTAL_PACE_S >= 6.0 and drafts_module.API_PACE_S >= 1.0
+
+
+def test_the_portal_is_not_read_before_the_first_fact_of_the_article() -> None:
+    today = dt.datetime.now(dt.UTC).date()
+
+    class Old(Web):
+        def day(self, title: str) -> dict[str, Any]:
+            old = today - dt.timedelta(200)
+            page = super().day(title)
+            if title.endswith(f"{old.year} {old.strftime('%B')} {old.day}"):
+                text = "*PORTAL OLD: Cuba did a thing. [https://apnews.example/o (AP)]"
+                page["revisions"][0]["slots"]["main"]["content"] = text
+            return page
+
+    model = Model()
+    with tempfile.TemporaryDirectory() as folder:
+        assert run(Path(folder), Old(), model) == 0
+    listed = next(d for d in model.asked if "candidates" in d)["candidates"]
+    assert [c for c in listed if "PORTAL ENTRY" in c["text"]]
+    assert not [c for c in listed if "PORTAL OLD" in c["text"]]

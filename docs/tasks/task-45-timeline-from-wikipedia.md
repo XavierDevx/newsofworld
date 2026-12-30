@@ -1,7 +1,7 @@
 # Task 45: timeline under a story from Wikipedia, with related news
 
 State: **built, not yet run** (2026-12-30; plan `docs/superpowers/plans/2026-12-30-timeline-drafts.md`). This is a record of the request, the
-measurements and the one decision taken. A design and a plan are still to be approved.
+measurements and the one decision taken before the design (`docs/superpowers/specs/2026-12-30-now-timeline-drafts-design.md`).
 
 ## Request (Javier, literal)
 

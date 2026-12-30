@@ -20,7 +20,7 @@ import sys
 import unicodedata
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
@@ -37,6 +37,7 @@ from now.ingest import DomainLimiter
 from now.llm import LLMProvider, provider_from_env
 from now.newsfeed import REGISTRY, fetch_all
 from now.registry import SourceEntry, load_registry, outlet_of
+from now.urls import canonicalize_url
 
 LICENCE = "CC BY-SA 4.0"  # lines written from Wikipedia may derive from its text
 NOW_LINKS = 3
@@ -51,12 +52,16 @@ _SHORT = {
 }
 
 
-def _evidence(number: int, url: str, publisher: str) -> Evidence | None:
+def _evidence(number: int, url: str, publisher: str, title: str | None = None) -> Evidence | None:
     """None when the dossier format refuses the link or the name."""
-    try:
-        return Evidence(id=f"E{number}", url=url, publisher=publisher, checked="unopened")
-    except ValidationError:
-        return None
+    for name in (title, None):
+        try:
+            return Evidence(
+                id=f"E{number}", url=url, publisher=publisher, title=name, checked="unopened"
+            )
+        except ValidationError:
+            continue
+    return None
 
 
 def _publisher(url: str) -> str:
@@ -89,13 +94,15 @@ def build(
     by_id = {c.id: c for c in candidates}
     cited: dict[str, Evidence] = {}
 
-    def cite(url: str, publisher: str) -> str | None:
-        if url not in cited:
-            made = _evidence(len(cited) + 1, url, publisher)
+    def cite(url: str, publisher: str, title: str | None = None) -> str | None:
+        # two spellings of one address are one link to the dossier format
+        key = canonicalize_url(url) if usable(url) else url
+        if key not in cited:
+            made = _evidence(len(cited) + 1, url, publisher, title)
             if made is None:
                 return None
-            cited[url] = made
-        return cited[url].id
+            cited[key] = made
+        return cited[key].id
 
     events = []
     for picked in sorted(selection.chosen, key=lambda p: (period(p.date)[0], p.id)):
@@ -103,7 +110,8 @@ def build(
         if not before(c.date, group):
             raise ValueError(f"{c.id}: not before the current event")
         ref = next((u for u in c.refs if usable(u)), None)
-        page = cite(c.page_url, "Wikipedia")
+        # the article's name is how a published dossier is recognised later
+        page = cite(c.page_url, "Wikipedia", c.page_title or None)
         if ref is None or page is None:
             raise ValueError(f"{c.id}: no link that can be cited")
         second = cite(ref, _publisher(ref))
@@ -200,9 +208,10 @@ def sheet(
         for c in sorted(mine, key=lambda c: c.date):
             origin = "portal" if c.source == "portal" else "artículo"
             line = chosen.get(c.id) or selection.others.get(c.id) or "(sin línea)"
+            assumed = ", año supuesto" if c.year_assumed else ""
             links = [f"[Wikipedia]({c.page_url})"]
             links += [f"[{_publisher(u)}]({u})" for u in c.refs if usable(u)]
-            out.append(f"- {c.date} ({origin}): {line} — {', '.join(links)}")
+            out.append(f"- {c.date} ({origin}{assumed}): {line} — {', '.join(links)}")
     if left_out:
         out += ["", f"Quedaron fuera por el tope {left_out} candidatos."]
     rest = [i.url for i in group.items if i.url not in cited and usable(i.url)]
@@ -217,7 +226,9 @@ def sheet(
 LANGS = ("es", "en")
 MAX_WAITING = 4
 MAX_PER_WEEK = 2
-MAX_GROUPS = 10
+MAX_GROUPS = 10  # affairs not known yet that are looked at in a run
+MAX_LOOKED = 30  # groups looked at in all: each one costs a question to the model
+MODEL_MAX_TOKENS = 8192  # the providers' defaults may be half of this
 MAX_CANDIDATES = 150
 MIN_CHOSEN = 2
 PORTAL_DAYS = 365
@@ -247,14 +258,35 @@ def _write(path: Path, text: str) -> None:
     os.replace(partial, path)
 
 
-def _published(folder: Path) -> set[str]:
-    """The articles the published dossiers cite."""
+def _published(folder: Path) -> tuple[set[str], list[str]]:
+    """The articles the published dossiers cite, and their titles."""
     found: set[str] = set()
+    titles: list[str] = []
     for path in sorted(folder.glob("*.json")):
-        for evidence in json.loads(path.read_text(encoding="utf-8")).get("evidence", []):
-            match = _WIKI_PAGE.match(str(evidence.get("url", "")))
+        dossier = json.loads(path.read_text(encoding="utf-8"))
+        title = dossier.get("title", {}).get("es")
+        if title:
+            titles.append(str(title))
+        for evidence in dossier.get("evidence", []):
+            url = str(evidence.get("url", ""))
+            match = _WIKI_PAGE.match(url)
             if match:
                 found.add(_key(match[1], unquote(match[2]).replace("_", " ")))
+            # a dossier that was a draft links a revision: its evidence names the article
+            elif evidence.get("publisher") == "Wikipedia" and evidence.get("title"):
+                found.add(_key(url.removeprefix("https://")[:2], str(evidence["title"])))
+    return found, titles
+
+
+def _ordered(groups: list[Group]) -> list[Group]:
+    """Chile's groups have fewer outlets and would never be reached: they take the second place
+    and every third one after it."""
+    chile = [g for g in groups if g.category == "chile"]
+    rest = [g for g in groups if g.category != "chile"]
+    found: list[Group] = []
+    while chile or rest:
+        mine = chile if chile and (len(found) % 3 == 1 or not rest) else rest
+        found.append(mine.pop(0))
     return found
 
 
@@ -265,6 +297,7 @@ class _Portal:
         self.client, self.today = client, today
         self.entries: list[wiki.Entry] | None = None
         self.read = True
+        self.throttled = False
 
     def all(self) -> list[wiki.Entry]:
         if self.entries is None:
@@ -273,6 +306,7 @@ class _Portal:
                 self.entries = wiki.portal(self.client, DomainLimiter(PORTAL_PACE_S), first, last)
             except wiki.Refused as exc:  # not retried: the run goes on with the articles
                 print(f"portal not read: {exc}")
+                self.throttled = exc.throttled
                 self.entries, self.read = [], False
         return self.entries
 
@@ -284,48 +318,63 @@ class _Found:
 
 
 def _about(
-    client: httpx.Client, limiter: DomainLimiter, provider: LLMProvider, group: Group
+    client: httpx.Client,
+    limiter: DomainLimiter,
+    provider: LLMProvider,
+    group: Group,
+    covered: list[str],
 ) -> About:
     pages: list[wiki.Page] = []
     for lang in LANGS:
         titles = [i.title for i in group.items if i.language == lang]
         words = wiki.terms(titles or [i.title for i in group.items])
         pages += wiki.search(client, limiter, lang, words)
-    return about(provider, [i.title for i in group.items], pages)
+    if not pages:
+        return About([], [])
+    return about(provider, [i.title for i in group.items], pages, covered)
 
 
 def _candidates(
     client: httpx.Client, limiter: DomainLimiter, portal: _Portal, group: Group, found: About
 ) -> _Found:
     """The articles' facts first, then the portal's, newest first, up to the cap."""
-    rows: list[tuple[str, str, tuple[str, ...], str, str]] = []  # date, text, refs, page, source
+    rows: list[Candidate] = []
     for page in found.pages:
-        article = wiki.read(client, limiter, page, group.date.year)
+        article = wiki.read(client, limiter, page)
         if article:
-            rows += [(s.date, s.text, s.refs, article.url, "article") for s in article.sentences]
+            rows += [
+                Candidate(
+                    "", s.date, s.text, s.refs, article.url, "article", s.year_assumed, page.title
+                )
+                for s in article.sentences
+            ]
 
-    def keep(some: list[tuple[str, str, tuple[str, ...], str, str]]) -> list[Any]:
-        good = [r for r in some if before(r[0], group) and any(usable(u) for u in r[2])]
-        return sorted(good, key=lambda r: (period(r[0])[0], r[1]), reverse=True)
+    def keep(some: list[Candidate]) -> list[Candidate]:
+        good = [c for c in some if before(c.date, group) and any(usable(u) for u in c.refs)]
+        return sorted(good, key=lambda c: (period(c.date)[0], c.text), reverse=True)
 
     articles = keep(rows)
-    named = []
+    named: list[Candidate] = []
     if found.names:
         floor = group.date - dt.timedelta(PORTAL_DAYS)
-        dated = [period(r[0])[0] for r in articles if len(r[0]) == 10]
+        dated = [period(c.date)[0] for c in articles if len(c.date) == 10]
         first = max(min(dated), floor) if dated else floor
         named = keep(
             [
-                (e.date, e.text, e.refs, e.page_url, "portal")
+                Candidate(
+                    "",
+                    e.date,
+                    f"{e.topic}: {e.text}" if e.topic else e.text,
+                    e.refs,
+                    e.page_url,
+                    "portal",
+                )
                 for e in wiki.naming(portal.all(), found.names)
                 if dt.date.fromisoformat(e.date) >= first
             ]
         )
     both = articles + named
-    kept = [
-        Candidate(f"c{n}", date, text, refs, page, "portal" if source == "portal" else "article")
-        for n, (date, text, refs, page, source) in enumerate(both[:MAX_CANDIDATES], 1)
-    ]
+    kept = [replace(c, id=f"c{n}") for n, c in enumerate(both[:MAX_CANDIDATES], 1)]
     return _Found(kept, max(len(both) - MAX_CANDIDATES, 0))
 
 
@@ -356,7 +405,11 @@ def main(
 
     if provider is None:
         try:
-            provider = provider_from_env(os.environ, client=httpx.Client(timeout=MODEL_TIMEOUT_S))
+            provider = provider_from_env(
+                os.environ,
+                client=httpx.Client(timeout=MODEL_TIMEOUT_S),
+                max_tokens=MODEL_MAX_TOKENS,
+            )
         except KeyError as exc:
             print(f"missing {exc.args[0]}", file=sys.stderr)
             return 2
@@ -377,25 +430,34 @@ def main(
 
     limiter = DomainLimiter(API_PACE_S)
     portal = _Portal(client, today)
-    known = {a for e in state for a in e["articles"]} | _published(args.published)
+    cited, titles = _published(args.published)
+    known = {a for e in state for a in e["articles"]} | cited
+    covered = titles + [e["title"] for e in state if e.get("title")]
     drafted = 0
     skipped: Counter[str] = Counter()
-    for group in groups[:MAX_GROUPS]:
-        if drafted >= room and not args.dry_run:
+    examined = 0
+    for group in _ordered(groups)[:MAX_LOOKED]:
+        if (drafted >= room and not args.dry_run) or examined >= MAX_GROUPS:
             break
+        if portal.throttled:
+            break
+        examined += 1
         try:
-            found = _about(client, limiter, provider, group)
+            found = _about(client, limiter, provider, group, covered)
             keys = [_key(p.lang, p.title) for p in found.pages]
+            # the Wikidata item is the same in every language
+            keys += [f"wd:{p.item}" for p in found.pages if p.item]
             if args.dry_run:
                 print(
                     f"{group.category}, {group.outlets} outlets: {', '.join(keys) or 'no article'}"
                 )
                 continue
+            if found.covered or known & set(keys):
+                skipped["already known"] += 1
+                examined -= 1  # a big affair's many groups must not use up the run
+                continue
             if not keys:
                 skipped["no article"] += 1
-                continue
-            if known & set(keys):
-                skipped["already known"] += 1
                 continue
             known |= set(keys)
             material = _candidates(client, limiter, portal, group, found)
@@ -418,10 +480,23 @@ def main(
             )
             _write(target.with_suffix(".md"), review)
             _write(target, dossier.model_dump_json(indent=2, exclude_none=True) + "\n")
-            state.append({"id": dossier.id, "articles": keys, "created": today.isoformat()})
+            covered.append(dossier.title.es)
+            state.append(
+                {
+                    "id": dossier.id,
+                    "title": dossier.title.es,
+                    "articles": keys,
+                    "created": today.isoformat(),
+                }
+            )
             _write(args.out / "state.json", json.dumps(state, ensure_ascii=False, indent=2) + "\n")
             drafted += 1
             print(f"drafted {dossier.id}: {len(material.candidates)} candidates, {', '.join(keys)}")
+        except wiki.Refused as exc:
+            skipped["failed (Refused)"] += 1
+            if exc.throttled:
+                print("Wikipedia asked to slow down: nothing more is asked of it")
+                break
         except Exception as exc:  # noqa: BLE001 - one affair must not stop the run
             # the type only: a message can quote a headline or the model's answer
             skipped[f"failed ({type(exc).__name__})"] += 1

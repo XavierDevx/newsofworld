@@ -12,6 +12,7 @@ from now.llm import (
     Claim,
     DeepSeekProvider,
     GeminiProvider,
+    LLMCut,
     StorySummary,
     provider_from_env,
     summarize_story,
@@ -453,3 +454,29 @@ def test_enrich_story_does_not_download_the_embeddings(session: Session, engine:
     finally:
         event.remove(engine, "before_cursor_execute", record)
     assert seen and all("articles.embedding" not in s for s in seen)
+
+
+@pytest.mark.parametrize(
+    ("name", "body"),
+    [
+        ("deepseek", {"choices": [{"message": {"content": "{"}, "finish_reason": "length"}]}),
+        (
+            "gemini",
+            {"candidates": [{"content": {"parts": [{"text": "{"}]}, "finishReason": "MAX_TOKENS"}]},
+        ),
+    ],
+)
+def test_an_output_limit_is_sent_and_a_cut_answer_is_its_own_error(
+    name: str, body: dict[str, object]
+) -> None:
+    sent: list[bytes] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        sent.append(request.content)
+        return httpx.Response(200, json=body)
+
+    env = {"NOW_LLM_PROVIDER": name, "NOW_LLM_MODEL": "m", f"{name.upper()}_API_KEY": "k"}
+    client = httpx.Client(transport=httpx.MockTransport(handle))
+    with pytest.raises(LLMCut):
+        provider_from_env(env, client=client, max_tokens=8192).generate("p")
+    assert b"8192" in sent[0]

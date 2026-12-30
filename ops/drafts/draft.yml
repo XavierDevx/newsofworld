@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with: { persist-credentials: false }
+        with: { persist-credentials: false, fetch-depth: 0 }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: XavierDevx/newsofworld
@@ -58,6 +58,8 @@ jobs:
           if [ "$DRY_RUN" = "true" ]; then flags="--dry-run"; fi
           python -m now.drafts "$GITHUB_WORKSPACE" --published ../context/dossiers $flags
       - name: Keep the drafts
+        # also after a timeout: a draft already written, and the state, are not thrown away
+        if: always()
         env:
           TOKEN: ${{ github.token }}
         run: |
@@ -68,4 +70,6 @@ jobs:
           git add state.json drafts
           git diff --cached --quiet && exit 0
           git commit -m "Drafts of $(date -u +%F)"
+          # a draft may have been reviewed and deleted while this ran
+          git pull --rebase "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_REF_NAME}"
           git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"

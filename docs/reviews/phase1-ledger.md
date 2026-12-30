@@ -142,3 +142,9 @@ publishing off at the merge. `Workers Builds: newsofworld` fails as it already d
 model's choice of article and of milestones with the product's model is untested. Accepted limits: article sentences have no lower date bound;
 big articles can fill the 150 candidates and leave the portal out; the providers' output limit is unverified (a cut answer drops the affair).
 
+2026-12-30: Opus review of the drafts branch (whole branch and risk of the new sources): 2 Critical, 8 Important, 12 Minor. All fixed or written
+as limits, with tests (949 passed). The worst: the wikitext reader could assign a wrong year or month to a fact, and cross two references.
+Decisions taken in the fix: a date without a year takes the last year written before it and is marked "año supuesto"; a sentence that lost an
+unknown template is dropped; a Chile group takes the second place in the run; The Diplomat is not read; a 429 ends the run's use of Wikipedia.
+Accepted limits: `{{sfn}}` references give nothing (no link); a published dossier not made by this job is recognised only by the articles it cites
+or by the model reading its title; Wikipedia's terms were not read; the providers' output maximum (8192 asked) is not verified.
