@@ -199,3 +199,15 @@
 15. **El País group** (El País, its science and health feeds, Cinco Días, AS; `title`, site refused the script): https://elpais.com/. Read the legal notice in a browser: does it limit RSS to personal use or bar aggregation? If so, `none`.
 
 Also worth a look when there is time: TechCrunch's RSS terms (https://techcrunch.com/rss-terms-of-use/), which may be more generous than the general terms; The Verge's terms (the script reached PMC's); ScienceDaily (https://www.sciencedaily.com/terms.htm), which may support `extract`.
+
+## Timeline drafts: a second use (added 2026-12-30)
+
+The verdicts above answer whether a public site may list titles or extracts. The drafts job is another use: it reads the feeds, groups them
+with a local embedding model, and sends **headlines** (never extracts) to the configured LLM provider. Nothing of a feed is stored.
+
+- The Diplomat's terms, as summarised above, bar text mining and AI scraping: the job does not read it (`NO_MODEL` in `backend/now/affairs.py`).
+- No other row records an AI bar. The review only read the sentences that matched its search, so that is not proof there is none.
+- **Wikipedia API and current events portal: their terms have not been read** (the hosts did not resolve from the review session). The job
+  names itself and this repository in its User-Agent, asks one request at a time, at least 1 s apart (6 s for the portal), does not retry,
+  and stops on a 429. Text written from an article is marked CC BY-SA 4.0 and links the revision read. Check the User-Agent policy, API
+  etiquette and attribution rules before publishing the first draft.

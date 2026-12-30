@@ -34,6 +34,10 @@ class LLMError(ValueError):
     """The provider answered, but not with usable text (blocked, empty, wrong shape)."""
 
 
+class LLMCut(LLMError):
+    """The answer reached the output limit and is not whole."""
+
+
 class LLMProvider(Protocol):
     def generate(self, prompt: str) -> str: ...
 
@@ -75,9 +79,11 @@ class GeminiProvider(_Retrying):
         model: str,
         client: httpx.Client | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        max_tokens: int | None = None,
     ) -> None:
         self._key, self._model, self._client = api_key, model, client or httpx.Client(timeout=60)
         self._sleep, self._budget_s = sleep, RETRY_BUDGET_S
+        self._max_tokens = max_tokens
 
     @property
     def model_id(self) -> str:
@@ -87,13 +93,22 @@ class GeminiProvider(_Retrying):
         resp = self._post(
             GEMINI_URL.format(model=self._model),
             {"x-goog-api-key": self._key},
-            {"contents": [{"parts": [{"text": prompt}]}]},
+            {"contents": [{"parts": [{"text": prompt}]}]}
+            | (
+                {"generationConfig": {"maxOutputTokens": self._max_tokens}}
+                if self._max_tokens
+                else {}
+            ),
         )
         resp.raise_for_status()
         try:
             data = resp.json()
+            if data["candidates"][0].get("finishReason") == "MAX_TOKENS":
+                raise LLMCut("cut by the output limit")
             return str(data["candidates"][0]["content"]["parts"][0]["text"])
-        except (KeyError, IndexError, TypeError, ValueError) as exc:
+        except LLMCut:
+            raise
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError) as exc:
             reason = None
             if isinstance(data := _safe_json(resp), dict):
                 reason = (data.get("promptFeedback") or {}).get("blockReason")
@@ -107,9 +122,11 @@ class DeepSeekProvider(_Retrying):
         model: str = DEFAULT_DEEPSEEK_MODEL,
         client: httpx.Client | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        max_tokens: int | None = None,
     ) -> None:
         self._key, self._model, self._client = api_key, model, client or httpx.Client(timeout=60)
         self._sleep, self._budget_s = sleep, RETRY_BUDGET_S
+        self._max_tokens = max_tokens
 
     @property
     def model_id(self) -> str:
@@ -119,12 +136,18 @@ class DeepSeekProvider(_Retrying):
         resp = self._post(
             DEEPSEEK_URL,
             {"Authorization": f"Bearer {self._key}"},
-            {"model": self._model, "messages": [{"role": "user", "content": prompt}]},
+            {"model": self._model, "messages": [{"role": "user", "content": prompt}]}
+            | ({"max_tokens": self._max_tokens} if self._max_tokens else {}),
         )
         resp.raise_for_status()
         try:
-            return str(resp.json()["choices"][0]["message"]["content"])
-        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            choice = resp.json()["choices"][0]
+            if choice.get("finish_reason") == "length":
+                raise LLMCut("cut by the output limit")
+            return str(choice["message"]["content"])
+        except LLMCut:
+            raise
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError) as exc:
             raise LLMError("empty or malformed response") from exc
 
 
@@ -142,17 +165,23 @@ def _key(env: Mapping[str, str], name: str) -> str:
     return value
 
 
-def provider_from_env(env: Mapping[str, str], client: httpx.Client | None = None) -> LLMProvider:
+def provider_from_env(
+    env: Mapping[str, str], client: httpx.Client | None = None, max_tokens: int | None = None
+) -> LLMProvider:
     # an unset CI variable arrives as "", which must behave like an absent one
     name = (env.get("NOW_LLM_PROVIDER") or "gemini").lower()
     model = env.get("NOW_LLM_MODEL")
     if name == "gemini":
         if not model:  # Google retires models on a schedule: no default that could rot
             raise ValueError("NOW_LLM_MODEL is required for the gemini provider")
-        return GeminiProvider(_key(env, "GEMINI_API_KEY"), model, client=client)
+        key = _key(env, "GEMINI_API_KEY")
+        return GeminiProvider(key, model, client=client, max_tokens=max_tokens)
     if name == "deepseek":
         return DeepSeekProvider(
-            _key(env, "DEEPSEEK_API_KEY"), model or DEFAULT_DEEPSEEK_MODEL, client=client
+            _key(env, "DEEPSEEK_API_KEY"),
+            model or DEFAULT_DEEPSEEK_MODEL,
+            client=client,
+            max_tokens=max_tokens,
         )
     raise ValueError(f"unknown NOW_LLM_PROVIDER: {name}")
 

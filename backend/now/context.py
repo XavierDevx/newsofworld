@@ -137,8 +137,9 @@ class Evidence(_Record):
     url: Annotated[str, AfterValidator(_https)]
     publisher: Name
     title: Name | None = None
-    # "opened": whoever wrote the dossier read it. "reviewed": a person opened it too
-    checked: Literal["search_summary", "opened", "reviewed"]
+    # "unopened": a link collected by code. "search_summary": not opened either, and what it says
+    # comes from a summary. "opened": whoever wrote the dossier read it. "reviewed": a person did too
+    checked: Literal["unopened", "search_summary", "opened", "reviewed"]
 
 
 Cited = Annotated[list[Name], Field(min_length=1, max_length=3)]
@@ -390,9 +391,12 @@ def _one_line(message: str) -> str:
     return "".join(c if c.isprintable() else "?" for c in message)
 
 
+_NOT_OPENED = frozenset({"unopened", "search_summary"})
+
+
 def is_draft(d: Dossier) -> bool:
     """True while any link has not been opened."""
-    return any(e.checked == "search_summary" for e in d.evidence)
+    return any(e.checked in _NOT_OPENED for e in d.evidence)
 
 
 def reviewed_links(d: Dossier) -> bool:
@@ -407,8 +411,7 @@ def publishable(d: Dossier) -> bool:
 _WORDS: dict[Lang, dict[str, str]] = {
     "en": {
         "as_of": "As of",
-        "draft": "Draft: some links have not been opened yet; "
-        "what they say comes from search summaries.",
+        "draft": "Draft: some links have not been opened yet.",
         "now": "What happened",
         "chain": "How we got here",
         "date": "Date",
@@ -432,11 +435,11 @@ _WORDS: dict[Lang, dict[str, str]] = {
         "inferred": "inferred",
         "stated": "stated by the source",
         "stated_summary": "stated, per a search summary",
+        "stated_unopened": "stated, by a source not yet opened",
     },
     "es": {
         "as_of": "Actualizado al",
-        "draft": "Borrador: hay enlaces que aún no se han abierto; "
-        "lo que dicen viene de resúmenes de búsqueda.",
+        "draft": "Borrador: hay enlaces que aún no se han abierto.",
         "now": "Qué pasó",
         "chain": "Cómo llegamos aquí",
         "date": "Fecha",
@@ -460,6 +463,7 @@ _WORDS: dict[Lang, dict[str, str]] = {
         "inferred": "inferido",
         "stated": "lo dice la fuente",
         "stated_summary": "lo dice la fuente, según un resumen de búsqueda",
+        "stated_unopened": "lo dice una fuente aún sin abrir",
     },
 }
 
@@ -485,10 +489,9 @@ def render_markdown(d: Dossier, lang: Lang) -> str:
                 continue
             basis: str = r.basis
             # "stated by the source" is only claimed once someone has opened a source that says it
-            if basis == "stated" and all(
-                evidence[i].checked == "search_summary" for i in r.evidence
-            ):
-                basis = "stated_summary"
+            if basis == "stated" and all(evidence[i].checked in _NOT_OPENED for i in r.evidence):
+                summed = any(evidence[i].checked == "search_summary" for i in r.evidence)
+                basis = "stated_summary" if summed else "stated_unopened"
             text = f"→ {mark[r.target]}: {words[r.kind]} ({words[basis]}): {say(r.line)}"
             out.append(f"{text} {links(r.evidence)}" if r.evidence else text)
         return out
