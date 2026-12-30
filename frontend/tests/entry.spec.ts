@@ -53,7 +53,8 @@ test.describe("the entry screen: news", () => {
     const first = rows(page).first();
     const title = first.getByRole("heading", { level: 2 });
     await expect(title).toHaveCSS("font-family", /^"?Newsreader Variable/);
-    expect(await page.evaluate(() => document.fonts.check('550 19px "Newsreader Variable"'))).toBe(true);
+    // polled: the style applies before the font file has arrived
+    await expect.poll(() => page.evaluate(() => document.fonts.check('550 19px "Newsreader Variable"'))).toBe(true);
     const top = async (l: ReturnType<typeof first.locator>) => (await l.boundingBox())!.y;
     expect(await top(first.locator(".news-meta"))).toBeLessThan(await top(title));
     // the excerpt button stays after the title, in reading and focus order as on screen
