@@ -133,3 +133,7 @@ low confidence (a default, not a permission).
 
 Open before the worker, API or D1 publishing is turned on (risk review, 2026-12-30): the database path ignores
 `news_use`, so it would store and serve titles and extracts of `none` outlets.
+
+2026-12-30: pull request #1 merged into main (asked by Javier). Added after the entry screen review: feed terms applied, Newsreader headlines,
+filters and actions as text, design and plan of timeline drafts (amended the same day with Wikipedia's current events portal). Workers disabled and
+publishing off at the merge. `Workers Builds: newsofworld` fails as it already did on main.
