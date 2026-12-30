@@ -7,7 +7,7 @@ export interface Evidence {
   url: string;
   publisher: string;
   title?: string | null;
-  checked: "search_summary" | "opened" | "reviewed";
+  checked: "unopened" | "search_summary" | "opened" | "reviewed";
 }
 export interface ContextEvent {
   id: string;

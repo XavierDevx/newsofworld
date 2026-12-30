@@ -36,10 +36,11 @@ export function ContextPage() {
 /** A relation is never "stated by the source" until someone has opened a source that says it. */
 function basisKey(dossier: Dossier, relation: Relation) {
   if (relation.basis === "inferred") return "basis_inferred" as const;
-  const opened = relation.evidence.some(
-    (id) => dossier.evidence.find((e) => e.id === id)?.checked !== "search_summary",
-  );
-  return opened ? ("basis_stated" as const) : ("basis_stated_summary" as const);
+  const checked = relation.evidence.map((id) => dossier.evidence.find((e) => e.id === id)?.checked);
+  if (checked.some((c) => c === "opened" || c === "reviewed")) return "basis_stated" as const;
+  return checked.includes("search_summary")
+    ? ("basis_stated_summary" as const)
+    : ("basis_stated_unopened" as const);
 }
 
 /** The fact a relation points at: without it a "cause" can be read as belonging to another fact. */

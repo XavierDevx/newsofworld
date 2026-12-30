@@ -693,3 +693,28 @@ def test_the_review_text_shows_concepts_and_gaps(tmp_path: Path, lang: str) -> N
     out = render_markdown(load_dossier(write(tmp_path, data)), lang)  # type: ignore[arg-type]
     assert ("why it joins" if lang == "en" else "por qué une") in out
     assert ("an empty stretch" if lang == "en" else "un tramo vacío") in out
+
+
+def test_an_unopened_link_is_accepted_and_is_not_publishable(tmp_path: Path) -> None:
+    data = raw()
+    for item in data["evidence"]:
+        item["checked"] = "unopened"
+    data["licence"] = "CC BY-SA 4.0"
+    d = load_dossier(write(tmp_path, data))
+    assert is_draft(d)
+    assert not reviewed_links(d)
+    assert not publishable(d)
+    for lang, notice in (("en", "Draft"), ("es", "Borrador")):
+        text = render_markdown(d, lang)
+        assert notice in text
+        # nothing was read from a search summary: the text must not say so
+        assert "summar" not in text.split("\n## ")[0] and "resúmenes" not in text.split("\n## ")[0]
+
+
+def test_a_statement_from_an_unopened_link_does_not_claim_a_search_summary(tmp_path: Path) -> None:
+    data = raw()
+    for item in data["evidence"]:
+        item["checked"] = "unopened"
+    text = render_markdown(load_dossier(write(tmp_path, data)), "en")
+    assert "stated, by a source not yet opened" in text
+    assert "search summary" not in text
