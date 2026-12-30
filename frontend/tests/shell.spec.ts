@@ -121,7 +121,7 @@ test("offline works after a single visit, and opening the font licence does not 
   await page.goto("/settings");
   await page.evaluate(async () => void (await navigator.serviceWorker.ready));
   await page.reload();
-  await page.goto("/third-party/source-serif-4-OFL.txt");
+  await page.goto("/third-party/newsreader-OFL.txt");
   await context.setOffline(true);
   await page.goto("/settings");
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();

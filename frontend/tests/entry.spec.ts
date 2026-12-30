@@ -48,6 +48,21 @@ test.describe("the entry screen: news", () => {
     await expect(first).toContainText("The Harbour Post");
   });
 
+  test("headlines are set in the reading serif, with section and outlet above them", async ({ page }) => {
+    await page.goto("/");
+    const first = rows(page).first();
+    const title = first.getByRole("heading", { level: 2 });
+    await expect(title).toHaveCSS("font-family", /^"?Newsreader Variable/);
+    expect(await page.evaluate(() => document.fonts.check('550 19px "Newsreader Variable"'))).toBe(true);
+    const top = async (l: ReturnType<typeof first.locator>) => (await l.boundingBox())!.y;
+    expect(await top(first.locator(".news-meta"))).toBeLessThan(await top(title));
+    // the excerpt button stays after the title, in reading and focus order as on screen
+    expect(await top(title)).toBeLessThan(await top(first.getByRole("button", { name: "Excerpt" })));
+    await first.getByRole("link").focus();
+    await page.keyboard.press("Tab");
+    await expect(first.getByRole("button", { name: "Excerpt" })).toBeFocused();
+  });
+
   test("a row in another language says which", async ({ page }) => {
     await page.goto("/?c=chile");
     await expect(rows(page).filter({ hasText: "Headline chile 30" }).locator(".news-lang")).toHaveText("es");

@@ -3,7 +3,7 @@ import { useI18n } from "../i18n";
 import { languageName, relativeTime, safeHttpUrl } from "../lib";
 import type { NewsItem } from "../news";
 
-/** Rows of news (DESIGN.md 5.20): the title links out; the publisher's excerpt opens under it. */
+/** Rows of news (DESIGN.md 5.20): section and outlet, then the title that links out; the publisher's excerpt opens under it. */
 export function NewsList({ items, names }: { items: NewsItem[]; names: Map<string, string> }) {
   const { t } = useI18n();
   const now = new Date();
@@ -23,15 +23,6 @@ function Row({ item, outlet, now, more }: { item: NewsItem; outlet: string; now:
   const titleId = useId();
   return (
     <li>
-      <h2 id={titleId} lang={item.language}>
-        {url ? (
-          <a href={url} rel="noopener noreferrer">
-            {item.title}
-          </a>
-        ) : (
-          item.title
-        )}
-      </h2>
       <p className="news-meta">
         <span>{t(`cat_${item.category}`)}</span>
         <span>{outlet}</span>
@@ -41,12 +32,21 @@ function Row({ item, outlet, now, more }: { item: NewsItem; outlet: string; now:
             {item.language}
           </abbr>
         )}
-        {item.extract ? (
-          <button type="button" className="news-more" aria-describedby={titleId} aria-expanded={open} onClick={() => setOpen(!open)}>
-            {more}
-          </button>
-        ) : null}
       </p>
+      <h2 id={titleId} lang={item.language}>
+        {url ? (
+          <a href={url} rel="noopener noreferrer">
+            {item.title}
+          </a>
+        ) : (
+          item.title
+        )}
+      </h2>
+      {item.extract ? (
+        <button type="button" className="news-more" aria-describedby={titleId} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {more}
+        </button>
+      ) : null}
       {open ? (
         <p className="news-extract" lang={item.language}>
           {item.extract}

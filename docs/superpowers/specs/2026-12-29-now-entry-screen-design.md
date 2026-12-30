@@ -95,3 +95,9 @@ Components and layout details, file formats, the parsing code, how the job is tr
 `DESIGN.md` changes first: one reading column, serif headlines, the manifesto Home and "no dashboards" give way to this screen; sans-serif and tighter rows. Colours, focus, 44 px targets, "no source" and finite lists stay.
 
 Removing the old pipeline's code and closing Fly and Neon are **not** part of this design.
+
+## Change of 2026-12-30: headlines that read as news
+
+Javier asked for a more journalistic typeface, "que se sienta como un diario con los titulares", and chose,
+from two mockups, serif headlines (Newsreader) with section, outlet and age above them. This replaces the
+sans-serif headlines of this design. The rest stands: no front-page composition, no lead story, rows as before.

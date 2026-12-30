@@ -84,7 +84,7 @@ Every text pair passes AA (4.5). If a hex changes, the table is recomputed in th
 
 Two families with clearly different jobs.
 
-- **Reading: Source Serif 4** (SIL Open Font License), variable, **self-hosted** (no request to a font CDN: the interface must not tell a third party what people read). Used for story headlines, summaries, claims, and the reader view. Optical sizes make it hold up from 15 px to 33 px.
+- **Reading: Newsreader** (Production Type, SIL Open Font License; replaced Source Serif 4 on 2026-12-30), variable, **self-hosted** (no request to a font CDN: the interface must not tell a third party what people read). Used for story headlines, summaries, claims, and the reader view. It was drawn for reading news on screen, and its optical sizes go from 6 to 72.
 - **Interface: the system UI face.** `"Segoe UI Variable", system-ui, sans-serif`. On Windows this is Fluent's own typeface; elsewhere it is the platform's. Nothing to download. Used for navigation, metadata, buttons and labels.
 
 Scale (ratio about 1.2, in `rem`, so the reader's font-size setting is respected):
@@ -238,11 +238,11 @@ An address that leads nowhere, or a story the API does not have (404, or 422 for
 
 ### 5.20 Entry screen (design `docs/superpowers/specs/2026-12-29-now-entry-screen-design.md`, approved by Javier 2026-12-29)
 
-`/` is the one screen, and it replaces the Home (5.14), the Digest and the story pages. Where this differs from sections 1, 3 and 4, this wins: the screen is denser than a reading page, its headlines are sans-serif, and news rows sit in two columns on a wide screen (one on a phone). Top to bottom: the event block, the category filters (the form of 5.8, one scrollable line below the wide layout), when the list was updated, the rows, and the line that says where the list ends.
+`/` is the one screen, and it replaces the Home (5.14), the Digest and the story pages. Where this differs from sections 1, 3 and 4, this wins: the screen is denser than a reading page, its headlines are in the reading serif (since 2026-12-30, so that they read as news), and news rows sit in two columns on a wide screen (one on a phone). Top to bottom: the event block, the category filters (the form of 5.8, one scrollable line below the wide layout), when the list was updated, the rows, and the line that says where the list ends.
 
 The header holds NOW, the search box, the ES/EN button, the theme button and the settings link, and no page names; it replaces the header of 5.9. The weather (5.17) leaves the header and is shown in Settings, with a short "About" that replaces the manifesto. Saved addresses of removed screens land on `/`.
 
-A news row is a title that links out, then category, outlet, age, the language code when it differs from the interface's, and an "Excerpt" button that opens the publisher's short excerpt under the row. No images, no cards. Colour, focus, 44 px targets, "no source" and finite lists are unchanged.
+A news row is a kicker (category, outlet, age and, when it differs from the interface's, the language code, in small capitals), the title that links out, and an "Excerpt" button after it that opens the publisher's short excerpt. The order on screen is the order in the page, so keyboard and screen reader follow it. No images, no cards. Colour, focus, 44 px targets, "no source" and finite lists are unchanged.
 
 ## 6. What is taken from Fluent, and what is not
 
@@ -274,7 +274,7 @@ Three independent settings, all on the Settings page, all stored on the device (
 - **Summary language (Task 16; Javier asked for it on 2026-12-09):** English or Spanish, a second radio group under the interface language with the same form. It is its own setting: it follows the interface language until the reader chooses, and after that it does not. It decides which version of the claims the story page asks for (`?lang=`); the claims carry the `lang` the API reports, so a Spanish interface with English summaries (or the reverse) is read correctly by a screen reader. A story with no summary in the chosen language yet is shown in English and a one-line note says so (a Spanish summary is written by the worker, never at read time). The group has a one-line note under it saying the same.
 - **News languages:** English, Spanish, or both. It decides which articles and stories are shown, **whatever the interface language is**: someone can read the interface in Spanish and receive English news, or the reverse. The registry also holds seven Portuguese-language outlets (Brazil and Portugal; Task 13, beyond the literal English and Spanish request): the filter has no place for `pt` yet, so when it is built Javier decides whether Portuguese is a third choice or the entries are dropped.
 
-Rules for the front end: every translated string comes from one catalogue per language (no copy inside components); each headline, summary and claim carries a `lang` attribute with the language of that text, so a screen reader pronounces it correctly and the browser picks hyphenation and a fallback face; the default interface language follows the browser, the default news languages are both. Spanish copy follows the same voice rules (sentence case, plain verbs). Source Serif 4 covers both languages; a headline in another script (for example Japanese or Arabic, which the clustering can bring into a story) falls back to the system face through its `lang`.
+Rules for the front end: every translated string comes from one catalogue per language (no copy inside components); each headline, summary and claim carries a `lang` attribute with the language of that text, so a screen reader pronounces it correctly and the browser picks hyphenation and a fallback face; the default interface language follows the browser, the default news languages are both. Spanish copy follows the same voice rules (sentence case, plain verbs). Newsreader covers both languages; a headline in another script (for example Japanese or Arabic, which the clustering can bring into a story) falls back to the system face through its `lang`.
 
 **Summaries in two languages (Task 16, `docs/tasks/task-16-summary-language.md`):** what a person reads is never sent to an LLM, so a Spanish summary cannot be produced on request: the worker writes the English and the Spanish version of every claim in the same call, with the same citations, and the API serves the one asked for. Until a story has been rebuilt with the new prompt it has English only.
 
@@ -294,7 +294,7 @@ A wordmark first: **NOW** set in the reading serif or drawn to match it, single 
 
 1. **Palettes:** cream for the light mode; varied greys for the dark mode.
 2. **Accent:** desaturated slate blue, the only colour.
-3. **Reading serif:** Source Serif 4, self-hosted.
+3. **Reading serif:** Newsreader, self-hosted (Source Serif 4 until 2026-12-30).
 4. **Language:** interface language selectable (English or Spanish), independent of the news languages (English, Spanish, or both), section 9.1.
 5. **Theme:** follows the system unless the person picks system, light or dark with the header button (5.10; Javier asked for the button on 2026-12-09, replacing "no manual control").
 6. **Section filter** (Task 13 and 14, 2026-12-09): the row of 5.8; confirmed by Javier.

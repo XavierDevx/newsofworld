@@ -1,5 +1,5 @@
-import "@fontsource-variable/source-serif-4/wght.css";
-import "@fontsource-variable/source-serif-4/wght-italic.css";
+import "@fontsource-variable/newsreader/opsz.css";
+import "@fontsource-variable/newsreader/wght-italic.css";
 import "./styles.css";
 
 import { StrictMode } from "react";
