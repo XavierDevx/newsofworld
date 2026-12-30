@@ -124,7 +124,6 @@ sources:
   access_policy: link_only
   feed_url: https://globalvoices.org/feed/
   category: mundo
-  news_use: extract
 - id: the-conversation
   name: The Conversation (Global)
   country: AU
@@ -137,7 +136,6 @@ sources:
   access_policy: link_only
   feed_url: https://theconversation.com/global/articles.atom
   category: mundo
-  news_use: extract
 - id: rest-of-world
   name: Rest of World
   country: US
@@ -346,7 +344,6 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.weblogssl.com/xataka2
   category: tecnologia
-  news_use: extract
 - id: espinof
   name: Espinof
   country: ES
@@ -359,7 +356,6 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.weblogssl.com/espinof
   category: cine-tv
-  news_use: extract
 - id: cnbc
   name: CNBC
   country: US
@@ -422,7 +418,6 @@ sources:
   access_policy: link_only
   feed_url: https://www.statnews.com/feed/
   category: salud
-  news_use: extract
 - id: kff-health
   name: KFF Health News
   country: US
@@ -435,7 +430,6 @@ sources:
   access_policy: link_only
   feed_url: https://kffhealthnews.org/feed/
   category: salud
-  news_use: extract
 - id: variety
   name: Variety
   country: US
@@ -608,7 +602,6 @@ sources:
   access_policy: link_only
   feed_url: https://www.perfil.com/feed
   category: mundo
-  news_use: extract
 - id: ambito
   name: Ámbito
   country: AR
@@ -621,7 +614,6 @@ sources:
   access_policy: link_only
   feed_url: https://www.ambito.com/rss/pages/home.xml
   category: economia
-  news_use: extract
 - id: agencia-brasil
   name: Agência Brasil
   country: BR
@@ -695,7 +687,6 @@ sources:
   access_policy: link_only
   feed_url: https://apublica.org/feed/
   category: mundo
-  news_use: extract
 - id: jornada
   name: La Jornada
   country: MX
@@ -1137,7 +1128,6 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.weblogssl.com/motorpasion
   category: tecnologia
-  news_use: extract
 - id: pisapapeles
   name: Pisapapeles
   country: INT
@@ -1162,7 +1152,6 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.weblogssl.com/applesfera
   category: tecnologia
-  news_use: extract
 - id: sensacine
   name: SensaCine
   country: ES
@@ -1212,7 +1201,6 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.weblogssl.com/genbeta
   category: tecnologia
-  news_use: extract
 - id: tvline
   name: TVLine
   country: US
@@ -1697,7 +1685,6 @@ sources:
   access_policy: link_only
   feed_url: https://www.xatakaciencia.com/index.xml
   category: salud
-  news_use: extract
 - id: muy-interesante
   name: Muy Interesante
   country: ES

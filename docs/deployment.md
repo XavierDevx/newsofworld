@@ -170,13 +170,14 @@ No database and no AI. **It is off until the variable `NOW_PUBLISH` is `true`.**
 
 Steps to turn it on:
 
-1. Decide the two open points of the feed terms review (`docs/reviews/feed-terms-review.md`; its verdicts are
+1. Decide the open point of the feed terms review (`docs/reviews/feed-terms-review.md`; its verdicts are
    already in `sources.yaml`):
    - Most `title` verdicts are low confidence: nothing conclusive was read, which is not a permission. The list
      at the end of the review says what to read first.
-   - Its `extract` verdicts carry conditions the screen does not meet yet: it names the outlet and links, but
-     it does not name or link the Creative Commons licence, does not credit the author, and cuts the extract
-     at 300 characters (a change, under a NoDerivatives licence). Either meet them or set those feeds to `title`.
+
+   No feed publishes an extract (decided 2026-12-30). Before setting one to `extract`, meet the conditions in
+   the review: name and link the licence, credit the author, and do not cut the text under a NoDerivatives
+   licence.
 2. Set the variable `NOW_PUBLISH=true`. The secrets `CLOUDFLARE_DEPLOY_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
    of the `production` environment are the ones the Worker deploy already uses.
 3. Run *Actions > publish > Run workflow* with `first_run`. The log of the deploy step prints the address.

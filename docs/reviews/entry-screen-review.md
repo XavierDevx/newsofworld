@@ -5,7 +5,7 @@ Important, 10 Minor. Fixed in `3364afd`, except the accepted limits below. CI on
 frontend, cloudflare, api-image and secrets passed; `Workers Builds: newsofworld` fails, as on `main`.
 
 **Terms review done** (2026-12-30, `docs/reviews/feed-terms-review.md`) and applied to the registry: 33
-feeds `none`, 13 `extract`, the rest `title`. Publishing stays off: see the open points in
+feeds `none`, the rest `title` (the 13 `extract` verdicts too, by Javier's decision). Publishing stays off: see
 `docs/deployment.md` before turning it on.
 
 ## Accepted limits

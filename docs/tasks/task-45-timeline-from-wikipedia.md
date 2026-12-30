@@ -28,8 +28,8 @@ related stories.
 
 ## Measurement 1: do covered affairs have their own article?
 
-One run over the feeds with `news_use: extract` (2026-12-29, GitHub Actions, script of commit
-`6546670`): 4,098 items, 6 feeds failed, grouped with the v1 clustering (MiniLM, 0.78, 72 h) into 3,559
+One run over every feed in the registry, with their extracts read for the grouping (the script forced
+`news_use: extract` in memory; 2026-12-29, GitHub Actions, commit `6546670`): 4,098 items, 6 feeds failed, grouped with the v1 clustering (MiniLM, 0.78, 72 h) into 3,559
 groups.
 
 | Distinct sources | Groups | Of which mundo / tecnologia / chile |
