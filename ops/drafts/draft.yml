@@ -1,0 +1,71 @@
+name: drafts
+# Copy this file to .github/workflows/draft.yml of the PRIVATE repository that keeps the drafts
+# (ops/drafts/README.md of newsofworld). It reads the feeds, looks each covered affair up in
+# Wikipedia and leaves at most two drafts a week to be reviewed. It does nothing in a public one:
+# a draft may attribute unchecked facts to real people.
+on:
+  schedule:
+    - cron: "41 11 * * *"   # once a day, 8:41 in Santiago in summer
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "write nothing: only say which articles the model chose"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency:
+  group: drafts
+  cancel-in-progress: false
+jobs:
+  draft:
+    if: ${{ github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: XavierDevx/newsofworld
+          ref: main
+          path: code
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/huggingface
+          key: hf-paraphrase-multilingual-MiniLM-L12-v2
+      - name: Install from the hashed lock
+        run: |
+          pip install --require-hashes --no-deps -r code/backend/requirements-worker.txt
+          pip install --no-deps -r code/backend/requirements-torch.txt --index-url https://download.pytorch.org/whl/cpu
+          pip install --no-deps -e code/backend
+      - name: Draft
+        working-directory: code/backend
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          NOW_LLM_PROVIDER: ${{ vars.NOW_LLM_PROVIDER }}
+          NOW_LLM_MODEL: ${{ vars.NOW_LLM_MODEL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          NOW_EMBEDDER: minilm
+          NOW_EMBEDDER_REVISION: ${{ vars.NOW_EMBEDDER_REVISION }}
+        run: |
+          flags=""
+          if [ "$DRY_RUN" = "true" ]; then flags="--dry-run"; fi
+          python -m now.drafts "$GITHUB_WORKSPACE" --published ../context/dossiers $flags
+      - name: Keep the drafts
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          [ -e state.json ] || exit 0
+          git config user.name "now-drafts"
+          git config user.email "now-drafts@users.noreply.github.com"
+          mkdir -p drafts   # git does not keep it once every draft is reviewed and deleted
+          git add state.json drafts
+          git diff --cached --quiet && exit 0
+          git commit -m "Drafts of $(date -u +%F)"
+          git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"

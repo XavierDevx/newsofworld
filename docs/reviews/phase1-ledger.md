@@ -137,3 +137,8 @@ Open before the worker, API or D1 publishing is turned on (risk review, 2026-12-
 2026-12-30: pull request #1 merged into main (asked by Javier). Added after the entry screen review: feed terms applied, Newsreader headlines,
 filters and actions as text, design and plan of timeline drafts (amended the same day with Wikipedia's current events portal). Workers disabled and
 publishing off at the merge. `Workers Builds: newsofworld` fails as it already did on main.
+
+2026-12-30: timeline drafts built on the branch (Tasks 1 to 6 of the plan, plus the private repository kit), native execution. Not run live: the
+model's choice of article and of milestones with the product's model is untested. Accepted limits: article sentences have no lower date bound;
+big articles can fill the 150 candidates and leave the portal out; the providers' output limit is unverified (a cut answer drops the affair).
+

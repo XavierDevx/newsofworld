@@ -1,6 +1,6 @@
 # Task 45: timeline under a story from Wikipedia, with related news
 
-State: **measured and designed, nothing built** (2026-12-30). This is a record of the request, the
+State: **built, not yet run** (2026-12-30; plan `docs/superpowers/plans/2026-12-30-timeline-drafts.md`). This is a record of the request, the
 measurements and the one decision taken. A design and a plan are still to be approved.
 
 ## Request (Javier, literal)
