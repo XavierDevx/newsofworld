@@ -451,6 +451,21 @@ def _place(index: _Index, art: Any, threshold: float, margin: timedelta) -> int:
     return k
 
 
+def group_vectors(
+    times: list[datetime],
+    vectors: np.ndarray,
+    threshold: float = 0.78,
+    window: timedelta = timedelta(hours=72),
+) -> list[int]:
+    """One group number per row, by the same rule as `assign_pending`, oldest first, without a
+    database."""
+    index = _Index(len(times) + 1)
+    found = [0] * len(times)
+    for n in sorted(range(len(times)), key=lambda i: (times[i], i)):
+        found[n] = _place(index, _Pending(n, times[n], vectors[n]), threshold, window)
+    return found
+
+
 def pairwise_f1(pred: dict[int, int], gold: dict[int, int]) -> float:
     ids = sorted(set(pred) & set(gold))
 
