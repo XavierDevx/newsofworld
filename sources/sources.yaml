@@ -60,6 +60,7 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.npr.org/1001/rss.xml
   category: mundo
+  news_use: none
 - id: un-news
   name: UN News
   country: INT
@@ -97,6 +98,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.france24.com/en/rss
   category: mundo
+  news_use: none
 - id: propublica
   name: ProPublica
   country: US
@@ -122,6 +124,7 @@ sources:
   access_policy: link_only
   feed_url: https://globalvoices.org/feed/
   category: mundo
+  news_use: extract
 - id: the-conversation
   name: The Conversation (Global)
   country: AU
@@ -134,6 +137,7 @@ sources:
   access_policy: link_only
   feed_url: https://theconversation.com/global/articles.atom
   category: mundo
+  news_use: extract
 - id: rest-of-world
   name: Rest of World
   country: US
@@ -182,6 +186,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.ansa.it/english/news/english_nr_rss.xml
   category: mundo
+  news_use: none
 - id: xinhua-english
   name: Xinhua (English)
   country: CN
@@ -206,6 +211,7 @@ sources:
   access_policy: link_only
   feed_url: https://news.mongabay.com/feed/
   category: mundo
+  news_use: none
 - id: latercera
   name: La Tercera
   country: CL
@@ -314,6 +320,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.lavanguardia.com/rss/home.xml
   category: mundo
+  news_use: none
 - id: rfi-es
   name: RFI en español
   country: FR
@@ -326,6 +333,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.rfi.fr/es/rss
   category: mundo
+  news_use: none
 - id: xataka
   name: Xataka
   country: ES
@@ -338,6 +346,7 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.weblogssl.com/xataka2
   category: tecnologia
+  news_use: extract
 - id: espinof
   name: Espinof
   country: ES
@@ -350,6 +359,7 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.weblogssl.com/espinof
   category: cine-tv
+  news_use: extract
 - id: cnbc
   name: CNBC
   country: US
@@ -374,6 +384,7 @@ sources:
   access_policy: link_only
   feed_url: https://techcrunch.com/feed/
   category: tecnologia
+  news_use: none
 - id: the-verge
   name: The Verge
   country: US
@@ -386,6 +397,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.theverge.com/rss/index.xml
   category: tecnologia
+  news_use: none
 - id: wired
   name: Wired
   country: US
@@ -410,6 +422,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.statnews.com/feed/
   category: salud
+  news_use: extract
 - id: kff-health
   name: KFF Health News
   country: US
@@ -422,6 +435,7 @@ sources:
   access_policy: link_only
   feed_url: https://kffhealthnews.org/feed/
   category: salud
+  news_use: extract
 - id: variety
   name: Variety
   country: US
@@ -434,6 +448,7 @@ sources:
   access_policy: link_only
   feed_url: https://variety.com/feed/
   category: cine-tv
+  news_use: none
 - id: deadline
   name: Deadline
   country: US
@@ -446,6 +461,7 @@ sources:
   access_policy: link_only
   feed_url: https://deadline.com/feed/
   category: cine-tv
+  news_use: none
 - id: hollywood-reporter
   name: The Hollywood Reporter
   country: US
@@ -458,6 +474,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.hollywoodreporter.com/feed/
   category: cine-tv
+  news_use: none
 - id: adn-radio
   name: ADN Radio Chile
   country: CL
@@ -518,6 +535,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.df.cl/noticias/site/list/port/rss.xml
   category: economia
+  news_use: none
 - id: publimetro-cl
   name: Publimetro Chile
   country: CL
@@ -590,6 +608,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.perfil.com/feed
   category: mundo
+  news_use: extract
 - id: ambito
   name: Ámbito
   country: AR
@@ -602,6 +621,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.ambito.com/rss/pages/home.xml
   category: economia
+  news_use: extract
 - id: agencia-brasil
   name: Agência Brasil
   country: BR
@@ -614,6 +634,7 @@ sources:
   access_policy: link_only
   feed_url: https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml
   category: mundo
+  news_use: none
 - id: folha
   name: Folha de S.Paulo
   country: BR
@@ -674,6 +695,7 @@ sources:
   access_policy: link_only
   feed_url: https://apublica.org/feed/
   category: mundo
+  news_use: extract
 - id: jornada
   name: La Jornada
   country: MX
@@ -722,6 +744,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.eltiempo.com/rss/colombia.xml
   category: mundo
+  news_use: none
 - id: elespectador
   name: El Espectador
   country: CO
@@ -890,6 +913,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.euronews.com/rss
   category: mundo
+  news_use: none
 - id: scmp
   name: South China Morning Post
   country: HK
@@ -902,6 +926,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.scmp.com/rss/91/feed
   category: mundo
+  news_use: none
 - id: japan-times
   name: The Japan Times
   country: JP
@@ -938,6 +963,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml
   category: mundo
+  news_use: none
 - id: times-of-israel
   name: The Times of Israel
   country: IL
@@ -974,6 +1000,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.africanews.com/feed/rss
   category: mundo
+  news_use: none
 - id: politico-eu
   name: Politico Europe
   country: BE
@@ -986,6 +1013,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.politico.eu/feed/
   category: mundo
+  news_use: none
 - id: espn-us
   name: ESPN
   country: US
@@ -1022,6 +1050,7 @@ sources:
   access_policy: link_only
   feed_url: https://e00-marca.uecdn.es/rss/portada.xml
   category: deporte
+  news_use: none
 - id: mundo-deportivo
   name: Mundo Deportivo
   country: ES
@@ -1108,6 +1137,7 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.weblogssl.com/motorpasion
   category: tecnologia
+  news_use: extract
 - id: pisapapeles
   name: Pisapapeles
   country: INT
@@ -1132,6 +1162,7 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.weblogssl.com/applesfera
   category: tecnologia
+  news_use: extract
 - id: sensacine
   name: SensaCine
   country: ES
@@ -1181,6 +1212,7 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.weblogssl.com/genbeta
   category: tecnologia
+  news_use: extract
 - id: tvline
   name: TVLine
   country: US
@@ -1193,6 +1225,7 @@ sources:
   access_policy: link_only
   feed_url: https://tvline.com/feed/
   category: cine-tv
+  news_use: none
 - id: chocale
   name: Chócale
   country: CL
@@ -1241,6 +1274,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.engadget.com/rss.xml
   category: tecnologia
+  news_use: none
 - id: 9to5mac
   name: 9to5Mac
   country: US
@@ -1337,6 +1371,7 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.feedburner.com/ign/all
   category: videojuegos
+  news_use: none
 - id: polygon
   name: Polygon
   country: US
@@ -1361,6 +1396,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.eurogamer.net/feed
   category: videojuegos
+  news_use: none
 - id: pc-gamer
   name: PC Gamer
   country: US
@@ -1397,6 +1433,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.indiewire.com/feed/
   category: cine-tv
+  news_use: none
 - id: collider
   name: Collider
   country: US
@@ -1433,6 +1470,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.carscoops.com/feed/
   category: tecnologia
+  news_use: none
 - id: new-scientist
   name: New Scientist
   country: GB
@@ -1445,6 +1483,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.newscientist.com/feed/home/
   category: salud
+  news_use: none
 - id: sciencedaily
   name: ScienceDaily
   country: US
@@ -1469,6 +1508,7 @@ sources:
   access_policy: link_only
   feed_url: https://fortune.com/feed/
   category: economia
+  news_use: none
 - id: independent-world
   name: The Independent (World)
   country: GB
@@ -1567,6 +1607,7 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.npr.org/1007/rss.xml
   category: salud
+  news_use: none
 - id: quanta
   name: Quanta Magazine
   country: US
@@ -1579,6 +1620,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.quantamagazine.org/feed/
   category: salud
+  news_use: none
 - id: scientific-american
   name: Scientific American
   country: US
@@ -1591,6 +1633,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.scientificamerican.com/platform/syndication/rss/
   category: salud
+  news_use: none
 - id: smithsonian-science
   name: Smithsonian Magazine (Science and Nature)
   country: US
@@ -1629,6 +1672,7 @@ sources:
   access_policy: link_only
   feed_url: https://feeds.npr.org/1128/rss.xml
   category: salud
+  news_use: none
 - id: who-news
   name: World Health Organization
   country: INT
@@ -1653,6 +1697,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.xatakaciencia.com/index.xml
   category: salud
+  news_use: extract
 - id: muy-interesante
   name: Muy Interesante
   country: ES
@@ -1665,6 +1710,7 @@ sources:
   access_policy: link_only
   feed_url: https://www.muyinteresante.com/feed
   category: salud
+  news_use: none
 - id: el-pais-ciencia
   outlet: elpais
   name: El País (Ciencia)

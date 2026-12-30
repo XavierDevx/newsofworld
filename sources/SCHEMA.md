@@ -16,6 +16,6 @@ File: `sources/sources.yaml`, list `sources`. Validated in CI by `now.registry.S
 | `reader_hosts` | list of host names | required unless `access_policy` is `link_only`: reader mode only fetches pages on these hosts (or their subdomains), because a feed can link to sites whose terms nobody reviewed |
 | `license_url` | URL | required if `access_policy` is `reader_licensed` |
 | `category` | chile, mundo, tecnologia, salud, deporte, cine-tv, videojuegos, economia | filter of the news list, by the feed's own subject: a general Chilean outlet is chile, any other general feed mundo, science goes with salud |
-| `news_use` | extract (default), title, none | what the news list shows, per the terms review |
+| `news_use` | title (default), extract, none | what the news list shows, per the terms review |
 
 Rules: start at `link_only`; move up to `reader_transient` only after reviewing the site's robots.txt and terms; `reader_licensed` only with an open license verified one by one.

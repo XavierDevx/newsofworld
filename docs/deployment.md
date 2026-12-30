@@ -170,15 +170,21 @@ No database and no AI. **It is off until the variable `NOW_PUBLISH` is `true`.**
 
 Steps to turn it on:
 
-1. Read the feed terms review (`docs/reviews/feed-terms-review.md`) and apply its verdicts (`news_use`).
+1. Decide the two open points of the feed terms review (`docs/reviews/feed-terms-review.md`; its verdicts are
+   already in `sources.yaml`):
+   - Most `title` verdicts are low confidence: nothing conclusive was read, which is not a permission. The list
+     at the end of the review says what to read first.
+   - Its `extract` verdicts carry conditions the screen does not meet yet: it names the outlet and links, but
+     it does not name or link the Creative Commons licence, does not credit the author, and cuts the extract
+     at 300 characters (a change, under a NoDerivatives licence). Either meet them or set those feeds to `title`.
 2. Set the variable `NOW_PUBLISH=true`. The secrets `CLOUDFLARE_DEPLOY_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
    of the `production` environment are the ones the Worker deploy already uses.
 3. Run *Actions > publish > Run workflow* with `first_run`. The log of the deploy step prints the address.
 4. Set the variable `NOW_SITE_URL` to it. Scheduled runs read the previous news files from there, and
    publish nothing if they cannot.
 
-Until the terms review sets `news_use: extract` on a source in `sources.yaml`, the job publishes its titles
-and links only.
+A feed with `news_use: extract` in `sources.yaml` is published with its extract, one with `none` is not
+listed, and any other gets title and link only.
 
 **To take the site down:** setting `NOW_PUBLISH` to anything else only stops new runs; what is published stays.
 Delete the Worker `now-site` in the Cloudflare dashboard. The browser drops items older than seven days and says

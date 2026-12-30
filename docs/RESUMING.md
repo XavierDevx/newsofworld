@@ -28,6 +28,8 @@ Nothing was deleted. Read this first, then `docs/HANDOFF.md`.
    nearly everything: all the data will be more than 8 days old.
 2. Rethink cost first. The limit that broke was Neon's 5 GB of transfer per month; storage (1 GiB) was next.
 3. Re-enable the workflows (Actions tab) and recreate the cron and tokens.
+4. Settle the feed terms on the database path: it does not read `news_use`, so the worker would store, and the
+   API and D1 would serve, titles and extracts of the outlets the review marks `none`.
 
 ## The new front end
 

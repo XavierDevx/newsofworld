@@ -124,4 +124,11 @@ Added to the same branch: audit finding #4 (story pages kept 7 days in D1) and t
 
 ## 2026-12-30: entry screen and context dossiers
 
-See `docs/reviews/entry-screen-review.md`. Publishing stays off until the feed terms review.
+See `docs/reviews/entry-screen-review.md`. Publishing stays off.
+
+Feed terms review done and applied (2026-12-30): of 138 feeds, 33 `none`, 13 `extract`, 92 `title`; a test keeps
+the registry equal to the review's table. Open before publishing (`docs/deployment.md`): 91 of the 92 `title` feeds are
+low confidence (a default, not a permission), and the screen does not yet meet the `extract` licence conditions.
+
+Open before the worker, API or D1 publishing is turned on (risk review, 2026-12-30): the database path ignores
+`news_use`, so it would store and serve titles and extracts of `none` outlets.

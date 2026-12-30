@@ -1,11 +1,11 @@
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 from urllib.parse import urlsplit
 
 import pytest
 from pydantic import ValidationError
 
-from now.registry import SourceEntry, load_registry
+from now.registry import NewsUse, SourceEntry, load_registry
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -123,3 +123,15 @@ def test_no_extract_is_published_until_the_terms_were_read() -> None:
     assert SourceEntry(**entry()).news_use == "title"
     with pytest.raises(ValidationError):
         SourceEntry(**entry(news_use="everything"))
+
+
+def test_news_use_is_the_verdict_of_the_terms_review() -> None:
+    """A verdict changed in one place only would publish against the review."""
+    verdicts = {}
+    for line in (ROOT / "docs/reviews/feed-terms-review.md").read_text("utf-8").splitlines():
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if line.startswith("|") and len(cells) == 6 and cells[4].strip("`") in get_args(NewsUse):
+            for source_id in cells[1].split(","):
+                verdicts[source_id.strip()] = cells[4].strip("`")
+    entries = load_registry(ROOT / "sources" / "sources.yaml")
+    assert {e.id: e.news_use for e in entries} == verdicts

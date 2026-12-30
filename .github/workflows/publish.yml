@@ -3,8 +3,8 @@ name: publish
 # to Cloudflare (design docs/superpowers/specs/2026-12-29-now-entry-screen-design.md). No database,
 # no AI. It keeps nothing: no artifact, no cache, and the log names feeds and counts only.
 #
-# OFF until the repository variable NOW_PUBLISH is `true`. Before that: the feed terms review
-# (docs/reviews/feed-terms-review.md). Variable NOW_SITE_URL: the site's own address, from which
+# OFF until the repository variable NOW_PUBLISH is `true`. Before that: the open points in
+# docs/deployment.md (feed terms). Variable NOW_SITE_URL: the site's own address, from which
 # the previous news files are read; run once by hand with `first_run` to learn it.
 # Secrets (environment `production`): CLOUDFLARE_DEPLOY_TOKEN, CLOUDFLARE_ACCOUNT_ID.
 on:

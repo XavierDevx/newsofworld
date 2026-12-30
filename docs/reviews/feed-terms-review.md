@@ -20,9 +20,10 @@
 - Licences cover what the publisher owns. Agency or partner text inside a feed may not be covered.
 - This is not legal advice. It does not decide whether quotation or linking exceptions would allow more in any country.
 
-## Before applying (Task 3)
+## Applying it
 
-- `news_use` defaults to `title` in `backend/now/registry.py` (the plan's text says `extract`; the code is stricter). Every `none` and `extract` verdict below must be written into the registry: until then the `none` outlets would be listed with their titles.
+- Written into `sources/sources.yaml` on 2026-12-30; a test keeps the registry equal to the table below. `news_use` defaults to `title`.
+- The verdicts reach the static news list only. The database path (worker, API, publish to D1) does not read `news_use`.
 - Conditions for every `extract`: name the outlet, link to the original, show the feed's text unaltered, keep the site free of commerce and advertising. Extra conditions:
   - **CC licences** (Agência Pública BY-ND, The Conversation BY-ND, KFF Health News BY-NC-ND, Global Voices BY 3.0, Webedia sites non-commercial with attribution): name and link the licence, credit the author where the feed gives one, do not rewrite or translate. Cutting an extract short may count as a change under ND.
   - **Perfil, Ámbito:** permission comes from the RSS page; further conditions there were not captured. Do not suggest any relationship with Perfil.

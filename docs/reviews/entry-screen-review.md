@@ -4,8 +4,9 @@ Review by Opus of `9ab5fa1..8f468a8` (also the risk review of the ingestion chan
 Important, 10 Minor. Fixed in `3364afd`, except the accepted limits below. CI on that commit: backend,
 frontend, cloudflare, api-image and secrets passed; `Workers Builds: newsofworld` fails, as on `main`.
 
-**Still open:** Task 2 of the plan, the feed terms review (`docs/reviews/feed-terms-review.md` does not
-exist). Publishing stays off until then.
+**Terms review done** (2026-12-30, `docs/reviews/feed-terms-review.md`) and applied to the registry: 33
+feeds `none`, 13 `extract`, the rest `title`. Publishing stays off: see the open points in
+`docs/deployment.md` before turning it on.
 
 ## Accepted limits
 
