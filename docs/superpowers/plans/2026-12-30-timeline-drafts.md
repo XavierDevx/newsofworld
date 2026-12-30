@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+Approved by Javier on 2026-12-30. Execution: native (one session, final review by Opus), after PR 1 is merged.
+
 **Goal:** A daily job that leaves, in a private repository, draft context dossiers for the most covered affairs, for Javier to review.
 
 **Architecture:** One command, `python -m now.drafts`: read the feeds, group them with the v1 clustering, find the Wikipedia article about each affair, let a model pick among its dated and referenced sentences, and write a dossier in the existing format plus a Markdown sheet for review. Code owns every date and link; the model only chooses ids and writes lines.
