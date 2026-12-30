@@ -1,6 +1,6 @@
 # NOW: timeline drafts proposed by the system (design)
 
-Date: 2026-12-30 · Status: **draft, not approved** · Builds on `2026-12-29-now-context-design.md` and
+Date: 2026-12-30 · Status: **approved by Javier on 2026-12-30** · Builds on `2026-12-29-now-context-design.md` and
 `docs/tasks/task-45-timeline-from-wikipedia.md` (measurements).
 
 **It changes a decision of 2026-12-29.** That design chose "on request, Javier reviews" (A) and left assisted
@@ -95,9 +95,9 @@ milestone each). Otherwise the job is turned off and the finding recorded.
 - Milestone selection: one run, 4 good of 6, omitted a key one, and not with the product's model.
 - How many groups qualify with `none` feeds out: the 62 groups of measurement 1 used all 138.
 
-## 10. Open for Javier
+## 10. Decided with the approval
 
 - **Licence.** Lines written from Wikipedia may be a derivative of CC BY-SA text, and the repository's
-  documentation licence (CC BY-NC-SA) cannot cover that. Proposal: dossiers under CC BY-SA 4.0 with
+  documentation licence (CC BY-NC-SA) cannot cover that. Dossiers are published under CC BY-SA 4.0 with
   attribution. Not legal advice.
-- The numbers: 3 outlets (Chile 2), 2 drafts a week, the condition in section 8.
+- The numbers: 3 outlets (Chile 2), 2 drafts a week, at most 4 waiting, the condition in section 8.

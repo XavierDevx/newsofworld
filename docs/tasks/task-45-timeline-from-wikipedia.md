@@ -1,6 +1,6 @@
 # Task 45: timeline under a story from Wikipedia, with related news
 
-State: **measured, not designed, nothing built** (2026-12-30). This is a record of the request, the
+State: **measured and designed, nothing built** (2026-12-30). This is a record of the request, the
 measurements and the one decision taken. A design and a plan are still to be approved.
 
 ## Request (Javier, literal)
@@ -21,7 +21,7 @@ The timeline is a **draft that Javier reviews before it is published**. Nothing 
 automatically. This matches option A of the context design
 (`docs/superpowers/specs/2026-12-29-now-context-design.md`).
 
-## Design (2026-12-30, not approved)
+## Design (approved 2026-12-30; no plan yet)
 
 Javier chose "El sistema propone" and "Con modelo". The design is
 `docs/superpowers/specs/2026-12-30-now-timeline-drafts-design.md`.
