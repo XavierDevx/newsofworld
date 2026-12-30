@@ -46,7 +46,7 @@ what happened and one line saying how it came before the event; in English and S
 under 200 characters, plain text, no links. Do not say it caused anything unless the candidate
 says so. Give its id and its date exactly as listed.
 
-Also write a short title for the affair and one line saying what happened today, from the
+Also write a title for the affair, under 80 characters, and one line saying what happened today, from the
 headlines, in both languages. For every candidate you do not choose, write a few words in Spanish
 saying what it is.
 
