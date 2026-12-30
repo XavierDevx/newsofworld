@@ -107,7 +107,7 @@ def _api(
         found = json.loads(body)
     except Refused:
         raise
-    except Exception as exc:  # noqa: BLE001 - network, size limit or not JSON: the type only
+    except Exception as exc:  # network, size limit or not JSON: the message carries the type only
         raise Refused(f"{lang}.wikipedia.org: {type(exc).__name__}") from exc
     if not isinstance(found, dict):
         raise Refused(f"{lang}.wikipedia.org: unexpected answer")
