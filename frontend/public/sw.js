@@ -71,7 +71,8 @@ self.addEventListener("fetch", (event) => {
         (hit) =>
           hit ||
           fetch(request).then((response) => {
-            if (cacheable(response)) {
+            // a missing file is answered with the app's page: stored under a script's name it would stay
+            if (cacheable(response) && !isPage(response)) {
               const copy = response.clone();
               event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)));
             }

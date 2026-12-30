@@ -11,7 +11,10 @@ Nothing was deleted. Read this first, then `docs/HANDOFF.md`.
 - **Cloudflare:** Worker `https://now-api.newsofworld.workers.dev` is deployed; D1 `now-snapshots` is empty.
   The only publish attempt failed (`PublishError`, probably the D1 token; not confirmed).
 - **Netlify:** the front end is still up, pointing `/api` at Fly. No news is shown.
-- **Never built:** the context graph and "how we got here" (phase 2), which was the point of the project.
+- **Never built at the pause:** the context graph and "how we got here", which was the point of the project.
+  Since then a first version of context pages was built from reviewed JSON files, with no API or database
+  (`docs/superpowers/plans/2026-12-29-context-mode.md`). It publishes nothing until a person has opened every
+  link and a licence is chosen. It does not need anything above to be turned back on.
 
 ## Outside the repository (Javier)
 
@@ -25,6 +28,15 @@ Nothing was deleted. Read this first, then `docs/HANDOFF.md`.
    nearly everything: all the data will be more than 8 days old.
 2. Rethink cost first. The limit that broke was Neon's 5 GB of transfer per month; storage (1 GiB) was next.
 3. Re-enable the workflows (Actions tab) and recreate the cron and tokens.
+4. Settle the feed terms on the database path: it does not read `news_use`, so the worker would store, and the
+   API and D1 would serve, titles and extracts of the outlets the review marks `none`.
+
+## The new front end
+
+The site no longer uses the API: it is one screen fed by static files, and its job is off (see "The static
+site" in `docs/deployment.md`). Netlify rebuilds from `main` without news files, so after a merge that site
+shows no news: decide whether to turn it off first. The `Workers Builds: newsofworld` check was already
+failing on `main`.
 
 ## Unmerged work
 

@@ -161,3 +161,44 @@ Run by Javier on the real services; the outputs were read, not assumed.
 
 If the worker cron is paused on purpose, disable this workflow too.
 
+
+## The static site (entry screen design, 2026-12-29)
+
+`.github/workflows/publish.yml` reads the feeds every two hours, builds the site with the news and dossier
+files and deploys `frontend/dist` as Cloudflare static assets (`frontend/wrangler.toml`, name `now-site`).
+No database and no AI. **It is off until the variable `NOW_PUBLISH` is `true`.**
+
+Steps to turn it on:
+
+1. Decide the open point of the feed terms review (`docs/reviews/feed-terms-review.md`; its verdicts are
+   already in `sources.yaml`):
+   - Most `title` verdicts are low confidence: nothing conclusive was read, which is not a permission. The list
+     at the end of the review says what to read first.
+
+   No feed publishes an extract (decided 2026-12-30). Before setting one to `extract`, meet the conditions in
+   the review: name and link the licence, credit the author, and do not cut the text under a NoDerivatives
+   licence.
+2. Set the variable `NOW_PUBLISH=true`. The secrets `CLOUDFLARE_DEPLOY_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+   of the `production` environment are the ones the Worker deploy already uses.
+3. Run *Actions > publish > Run workflow* with `first_run`. The log of the deploy step prints the address.
+4. Set the variable `NOW_SITE_URL` to it. Scheduled runs read the previous news files from there, and
+   publish nothing if they cannot.
+
+A feed with `news_use: extract` in `sources.yaml` is published with its extract, one with `none` is not
+listed, and any other gets title and link only.
+
+**To take the site down:** setting `NOW_PUBLISH` to anything else only stops new runs; what is published stays.
+Delete the Worker `now-site` in the Cloudflare dashboard. The browser drops items older than seven days and says
+when the list has not been updated, but the files themselves stay readable until then.
+
+**Adding a category** needs nothing: the next run finds it missing from the last publication and starts it empty.
+
+Cloudflare limits, **taken from web search results on 2026-12-29, not read on the pages** (the sandbox
+cannot reach developers.cloudflare.com): 20,000 static files per version on Free, 25 MiB a file, requests
+to static assets free and unlimited. No limit on deploys per day was found; that is not proof there is none,
+so look at the first week of runs. The site is about 36 files and 1 MB before the news files.
+Checked locally with `wrangler dev`: `_headers` is applied and unknown paths get the app with status 200
+(which is why every reader of a JSON file checks its content type).
+
+A failed run mails as any scheduled workflow does. A feed that fails is listed on the Sources page and does
+not fail the run, unless more than half fail.

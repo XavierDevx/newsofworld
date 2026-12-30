@@ -14,7 +14,7 @@
   --no-source: #7f5200;
   --error: #9a3a32;
 
-  --font-read: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
+  --font-read: "Newsreader Variable", "Newsreader", Georgia, serif;
   --font-ui: "Segoe UI Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   --s-1: 0.8125rem;
@@ -176,99 +176,11 @@ a:hover {
   display: none; /* the phone header shows the mark alone */
 }
 
-.nav {
-  display: flex;
-  gap: 0.25rem;
-  margin-left: auto;
-}
-
-.nav a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 0.625rem;
-  color: var(--text-2);
-  text-decoration: none;
-  border-radius: var(--radius-control);
-}
-
-.nav a:hover {
-  background: var(--sunken);
-  color: var(--text);
-}
-
-.nav a[aria-current="page"] {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-/* The view selector and the section row sit together under the page title (DESIGN.md 5.8, 5.13). */
-.filters > * + * {
-  margin-top: 0.75rem;
-}
-
-/* View selector: Today / Latest / Week as one segmented control of links. */
-.views ul {
-  display: flex;
-  width: 100%;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  overflow: hidden;
-}
-
-.views li {
-  flex: 1 1 0;
-}
-
-.views li + li {
-  border-left: 1px solid var(--border);
-}
-
-.views a {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 1rem;
-  color: var(--text-2);
-  text-decoration: none;
-}
-
-.views a:hover {
-  background: var(--sunken);
-  color: var(--text);
-}
-
-.views a:focus-visible {
-  outline-offset: -3px; /* inside the box: the control clips its own corners */
-}
-
-.views a[aria-current="page"] {
-  background: var(--sunken);
-  color: var(--accent);
-  font-weight: 600;
-}
-
-@media (min-width: 36rem) {
-  .views ul {
-    display: inline-flex;
-    width: auto;
-  }
-
-  .views li {
-    flex: none;
-    min-width: 6rem;
-  }
-}
-
-/* Section filter of the list pages: links in a row, the current one like the current tab. */
+/* Category filters (DESIGN.md 5.8): small capitals like the kicker over a headline, the current one underlined. */
 .sections ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: 0 1.25rem;
   list-style: none;
   margin: 0 0 1.25rem;
   padding: 0;
@@ -277,23 +189,25 @@ a:hover {
 .sections a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 44px;
   min-height: 44px;
-  padding: 0 0.75rem;
   color: var(--text-2);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   text-decoration: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
 }
 
 .sections a:hover {
-  background: var(--sunken);
   color: var(--text);
+  text-decoration: underline;
 }
 
 .sections a[aria-current="page"] {
-  color: var(--accent);
+  color: var(--text);
   font-weight: 600;
-  border-color: var(--accent);
+  box-shadow: inset 0 -2px var(--text);
 }
 
 /* Below the wide layout the row is one scrollable line, never two (DESIGN.md 5.8): the chips keep
@@ -378,18 +292,9 @@ a:hover {
   margin-top: 0.5rem;
 }
 
-/* the story header and its claims are one block: same flow inside as the page has */
-.story-top > * + * {
-  margin-top: 1.5rem;
-}
-
 /* spacing helpers: styles live in this sheet, not inline, so the CSP can stay strict about style-src */
 .gap-above {
   margin-top: 1rem;
-}
-
-.gap-small {
-  margin-top: 0.5rem;
 }
 
 .actions {
@@ -401,9 +306,6 @@ a:hover {
 
 /* titles are cut by the line only, never inside a word ("fictio-nal"); so is the header line that explains "distinct"; running text keeps its hyphens */
 .page-title,
-.item h2,
-.item h3,
-.facts,
 .state {
   hyphens: manual;
 }
@@ -420,114 +322,9 @@ a:hover {
   margin-top: 0.5rem;
 }
 
-.read {
-  font-family: var(--font-read);
-  font-size: var(--s1);
-  line-height: 1.65;
-}
-
 .meta {
   font-size: var(--s-1);
   color: var(--text-3);
-}
-
-/* Lists: one item, one target, separated by a hairline (no cards). */
-.items > li + li {
-  border-top: 1px solid var(--border);
-}
-
-.item {
-  display: block;
-  padding: 1.25rem 0.75rem;
-  margin: 0 -0.75rem;
-  color: inherit;
-  text-decoration: none;
-  border-radius: var(--radius-panel);
-  transition: background-color 120ms var(--ease);
-}
-
-.item:hover,
-.item:active {
-  background: var(--sunken);
-  color: inherit;
-}
-
-/* text-3 is under 4.5:1 on the pressed tone, so the pressed row steps up to text-2 */
-.item:hover .meta,
-.item:active .meta {
-  color: var(--text-2);
-}
-
-.item h2,
-.item h3 {
-  /* h3 is the title level under a section heading (Home): the same serif as the Digest's h2 */
-  font-family: var(--font-read);
-  font-size: var(--s2);
-  line-height: 1.3;
-  font-weight: 600;
-}
-
-.item .lead {
-  color: var(--text-2);
-  margin-top: 0.5rem;
-  font-family: var(--font-read);
-  font-size: var(--s0);
-  line-height: 1.6;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.item .outlets {
-  margin-top: 0.5rem;
-  font-size: var(--s-1);
-  color: var(--text-2);
-}
-
-.item .outlets + .meta {
-  margin-top: 0.125rem;
-}
-
-.item .meta {
-  margin-top: 0.5rem;
-}
-
-/* The coverage timeline of the story page in one line, for a row (DESIGN.md 5.1): decoration. */
-.mini {
-  display: block;
-  position: relative;
-  height: 0.75rem;
-  width: min(100%, 14rem);
-  margin: 0.5rem 0.25rem 0;
-}
-
-.mini::before {
-  content: "";
-  position: absolute;
-  inset: 50% 0 auto;
-  border-top: 1px solid var(--border-strong);
-}
-
-.mini .dot {
-  position: absolute;
-  top: 50%;
-  left: calc(var(--at) * 1%);
-  width: 0.5rem;
-  height: 0.5rem;
-  margin: -0.25rem 0 0 -0.25rem;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.mini .dot.wire {
-  background: var(--base); /* a row sits on the page tone, not on a raised surface */
-  border: 1.5px solid var(--accent);
-}
-
-.item:hover .mini .dot.wire,
-.item:active .mini .dot.wire {
-  background: var(--sunken);
 }
 
 .end {
@@ -537,93 +334,10 @@ a:hover {
   padding-top: 1rem;
 }
 
-/* Claims and their source markers: the one distinctive element. */
-.claims > * + * {
-  margin-top: 1rem;
-}
-
-/* a claim's last word and its markers: one unit for the line breaker */
-.keep {
-  white-space: nowrap;
-}
-
-.marker {
-  font-family: var(--font-ui);
-  font-size: var(--s-1);
-  font-weight: 600;
-  display: inline-block;
-  min-width: 1.75rem; /* 28 px wide, about a line tall: above WCAG 2.2 AA (24 px), without growing the line */
-  padding: 0.3rem 0.25rem;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.no-source {
-  color: var(--no-source);
-  font-family: var(--font-ui);
-  font-size: var(--s-1);
-  text-decoration: underline dashed;
-  text-underline-offset: 0.25em;
-  margin-left: 0.5rem;
-  white-space: nowrap;
-}
-
-.panel {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
-  padding: 1rem 1.25rem;
-}
-
-.panel h2,
 .section h2 {
   font-size: var(--s0);
   font-weight: 600;
   margin-bottom: 0.75rem;
-}
-
-.sources.plain > li {
-  grid-template-columns: 1fr;
-}
-
-.sources > li {
-  display: grid;
-  grid-template-columns: 1.75rem 1fr;
-  gap: 0.5rem;
-  padding: 0.5rem 0;
-}
-
-.sources .n {
-  color: var(--text-3);
-  font-weight: 600;
-}
-
-.sources > li > span:last-child {
-  min-width: 0;
-}
-
-.sources .outlet {
-  display: block;
-  color: var(--text-2);
-  font-size: var(--s-1);
-}
-
-.sources .outlet a,
-.sources .read-here {
-  display: inline-block;
-  padding: 0.25rem 0; /* links in a list are 24 px tall or more */
-}
-
-.sources .headline {
-  display: block;
-  padding: 0.125rem 0;
-  font-family: var(--font-read);
-  font-size: var(--s0);
-  line-height: 1.5;
-}
-
-.sources .read-here {
-  font-size: var(--s-1);
 }
 
 .profile + .profile {
@@ -653,8 +367,7 @@ a:hover {
   color: var(--text-2);
 }
 
-.state.error,
-.error-title {
+.state.error {
   color: var(--error);
 }
 
@@ -701,10 +414,6 @@ legend {
   accent-color: var(--accent);
 }
 
-.reader-text > * + * {
-  margin-top: 1.25rem;
-}
-
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
@@ -727,13 +436,6 @@ legend {
   }
   .logo svg {
     height: 1.5rem;
-  }
-  .nav {
-    gap: 0;
-  }
-  .nav a {
-    padding: 0 0.25rem;
-    font-size: var(--s-1);
   }
 }
 
@@ -759,21 +461,6 @@ legend {
     max-width: 72rem;
   }
 
-  .page[data-layout="list"] .items {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 3rem;
-  }
-
-  /* a grid has no "next sibling" row: every item closes with its own hairline */
-  .page[data-layout="list"] .items > li + li {
-    border-top: 0;
-  }
-
-  .page[data-layout="list"] .items > li {
-    border-bottom: 1px solid var(--border);
-  }
-
   .page[data-layout="list"] .profiles {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -789,59 +476,214 @@ legend {
   .page[data-layout="list"] .profile + .profile {
     margin-top: 0;
   }
-
-  .page[data-layout="story"] {
-    display: grid;
-    grid-template-columns: minmax(0, 38rem) minmax(16rem, 1fr);
-    column-gap: 3rem;
-    align-items: start;
-    align-content: start; /* a short page (loading, not found) keeps its rows at the top */
-  }
-
-  /* "Back" takes the first row across both columns; the claims and their sources start under it */
-  .page[data-layout="story"] > .back {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    justify-self: start;
-  }
-
-  .page[data-layout="story"] > .story-top {
-    grid-column: 1;
-    grid-row: 2;
-    margin-top: 0;
-  }
-
-  /* the panel runs beside the claims, the timeline and the other coverage: if it only shared the
-     claims' row, a long list of sources would push the timeline down and leave a hole under the claims */
-  .page[data-layout="story"] > .panel {
-    grid-column: 2;
-    grid-row: 2 / span 3;
-    margin-top: 0;
-    position: sticky;
-    top: 5rem;
-    /* a panel with many sources scrolls on its own instead of hiding its lower items */
-    max-height: calc(100vh - 6rem);
-    overflow-y: auto;
-  }
-
-  /* the sections after the claims (coverage timeline, other coverage) stack in the claims column */
-  .page[data-layout="story"] > .section,
-  .page[data-layout="story"] > .not-found {
-    grid-column: 1;
-  }
 }
 
 @media (min-width: 90rem) {
   .header-inner,
   .footer-inner,
+  .page[data-layout="entry"],
   .page[data-layout="list"] {
     max-width: 86rem;
   }
 
-  .page[data-layout="list"] .items,
   .page[data-layout="list"] .profiles {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+/* The entry screen (DESIGN.md 5.20): serif headlines under their section and outlet, two columns on a wide screen. */
+.news > li {
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.news h2 {
+  hyphens: manual;
+  font-family: var(--font-read);
+  font-size: 1.2rem;
+  font-weight: 550;
+  line-height: 1.22;
+}
+
+.news h2 a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.news h2 a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.news-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+  color: var(--text-3);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 0.2rem;
+}
+
+.news-lang {
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+/* the 44 px target reaches into the row's own padding, so the row stays dense */
+.news-more {
+  display: block;
+  min-height: 44px;
+  margin: 0 0 -0.625rem auto;
+  padding: 0 0.5rem;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--s-1);
+  cursor: pointer;
+}
+
+.news-extract {
+  color: var(--text-2);
+  padding-top: 0.25rem;
+}
+
+.news-updated {
+  color: var(--text-3);
+  font-size: var(--s-1);
+}
+
+@media (min-width: 64rem) {
+  .page[data-layout="entry"] .news {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2rem;
+    align-items: start;
+  }
+}
+
+.page[data-layout="entry"] > * + * {
+  margin-top: 0.75rem;
+}
+
+.page[data-layout="entry"] .sections ul {
+  margin-bottom: 0;
+}
+
+.event-strip {
+  padding: 0.5rem 0.875rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.event-strip > * + * {
+  margin-top: 0.375rem;
+}
+
+.event-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+}
+
+.event-head h2 {
+  font-family: var(--font-read);
+  font-size: 1.6rem;
+  font-weight: 550;
+  line-height: 1.15;
+}
+
+.event-head button {
+  margin-left: auto;
+  min-height: 44px;
+}
+
+/* first fact, gaps, last fact on one line: the gap is dashed */
+.event-line {
+  display: flex;
+  align-items: flex-start;
+  font-size: var(--s-1);
+}
+
+.event-line li {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  /* the line is drawn item by item, so a gap is a stretch that is dashed and not a second line */
+  border-top: 2px solid var(--border-strong);
+  padding: 0.375rem 0.375rem 0;
+}
+
+.event-line li:last-child {
+  text-align: right;
+}
+
+.event-line li.event-gap {
+  border-top-style: dashed;
+  color: var(--text-3);
+  text-align: center;
+}
+
+/* a phone keeps the two dates; the dashed stretch says there is a gap, and a screen reader reads it */
+@media (max-width: 36rem) {
+  .event-line span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .event-gap {
+    min-height: 1rem;
+  }
+}
+
+.search-box {
+  flex: 1 1 4rem;
+  min-width: 0;
+  max-width: 20rem;
+  min-height: 44px;
+  padding: 0 0.625rem;
+  background: var(--sunken);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  font: inherit;
+}
+
+/* the header: logo, search, language, theme, settings; no page names */
+.header-actions {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.lang-button,
+.settings-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lang-button:hover,
+.settings-link:hover {
+  background: var(--sunken);
+  color: var(--text);
 }
 
 .visually-hidden {
@@ -882,17 +724,8 @@ legend {
   text-overflow: ellipsis;
 }
 
-/* in the header the city gives way first (from 64 rem, where there is room for seven rem of it in both languages) */
-.at-header .city {
-  max-width: 7rem;
-}
-
 .weather .range {
   font-variant-numeric: tabular-nums;
-}
-
-.weather-strip {
-  display: none;
 }
 
 .weather-settings > * + * {
@@ -942,28 +775,6 @@ legend {
   background: var(--sunken);
 }
 
-/* the header holds the weather from 64 rem: below that the header is the width of the reading column
-   (36 rem), where the logo, the links, a city and the theme button do not fit one row */
-@media (max-width: 63.99rem) {
-  .at-header {
-    display: none;
-  }
-
-  /* the strip lines up with the page column under it: its icon where the text starts */
-  .weather-strip {
-    display: block;
-    max-width: 36rem;
-    width: 100%;
-    margin: 0 auto;
-    padding: 0 1rem;
-  }
-
-  .weather-strip .weather {
-    margin-left: -0.625rem;
-  }
-
-}
-
 /* Theme button: an icon at the end of the header, quiet until hovered. */
 .theme-button {
   display: inline-flex;
@@ -1004,10 +815,7 @@ legend {
 }
 
 /* A link on a line of its own is 24 px tall or more (WCAG 2.5.8). */
-.licenses a,
-.timeline .who a,
-.home-stories > p a,
-.home-sources > p a {
+.licenses a {
   display: inline-block;
   padding: 0.25rem 0;
 }
@@ -1079,73 +887,6 @@ legend {
   background: var(--sunken);
   color: var(--text);
   border-color: var(--text-2);
-}
-
-/* Coverage timeline (DESIGN.md 5.12): a row per outlet on one time axis; dots are decoration. */
-.timeline > * + * {
-  margin-top: 0.5rem;
-}
-
-.timeline .rows {
-  margin-top: 0.75rem;
-}
-
-.timeline .rows > li,
-.timeline .axis {
-  display: grid;
-  grid-template-columns: minmax(6.5rem, 11rem) minmax(0, 1fr);
-  gap: 0.75rem;
-  align-items: center;
-}
-
-.timeline .rows > li {
-  padding: 0.375rem 0;
-}
-
-.timeline .who {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  font-size: var(--s-1);
-}
-
-.timeline .when {
-  color: var(--text-3);
-}
-
-.timeline .track {
-  position: relative;
-  height: 1.25rem;
-  margin: 0 0.4rem;
-}
-
-.timeline .track::before {
-  content: "";
-  position: absolute;
-  inset: 50% 0 auto;
-  border-top: 1px solid var(--border-strong);
-}
-
-.timeline .dot {
-  position: absolute;
-  top: 50%;
-  left: calc(var(--at) * 1%);
-  width: 0.625rem;
-  height: 0.625rem;
-  margin: -0.3125rem 0 0 -0.3125rem;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.timeline .dot.wire {
-  background: var(--base);
-  border: 2px solid var(--accent);
-}
-
-.timeline .ends {
-  display: flex;
-  justify-content: space-between;
-  margin: 0 0.4rem; /* the labels start and end where the track does */
 }
 
 /* Loading (DESIGN.md 5.15): the line of the logo drawn, then the dot. The same markup is the splash
@@ -1240,23 +981,6 @@ legend {
   }
 }
 
-/* Home (DESIGN.md 5.14) */
-.home-title {
-  font-family: var(--font-read);
-  font-size: var(--s3);
-  line-height: 1.15;
-  font-weight: 600;
-}
-
-.manifesto {
-  hyphens: manual; /* large serif lines on a phone read badly cut in the middle of a word */
-  text-wrap: pretty;
-}
-
-.manifesto > * + * {
-  margin-top: 1rem;
-}
-
 .button.primary {
   display: inline-flex;
   align-items: center;
@@ -1273,35 +997,331 @@ legend {
   color: var(--base);
 }
 
-.home-stories > * + *,
-.home-sources > * + *,
-.home-sources .countries {
-  margin-top: 0.75rem;
-}
-
-.countries {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  color: var(--text-2);
-}
-
-.countries .count {
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-}
-
-@media (min-width: 36rem) {
-  .home-title {
-    font-size: 2.5rem;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .splash-slow {
     animation: reveal 0s 15s forwards !important;
   }
+}
+
+/* Context pages (DESIGN.md 5.19). */
+.context-top > * + *,
+.context-detail > * + *,
+.context-positions > li + li {
+  margin-top: 0.5rem;
+}
+
+.context-outlet {
+  color: var(--text-3);
+  font-size: var(--s-1);
+}
+
+.context-draft {
+  color: var(--no-source);
+  font-size: var(--s-1);
+}
+
+.context-heading {
+  font-size: var(--s0);
+  margin-bottom: 0.5rem;
+}
+
+.context-list li {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.context-list a {
+  font-family: var(--font-read);
+  font-size: var(--s2);
+}
+
+.context-fact {
+  font-family: var(--font-read);
+  font-size: var(--s2);
+  line-height: 1.4;
+}
+
+.context-detail {
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  padding: 1.25rem;
+}
+
+.context-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.context-news a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.375rem 0;
+}
+
+.context-headline {
+  font-family: var(--font-read);
+  font-size: var(--s1);
+}
+
+.timeline {
+  overflow-x: auto;
+  padding: 0.25rem 0;
+}
+
+.timeline ol {
+  display: flex;
+  hyphens: manual;
+}
+
+.timeline li {
+  flex: 1 0 9rem;
+  display: flex;
+}
+
+.timeline button,
+.timeline-gap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0.375rem;
+  text-align: center;
+}
+
+.timeline button {
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.timeline button[aria-pressed="true"] {
+  background: var(--sunken);
+}
+
+.timeline button:focus-visible {
+  outline-offset: -3px;
+}
+
+.timeline-date {
+  min-height: 2.9em; /* room for two lines, so every mark sits on the same line */
+  color: var(--text-2);
+  font-size: var(--s-1);
+}
+
+/* the line is drawn by each mark's two halves; a gap is dashed and hollow, not only another colour */
+.timeline-mark {
+  position: relative;
+  align-self: stretch;
+  height: 1rem;
+  margin: 0 -0.375rem;
+}
+
+.timeline-mark::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 2px solid var(--border-strong);
+}
+
+.timeline-mark::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.875rem;
+  height: 0.875rem;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--surface);
+}
+
+.timeline button[aria-pressed="true"] .timeline-mark::after {
+  background: var(--accent);
+}
+
+.timeline-now .timeline-mark::after {
+  width: 1.125rem;
+  height: 1.125rem;
+  border-color: var(--text);
+}
+
+.timeline li:first-child .timeline-mark::before {
+  left: 50%;
+}
+
+.timeline li:last-child .timeline-mark::before {
+  right: 50%;
+}
+
+.timeline-gap {
+  color: var(--text-2);
+}
+
+.timeline-gap .timeline-mark::before {
+  border-top-style: dashed; /* the line has a top edge only: the shorthand would give it four */
+}
+
+.timeline-gap .timeline-mark::after {
+  border-style: dashed;
+}
+
+.timeline-gap .timeline-mark::after {
+  border-color: var(--border-strong);
+  background: var(--base);
+}
+
+@media (min-width: 64rem) {
+  .context-columns {
+    grid-template-columns: minmax(0, 38rem) minmax(16rem, 1fr);
+    column-gap: 3rem;
+  }
+}
+
+.context-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+/* The actions of the event block and of a context page (DESIGN.md 5.20): text in the reading serif, no box. */
+.event-head button,
+.context-views button,
+.event-head button:hover,
+.context-views button:hover {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-family: var(--font-read);
+  font-size: var(--s1);
+  font-style: italic;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.event-head button:hover,
+.context-views button:hover {
+  color: var(--accent-hover);
+  text-decoration-thickness: 2px;
+}
+
+.context-views button[aria-pressed="true"] {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration-thickness: 2px;
+}
+
+.graph {
+  overflow-x: auto;
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+}
+
+.graph svg {
+  display: block;
+  margin: 0 auto;
+}
+
+.graph-edge {
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+.graph-edge-other {
+  stroke-dasharray: 5 5;
+}
+
+.graph-box {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  overflow: hidden;
+  text-align: center;
+  /* pixels on purpose: the drawing has a fixed size and zooms as a whole; the panel follows the font */
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.graph-centre {
+  background: var(--text);
+  color: var(--base);
+  border-radius: var(--radius-panel);
+}
+
+.graph-concept {
+  min-height: 0;
+  padding: 0 6px;
+  border: 2px solid var(--accent);
+  border-radius: 30px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.graph-concept[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--base);
+}
+
+.graph-concept:focus-visible {
+  outline-offset: -5px;
+  outline-color: var(--text);
+}
+
+.graph-other {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--base);
+  color: var(--text-2);
+}
+
+.graph-link {
+  display: inline-block;
+  margin-right: 0.75rem;
+}
+
+/* the drawing needs 720 px: the panel goes beside it only when both fit */
+@media (min-width: 64rem) {
+  .graph-columns {
+    grid-template-columns: minmax(0, 45rem) minmax(14rem, 1fr);
+    column-gap: 2rem;
+  }
+}
+
+.context-unconfirmed ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+
+.context-unconfirmed li + li {
+  margin-top: 0.375rem;
+}
+
+/* a fact named inside a sentence: a link in looks, a button in what it does */
+button.context-target {
+  display: inline;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
 }

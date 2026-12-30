@@ -63,11 +63,17 @@ function worker(network: (url: string) => Promise<Response>) {
 describe("service worker caching", () => {
   it("keeps a good built file and serves it from the cache afterwards", async () => {
     let calls = 0;
-    const sw = worker(async () => (calls++, reply(200)));
+    const sw = worker(async () => (calls++, reply(200, "basic", "body", "text/javascript")));
     await sw.fetch("/assets/app-abc.js");
     expect(sw.stored.has("https://app.example/assets/app-abc.js")).toBe(true);
     await sw.fetch("/assets/app-abc.js");
     expect(calls).toBe(1);
+  });
+
+  it("never stores the app's page under a built file's name", async () => {
+    const sw = worker(async () => reply(200));
+    await sw.fetch("/assets/app-gone.js");
+    expect(sw.stored.size).toBe(0);
   });
 
   it("never stores an error response for a built file (a 503 during a rollout must not stick)", async () => {

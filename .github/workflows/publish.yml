@@ -1,0 +1,73 @@
+name: publish
+# Reads the feeds, builds the site with the news and dossier files, and deploys it as static assets
+# to Cloudflare (design docs/superpowers/specs/2026-12-29-now-entry-screen-design.md). No database,
+# no AI. It keeps nothing: no artifact, no cache, and the log names feeds and counts only.
+#
+# OFF until the repository variable NOW_PUBLISH is `true`. Before that: the open points in
+# docs/deployment.md (feed terms). Variable NOW_SITE_URL: the site's own address, from which
+# the previous news files are read; run once by hand with `first_run` to learn it.
+# Secrets (environment `production`): CLOUDFLARE_DEPLOY_TOKEN, CLOUDFLARE_ACCOUNT_ID.
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      first_run:
+        description: "nothing is published yet: do not read the previous news files"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+env:
+  WRANGLER_SEND_METRICS: "false"
+concurrency:
+  group: publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: ${{ vars.NOW_PUBLISH == 'true' && github.ref == 'refs/heads/main' && !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "22"
+      - name: Install from the hashed lock
+        run: |
+          pip install --require-hashes --no-deps -r backend/requirements-worker.txt
+          pip install --no-deps -e backend
+      - name: Export the dossiers that are publishable
+        working-directory: backend
+        run: python -m now.context_export ../context/dossiers ../frontend/public/context
+      - name: Read the feeds, merged with what is published
+        working-directory: backend
+        env:
+          FIRST_RUN: ${{ inputs.first_run }}
+          SITE_URL: ${{ vars.NOW_SITE_URL }}
+        run: |
+          if [ "$FIRST_RUN" = "true" ]; then
+            python -m now.newsfeed ../frontend/public --first-run
+          elif [ -n "$SITE_URL" ]; then
+            python -m now.newsfeed ../frontend/public --previous "$SITE_URL"
+          else
+            echo "::error::set the variable NOW_SITE_URL, or run by hand with first_run"
+            exit 1
+          fi
+      - name: Build the site
+        working-directory: frontend
+        run: npm ci && npm run build
+      - name: Install wrangler
+        working-directory: cloudflare
+        run: npm ci --omit=optional
+      - name: Deploy
+        working-directory: frontend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: ../cloudflare/node_modules/.bin/wrangler deploy

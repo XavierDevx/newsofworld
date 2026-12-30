@@ -35,6 +35,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://feeds.bbci.co.uk/news/world/rss.xml
+  category: mundo
 - id: dw-english
   name: Deutsche Welle (English)
   country: DE
@@ -46,6 +47,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://rss.dw.com/rdf/rss-en-all
+  category: mundo
 - id: npr-news
   name: NPR News
   country: US
@@ -57,6 +59,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://feeds.npr.org/1001/rss.xml
+  category: mundo
+  news_use: none
 - id: un-news
   name: UN News
   country: INT
@@ -68,6 +72,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://news.un.org/feed/subscribe/en/news/all/rss.xml
+  category: mundo
 - id: aljazeera-english
   name: Al Jazeera English
   country: QA
@@ -80,6 +85,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://www.aljazeera.com/xml/rss/all.xml
+  category: mundo
 - id: france24-english
   name: France 24 (English)
   country: FR
@@ -91,6 +97,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://www.france24.com/en/rss
+  category: mundo
+  news_use: none
 - id: propublica
   name: ProPublica
   country: US
@@ -102,6 +110,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://feeds.propublica.org/propublica/main
+  category: mundo
 - id: global-voices
   name: Global Voices
   country: INT
@@ -114,6 +123,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://globalvoices.org/feed/
+  category: mundo
 - id: the-conversation
   name: The Conversation (Global)
   country: AU
@@ -125,6 +135,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://theconversation.com/global/articles.atom
+  category: mundo
 - id: rest-of-world
   name: Rest of World
   country: US
@@ -136,6 +147,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://restofworld.org/feed/
+  category: tecnologia
 - id: ars-technica
   name: Ars Technica
   country: US
@@ -147,6 +159,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://feeds.arstechnica.com/arstechnica/index
+  category: tecnologia
 - id: 404-media
   name: 404 Media
   country: US
@@ -158,6 +171,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://www.404media.co/rss/
+  category: tecnologia
 - id: ansa-english
   name: ANSA (English)
   country: IT
@@ -169,6 +183,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://www.ansa.it/english/news/english_nr_rss.xml
+  category: mundo
+  news_use: none
 - id: xinhua-english
   name: Xinhua (English)
   country: CN
@@ -180,6 +196,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://www.xinhuanet.com/english/rss/worldrss.xml
+  category: mundo
 - id: mongabay
   name: Mongabay
   country: US
@@ -191,6 +208,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
   access_policy: link_only
   feed_url: https://news.mongabay.com/feed/
+  category: mundo
+  news_use: none
 - id: latercera
   name: La Tercera
   country: CL
@@ -202,6 +221,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.latercera.com/arc/outboundfeeds/rss/?outputType=xml
+  category: chile
 - id: ciper
   name: CIPER Chile
   country: CL
@@ -213,6 +233,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.ciperchile.cl/feed/
+  category: chile
 - id: radio-uchile
   name: Radio Universidad de Chile
   country: CL
@@ -224,6 +245,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://radio.uchile.cl/feed/
+  category: chile
 - id: theclinic
   name: The Clinic
   country: CL
@@ -235,6 +257,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.theclinic.cl/feed/
+  category: chile
 - id: ex-ante
   name: Ex-Ante
   country: CL
@@ -246,6 +269,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.ex-ante.cl/feed/
+  category: chile
 - id: elpais
   name: El País
   country: ES
@@ -257,6 +281,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada
+  category: mundo
 - id: cincodias
   name: Cinco Días
   country: ES
@@ -268,6 +293,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.elpais.com/mrss-s/pages/ep/site/cincodias.elpais.com/portada
+  category: economia
 - id: elmundo
   name: El Mundo
   country: ES
@@ -279,6 +305,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://e00-elmundo.uecdn.es/elmundo/rss/portada.xml
+  category: mundo
 - id: lavanguardia
   name: La Vanguardia
   country: ES
@@ -290,6 +317,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.lavanguardia.com/rss/home.xml
+  category: mundo
+  news_use: none
 - id: rfi-es
   name: RFI en español
   country: FR
@@ -301,6 +330,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.rfi.fr/es/rss
+  category: mundo
+  news_use: none
 - id: xataka
   name: Xataka
   country: ES
@@ -312,6 +343,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.weblogssl.com/xataka2
+  category: tecnologia
 - id: espinof
   name: Espinof
   country: ES
@@ -323,6 +355,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.weblogssl.com/espinof
+  category: cine-tv
 - id: cnbc
   name: CNBC
   country: US
@@ -334,6 +367,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.cnbc.com/id/100003114/device/rss/rss.html
+  category: economia
 - id: techcrunch
   name: TechCrunch
   country: US
@@ -345,6 +379,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://techcrunch.com/feed/
+  category: tecnologia
+  news_use: none
 - id: the-verge
   name: The Verge
   country: US
@@ -356,6 +392,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.theverge.com/rss/index.xml
+  category: tecnologia
+  news_use: none
 - id: wired
   name: Wired
   country: US
@@ -367,6 +405,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.wired.com/feed/rss
+  category: tecnologia
 - id: stat-news
   name: STAT
   country: US
@@ -378,6 +417,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.statnews.com/feed/
+  category: salud
 - id: kff-health
   name: KFF Health News
   country: US
@@ -389,6 +429,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://kffhealthnews.org/feed/
+  category: salud
 - id: variety
   name: Variety
   country: US
@@ -400,6 +441,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://variety.com/feed/
+  category: cine-tv
+  news_use: none
 - id: deadline
   name: Deadline
   country: US
@@ -411,6 +454,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://deadline.com/feed/
+  category: cine-tv
+  news_use: none
 - id: hollywood-reporter
   name: The Hollywood Reporter
   country: US
@@ -422,6 +467,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.hollywoodreporter.com/feed/
+  category: cine-tv
+  news_use: none
 - id: adn-radio
   name: ADN Radio Chile
   country: CL
@@ -433,6 +480,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.adnradio.cl/arc/outboundfeeds/rss/?outputType=xml
+  category: chile
 - id: as-chile
   name: AS Chile
   country: CL
@@ -444,6 +492,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://chile.as.com/rss/tags/ultimas_noticias.xml
+  category: deporte
 - id: ojo-a-la-tele
   name: Ojo a la Tele
   country: CL
@@ -455,6 +504,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.ojoalatele.cl/feed/
+  category: cine-tv
 - id: cooperativa
   name: Radio Cooperativa
   country: CL
@@ -466,6 +516,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.cooperativa.cl/noticias/site/tax/port/all/rss____1.xml
+  category: chile
 - id: df
   name: Diario Financiero
   country: CL
@@ -477,6 +528,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.df.cl/noticias/site/list/port/rss.xml
+  category: economia
+  news_use: none
 - id: publimetro-cl
   name: Publimetro Chile
   country: CL
@@ -488,6 +541,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.publimetro.cl/arc/outboundfeeds/rss/?outputType=xml
+  category: chile
 - id: interferencia
   name: Interferencia
   country: CL
@@ -499,6 +553,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200); type set to private until funding is verified.
   access_policy: link_only
   feed_url: https://interferencia.cl/rss.xml
+  category: chile
 - id: clarin
   name: Clarín
   country: AR
@@ -510,6 +565,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.clarin.com/rss/lo-ultimo/
+  category: mundo
 - id: lanacion-ar
   name: La Nación (Argentina)
   country: AR
@@ -521,6 +577,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.lanacion.com.ar/arc/outboundfeeds/rss/?outputType=xml
+  category: mundo
 - id: infobae
   name: Infobae
   country: AR
@@ -532,6 +589,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.infobae.com/arc/outboundfeeds/rss/
+  category: mundo
 - id: perfil
   name: Perfil
   country: AR
@@ -543,6 +601,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.perfil.com/feed
+  category: mundo
 - id: ambito
   name: Ámbito
   country: AR
@@ -554,6 +613,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.ambito.com/rss/pages/home.xml
+  category: economia
 - id: agencia-brasil
   name: Agência Brasil
   country: BR
@@ -565,6 +625,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml
+  category: mundo
+  news_use: none
 - id: folha
   name: Folha de S.Paulo
   country: BR
@@ -576,6 +638,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.folha.uol.com.br/emcimadahora/rss091.xml
+  category: mundo
 - id: g1
   name: g1 (Globo)
   country: BR
@@ -587,6 +650,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://g1.globo.com/rss/g1/
+  category: mundo
 - id: estadao
   name: O Estado de S. Paulo
   country: BR
@@ -598,6 +662,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.estadao.com.br/arc/outboundfeeds/rss/?outputType=xml
+  category: mundo
 - id: poder360
   name: Poder360
   country: BR
@@ -609,6 +674,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.poder360.com.br/feed/
+  category: mundo
 - id: apublica
   name: Agência Pública
   country: BR
@@ -620,6 +686,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://apublica.org/feed/
+  category: mundo
 - id: jornada
   name: La Jornada
   country: MX
@@ -631,6 +698,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.jornada.com.mx/rss/edicion.xml?v=1
+  category: mundo
 - id: elfinanciero-mx
   name: El Financiero
   country: MX
@@ -642,6 +710,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.elfinanciero.com.mx/arc/outboundfeeds/rss/?outputType=xml
+  category: economia
 - id: mexico-news-daily
   name: Mexico News Daily
   country: MX
@@ -653,6 +722,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200); type set to private until funding is verified.
   access_policy: link_only
   feed_url: https://mexiconewsdaily.com/feed/
+  category: mundo
 - id: eltiempo
   name: El Tiempo
   country: CO
@@ -664,6 +734,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.eltiempo.com/rss/colombia.xml
+  category: mundo
+  news_use: none
 - id: elespectador
   name: El Espectador
   country: CO
@@ -675,6 +747,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.elespectador.com/arc/outboundfeeds/rss/?outputType=xml
+  category: mundo
 - id: semana
   name: Semana
   country: CO
@@ -686,6 +759,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.semana.com/arc/outboundfeeds/rss/?outputType=xml
+  category: mundo
 - id: lasillavacia
   name: La Silla Vacía
   country: CO
@@ -697,6 +771,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200); type set to private until funding is verified.
   access_policy: link_only
   feed_url: https://www.lasillavacia.com/feed/
+  category: mundo
 - id: colombia-reports
   name: Colombia Reports
   country: CO
@@ -708,6 +783,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200); type set to private until funding is verified.
   access_policy: link_only
   feed_url: https://colombiareports.com/feed/
+  category: mundo
 - id: eldiario-es
   name: elDiario.es
   country: ES
@@ -719,6 +795,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.eldiario.es/rss/
+  category: mundo
 - id: elconfidencial
   name: El Confidencial
   country: ES
@@ -730,6 +807,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://rss.elconfidencial.com/espana/
+  category: mundo
 - id: 20minutos
   name: 20minutos
   country: ES
@@ -741,6 +819,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.20minutos.es/rss/
+  category: mundo
 - id: abc-es
   name: ABC (España)
   country: ES
@@ -752,6 +831,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.abc.es/rss/feeds/abc_ultima.xml
+  category: mundo
 - id: europa-press
   name: Europa Press
   country: ES
@@ -763,6 +843,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.europapress.es/rss/rss.aspx
+  category: mundo
 - id: newtral
   name: Newtral
   country: ES
@@ -774,6 +855,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.newtral.es/feed/
+  category: mundo
 - id: telesur
   name: teleSUR
   country: VE
@@ -785,6 +867,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.telesurtv.net/feed/
+  category: mundo
 - id: prensa-latina
   name: Prensa Latina
   country: CU
@@ -796,6 +879,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.prensa-latina.cu/feed/
+  category: mundo
 - id: mercopress
   name: MercoPress
   country: UY
@@ -807,6 +891,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://en.mercopress.com/rss
+  category: mundo
 - id: euronews
   name: Euronews
   country: FR
@@ -818,6 +903,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.euronews.com/rss
+  category: mundo
+  news_use: none
 - id: scmp
   name: South China Morning Post
   country: HK
@@ -829,6 +916,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.scmp.com/rss/91/feed
+  category: mundo
+  news_use: none
 - id: japan-times
   name: The Japan Times
   country: JP
@@ -840,6 +929,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.japantimes.co.jp/feed/
+  category: mundo
 - id: the-diplomat
   name: The Diplomat
   country: US
@@ -851,6 +941,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://thediplomat.com/feed/
+  category: mundo
 - id: channel-news-asia
   name: CNA (Channel NewsAsia)
   country: SG
@@ -862,6 +953,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml
+  category: mundo
+  news_use: none
 - id: times-of-israel
   name: The Times of Israel
   country: IL
@@ -873,6 +966,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.timesofisrael.com/feed/
+  category: mundo
 - id: middle-east-eye
   name: Middle East Eye
   country: GB
@@ -884,6 +978,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200); type set to private until funding is verified.
   access_policy: link_only
   feed_url: https://www.middleeasteye.net/rss
+  category: mundo
 - id: africanews
   name: Africanews
   country: INT
@@ -895,6 +990,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.africanews.com/feed/rss
+  category: mundo
+  news_use: none
 - id: politico-eu
   name: Politico Europe
   country: BE
@@ -906,6 +1003,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.politico.eu/feed/
+  category: mundo
+  news_use: none
 - id: espn-us
   name: ESPN
   country: US
@@ -917,6 +1016,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.espn.com/espn/rss/news
+  category: deporte
 - id: as-es
   name: AS (Spain)
   country: ES
@@ -928,6 +1028,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://as.com/rss/tags/ultimas_noticias.xml
+  category: deporte
 - id: marca
   name: Marca
   country: ES
@@ -939,6 +1040,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://e00-marca.uecdn.es/rss/portada.xml
+  category: deporte
+  news_use: none
 - id: mundo-deportivo
   name: Mundo Deportivo
   country: ES
@@ -950,6 +1053,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.mundodeportivo.com/rss/home.xml
+  category: deporte
 - id: ole
   name: Olé
   country: AR
@@ -961,6 +1065,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.ole.com.ar/rss/ultimas-noticias/
+  category: deporte
 - id: infobae-deportes
   outlet: infobae
   name: Infobae Deportes
@@ -973,6 +1078,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.infobae.com/arc/outboundfeeds/rss/category/deportes/
+  category: deporte
 - id: globo-esporte
   name: Globo Esporte
   country: BR
@@ -984,6 +1090,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://ge.globo.com/rss/ge/
+  category: deporte
 - id: bbc-sport
   outlet: bbc-world
   name: BBC Sport
@@ -996,6 +1103,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.bbci.co.uk/sport/rss.xml
+  category: deporte
 - id: sky-sports
   name: Sky Sports
   country: GB
@@ -1007,6 +1115,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.skysports.com/rss/12040
+  category: deporte
 - id: motorpasion
   name: Motorpasión
   country: ES
@@ -1018,6 +1127,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.weblogssl.com/motorpasion
+  category: tecnologia
 - id: pisapapeles
   name: Pisapapeles
   country: INT
@@ -1029,6 +1139,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.pisapapeles.net/feed
+  category: tecnologia
 - id: applesfera
   name: Applesfera
   country: ES
@@ -1040,6 +1151,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.weblogssl.com/applesfera
+  category: tecnologia
 - id: sensacine
   name: SensaCine
   country: ES
@@ -1051,6 +1163,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.sensacine.com/rss/noticias.xml
+  category: cine-tv
 - id: vandal
   name: Vandal
   country: ES
@@ -1062,6 +1175,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://vandal.elespanol.com/xml.cgi
+  category: videojuegos
 - id: culto-latercera
   outlet: latercera
   name: Culto (La Tercera)
@@ -1074,6 +1188,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.latercera.com/arc/outboundfeeds/rss/category/culto/?outputType=xml
+  category: cine-tv
 - id: genbeta
   name: Genbeta
   country: ES
@@ -1085,6 +1200,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.weblogssl.com/genbeta
+  category: tecnologia
 - id: tvline
   name: TVLine
   country: US
@@ -1096,6 +1212,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://tvline.com/feed/
+  category: cine-tv
+  news_use: none
 - id: chocale
   name: Chócale
   country: CL
@@ -1107,6 +1225,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.chocale.cl/feed/
+  category: tecnologia
 - id: nintenderos
   name: Nintenderos
   country: ES
@@ -1118,6 +1237,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.nintenderos.com/feed/
+  category: videojuegos
 - id: hipertextual
   name: Hipertextual
   country: ES
@@ -1129,6 +1249,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://hipertextual.com/feed
+  category: tecnologia
 - id: engadget
   name: Engadget
   country: US
@@ -1140,6 +1261,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.engadget.com/rss.xml
+  category: tecnologia
+  news_use: none
 - id: 9to5mac
   name: 9to5Mac
   country: US
@@ -1151,6 +1274,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://9to5mac.com/feed/
+  category: tecnologia
 - id: 9to5google
   name: 9to5Google
   country: US
@@ -1162,6 +1286,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://9to5google.com/feed/
+  category: tecnologia
 - id: macrumors
   name: MacRumors
   country: US
@@ -1173,6 +1298,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.macrumors.com/MacRumors-All
+  category: tecnologia
 - id: android-authority
   name: Android Authority
   country: US
@@ -1184,6 +1310,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.androidauthority.com/feed/
+  category: tecnologia
 - id: the-register
   name: The Register
   country: GB
@@ -1195,6 +1322,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.theregister.com/headlines.atom
+  category: tecnologia
 - id: mit-tech-review
   name: MIT Technology Review
   country: US
@@ -1206,6 +1334,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.technologyreview.com/feed/
+  category: tecnologia
 - id: ieee-spectrum
   name: IEEE Spectrum
   country: US
@@ -1217,6 +1346,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://spectrum.ieee.org/feeds/feed.rss
+  category: tecnologia
 - id: ign
   name: IGN
   country: US
@@ -1228,6 +1358,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.feedburner.com/ign/all
+  category: videojuegos
+  news_use: none
 - id: polygon
   name: Polygon
   country: US
@@ -1239,6 +1371,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.polygon.com/rss/index.xml
+  category: videojuegos
 - id: eurogamer
   name: Eurogamer
   country: GB
@@ -1250,6 +1383,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.eurogamer.net/feed
+  category: videojuegos
+  news_use: none
 - id: pc-gamer
   name: PC Gamer
   country: US
@@ -1261,6 +1396,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.pcgamer.com/rss/
+  category: videojuegos
 - id: nintendo-life
   name: Nintendo Life
   country: GB
@@ -1272,6 +1408,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.nintendolife.com/feeds/latest
+  category: videojuegos
 - id: indiewire
   name: IndieWire
   country: US
@@ -1283,6 +1420,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.indiewire.com/feed/
+  category: cine-tv
+  news_use: none
 - id: collider
   name: Collider
   country: US
@@ -1294,6 +1433,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://collider.com/feed/
+  category: cine-tv
 - id: motor1
   name: Motor1
   country: US
@@ -1305,6 +1445,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.motor1.com/rss/articles/all/
+  category: tecnologia
 - id: carscoops
   name: Carscoops
   country: US
@@ -1316,6 +1457,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.carscoops.com/feed/
+  category: tecnologia
+  news_use: none
 - id: new-scientist
   name: New Scientist
   country: GB
@@ -1327,6 +1470,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.newscientist.com/feed/home/
+  category: salud
+  news_use: none
 - id: sciencedaily
   name: ScienceDaily
   country: US
@@ -1338,6 +1483,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.sciencedaily.com/rss/all.xml
+  category: salud
 - id: fortune
   name: Fortune
   country: US
@@ -1349,6 +1495,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://fortune.com/feed/
+  category: economia
+  news_use: none
 - id: independent-world
   name: The Independent (World)
   country: GB
@@ -1360,6 +1508,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.independent.co.uk/news/world/rss
+  category: mundo
 - id: sky-news-world
   name: Sky News (World)
   country: GB
@@ -1371,6 +1520,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.skynews.com/feeds/rss/world.xml
+  category: mundo
 - id: abc-au-world
   name: ABC News Australia (World)
   country: AU
@@ -1382,6 +1532,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.abc.net.au/news/feed/2942460/rss.xml
+  category: mundo
 - id: nature-news
   name: Nature
   country: GB
@@ -1393,6 +1544,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.nature.com/nature.rss
+  category: salud
 - id: science-news
   name: Science News
   country: US
@@ -1404,6 +1556,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.sciencenews.org/feed
+  category: salud
 - id: nasa-news
   name: NASA
   country: US
@@ -1415,6 +1568,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.nasa.gov/feed/
+  category: salud
 - id: bbc-science
   outlet: bbc-world
   name: BBC News (Science and Environment)
@@ -1427,6 +1581,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.bbci.co.uk/news/science_and_environment/rss.xml
+  category: salud
 - id: npr-science
   outlet: npr-news
   name: NPR (Science)
@@ -1439,6 +1594,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.npr.org/1007/rss.xml
+  category: salud
+  news_use: none
 - id: quanta
   name: Quanta Magazine
   country: US
@@ -1450,6 +1607,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.quantamagazine.org/feed/
+  category: salud
+  news_use: none
 - id: scientific-american
   name: Scientific American
   country: US
@@ -1461,6 +1620,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.scientificamerican.com/platform/syndication/rss/
+  category: salud
+  news_use: none
 - id: smithsonian-science
   name: Smithsonian Magazine (Science and Nature)
   country: US
@@ -1472,6 +1633,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.smithsonianmag.com/rss/science-nature/
+  category: salud
 - id: bbc-health
   outlet: bbc-world
   name: BBC News (Health)
@@ -1484,6 +1646,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.bbci.co.uk/news/health/rss.xml
+  category: salud
 - id: npr-health
   outlet: npr-news
   name: NPR (Health)
@@ -1496,6 +1659,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.npr.org/1128/rss.xml
+  category: salud
+  news_use: none
 - id: who-news
   name: World Health Organization
   country: INT
@@ -1507,6 +1672,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.who.int/rss-feeds/news-english.xml
+  category: salud
 - id: xataka-ciencia
   name: Xataka Ciencia
   country: ES
@@ -1518,6 +1684,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.xatakaciencia.com/index.xml
+  category: salud
 - id: muy-interesante
   name: Muy Interesante
   country: ES
@@ -1529,6 +1696,8 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.muyinteresante.com/feed
+  category: salud
+  news_use: none
 - id: el-pais-ciencia
   outlet: elpais
   name: El País (Ciencia)
@@ -1541,6 +1710,7 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/ciencia/portada
+  category: salud
 - id: el-pais-salud
   outlet: elpais
   name: El País (Salud y bienestar)
@@ -1553,3 +1723,4 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
   access_policy: link_only
   feed_url: https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/salud-y-bienestar/portada
+  category: salud

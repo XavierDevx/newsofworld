@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from typing import Literal
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 
 import feedparser
 import httpx
@@ -242,7 +242,7 @@ def fetch_feed(source: SourceEntry, client: httpx.Client, state: FetchState | No
         return FetchResult("error", error=f"malformed feed: {type(parsed.bozo_exception).__name__}")
     items = []
     for e in parsed.entries:
-        url = e.get("link")
+        url = _unwrap_anchor(e.get("link") or "")
         if not url:
             continue
         pp = e.get("published_parsed") or e.get("updated_parsed")
@@ -256,7 +256,7 @@ def fetch_feed(source: SourceEntry, client: httpx.Client, state: FetchState | No
             FeedItem(
                 guid=_clean(str(e.get("id") or url))[:GUID_MAX],
                 url=url,
-                title=_clean((e.get("title") or "").strip())[:TITLE_MAX],
+                title=_title(e.get("title") or ""),
                 published_at=published,
                 summary=_clean(e.get("summary", ""))[:EXTRACT_SCAN_MAX],
             )
@@ -267,6 +267,35 @@ def fetch_feed(source: SourceEntry, client: httpx.Client, state: FetchState | No
         etag=resp.headers.get("ETag"),
         last_modified=resp.headers.get("Last-Modified"),
     )
+
+
+# some feeds (Interferencia) put a whole `<a href="...">title</a>` where a URL or a title goes
+_ANCHOR = re.compile(r"\s*<a\s", re.IGNORECASE)
+_HREF = re.compile(r"""(?<![\w-])href\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
+
+
+def _unwrap_anchor(link: str) -> str:
+    """The link, or the href when the link is an anchor percent-encoded onto the site's address;
+    "" when the anchor has no address of its own on that host."""
+    try:
+        parts = urlsplit(link)
+        path = unquote(parts.path)
+        if not _ANCHOR.match(path.lstrip("/")):
+            return link
+        found = _HREF.search(path)
+        href = html.unescape(found[1] or found[2] or "").strip() if found else ""
+        if not href or href.startswith(("#", "?")):
+            return ""
+        # against the site's root: a relative href is not relative to the broken address around it
+        target = urljoin(f"{parts.scheme}://{parts.netloc}/", href)
+        return target if urlsplit(target).netloc == parts.netloc else ""
+    except ValueError:
+        return link  # malformed: _canonical_or_none refuses it
+
+
+def _title(text: str) -> str:
+    text = _clean(text.strip())
+    return (_extract(text) if _ANCHOR.match(text) else text)[:TITLE_MAX]
 
 
 def _extract(summary: str) -> str:

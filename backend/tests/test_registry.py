@@ -1,11 +1,11 @@
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 from urllib.parse import urlsplit
 
 import pytest
 from pydantic import ValidationError
 
-from now.registry import SourceEntry, load_registry
+from now.registry import NewsUse, SourceEntry, load_registry
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -107,3 +107,33 @@ def test_no_guardian_or_nyt_feed_is_in_the_registry() -> None:
         host = urlsplit(entry.feed_url).hostname or ""
         assert not host.endswith(("theguardian.com", "guardian.co.uk", "nytimes.com")), entry.id
         assert not entry.id.startswith(("guardian-", "nyt-")), entry.id
+
+
+def test_every_shipped_feed_has_a_category() -> None:
+    entries = load_registry(ROOT / "sources" / "sources.yaml")
+    assert [e.id for e in entries if e.category is None] == []
+
+
+def test_an_unknown_category_is_refused() -> None:
+    with pytest.raises(ValidationError):
+        SourceEntry(**entry(category="politica"))
+
+
+def test_no_extract_is_published_until_the_terms_were_read() -> None:
+    assert SourceEntry(**entry()).news_use == "title"
+    with pytest.raises(ValidationError):
+        SourceEntry(**entry(news_use="everything"))
+
+
+def test_news_use_is_the_verdict_of_the_terms_review() -> None:
+    """A verdict changed in one place only would publish against the review. The owner decided
+    (2026-12-30) that no extract is published while its licence conditions are not met."""
+    verdicts = {}
+    for line in (ROOT / "docs/reviews/feed-terms-review.md").read_text("utf-8").splitlines():
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if line.startswith("|") and len(cells) == 6 and cells[4].strip("`") in get_args(NewsUse):
+            for source_id in cells[1].split(","):
+                verdict = cells[4].strip("`")
+                verdicts[source_id.strip()] = "title" if verdict == "extract" else verdict
+    entries = load_registry(ROOT / "sources" / "sources.yaml")
+    assert {e.id: e.news_use for e in entries} == verdicts

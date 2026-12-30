@@ -1,12 +1,12 @@
 import { useEffect, useRef } from "react";
-import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
+import { Outlet, Link, useLocation } from "react-router-dom";
 import { useI18n } from "../i18n";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { Footer } from "./Footer";
+import { LangButton } from "./LangButton";
 import { Logo } from "./Logo";
+import { SearchBox } from "./SearchBox";
 import { ThemeButton } from "./ThemeButton";
-import { WeatherChip } from "./WeatherChip";
-import { WeatherProvider } from "../weatherContext";
 
 /** On a route change: back to the top and focus on the page, so keyboard and screen-reader users start there. */
 function RouteChange() {
@@ -23,12 +23,22 @@ function RouteChange() {
   return null;
 }
 
-/** Lists and the story use a wide screen (see DESIGN.md 4); reading and settings keep the reading measure. */
-function layoutOf(raw: string): "list" | "story" | undefined {
+/** The entry screen, the profiles and a dossier use a wide screen (DESIGN.md 4); settings keep the measure. */
+function layoutOf(raw: string): "entry" | "list" | "context" | undefined {
   const pathname = raw.length > 1 ? raw.replace(/\/+$/, "") : raw;
-  if (pathname === "/digest" || pathname === "/sources") return "list";
-  if (/^\/story\/[^/]+$/.test(pathname)) return "story"; // a longer address is an unknown page
-  return undefined;
+  if (pathname === "/") return "entry";
+  if (/^\/context\/[^/]+$/.test(pathname)) return "context";
+  return pathname === "/sources" ? "list" : undefined;
+}
+
+function Gear() {
+  return (
+    <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+      <circle cx="10" cy="10" r="2.6" />
+      <circle cx="10" cy="10" r="5.6" />
+      <path d="M10 2v2.4M10 15.6V18M2 10h2.4M15.6 10H18M4.3 4.3 6 6M14 14l1.7 1.7M4.3 15.7 6 14M14 6l1.7-1.7" />
+    </svg>
+  );
 }
 
 export function Layout() {
@@ -36,7 +46,7 @@ export function Layout() {
   const { pathname, search } = useLocation();
   const layout = layoutOf(pathname);
   return (
-    <WeatherProvider>
+    <>
       <div className="app">
         <a className="skip" href="#content">
           {t("skip")}
@@ -47,20 +57,16 @@ export function Layout() {
               <Logo />
               <Logo mark />
             </Link>
-            <nav className="nav" aria-label={t("navLabel")}>
-              <NavLink to="/" end>
-                {t("navHome")}
-              </NavLink>
-              <NavLink to="/digest">{t("navDigest")}</NavLink>
-              <NavLink to="/settings">{t("navSettings")}</NavLink>
-            </nav>
-            <WeatherChip where="header" />
-            <ThemeButton />
+            {pathname === "/" ? <SearchBox /> : null}
+            <div className="header-actions">
+              <LangButton />
+              <ThemeButton />
+              <Link className="settings-link" to="/settings" aria-label={t("navSettings")}>
+                <Gear />
+              </Link>
+            </div>
           </div>
         </header>
-        <aside className="weather-strip" aria-label={t("weatherTitle")}>
-          <WeatherChip where="strip" />
-        </aside>
         <RouteChange />
         <main id="content" className="page" tabIndex={-1} data-layout={layout}>
           <ErrorBoundary key={pathname} resetKey={search}>
@@ -69,6 +75,6 @@ export function Layout() {
         </main>
         <Footer />
       </div>
-    </WeatherProvider>
+    </>
   );
 }

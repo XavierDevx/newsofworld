@@ -17,6 +17,17 @@
 /manifest.webmanifest
   Cache-Control: no-cache
 
-# file names carry a content hash
+# file names carry a content hash; a day and not a year, because this host answers a missing file
+# with the app's page under the same headers
 /assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=86400
+
+# the news and the dossiers change between deploys: always ask
+/news/*
+  Cache-Control: no-cache
+
+/sources.json
+  Cache-Control: no-cache
+
+/context/*.json
+  Cache-Control: no-cache

@@ -121,3 +121,19 @@ See `docs/tasks/task-36-fixes-backend.md`. Waiting for the independent review (i
 Added to the same branch: audit finding #4 (story pages kept 7 days in D1) and the retention review of Task 38 (I1, I4, I5, M1 to M5, M7, M9). Open: I2 (backup before `NOW_PRUNE=delete`), I3 (context sources, Javier), I6 (slimming), M6, M8. `NOW_PRUNE` was not touched.
 
 2026-12-22: `integration-36` merged into main (audit and retention review fixes, wire count, 404, T6/T7, health alert, SHA pins, section query). Opus reviewed the backend fixes (no Critical or Important; minors m1 to m10 open); front end and wire count were verified by tests only. `NOW_PRUNE=delete` is on since 20:00 UTC, so I3 is decided by default.
+
+## 2026-12-30: entry screen and context dossiers
+
+See `docs/reviews/entry-screen-review.md`. Publishing stays off.
+
+Feed terms review done and applied (2026-12-30): of 138 feeds, 33 `none` and 105 `title` (Javier put the 13 `extract` ones in `title`: their licence conditions are
+not met); a test keeps
+the registry equal to the review's table. Open before publishing (`docs/deployment.md`): 91 of the reviewer's 92 `title` feeds are
+low confidence (a default, not a permission).
+
+Open before the worker, API or D1 publishing is turned on (risk review, 2026-12-30): the database path ignores
+`news_use`, so it would store and serve titles and extracts of `none` outlets.
+
+2026-12-30: pull request #1 merged into main (asked by Javier). Added after the entry screen review: feed terms applied, Newsreader headlines,
+filters and actions as text, design and plan of timeline drafts (amended the same day with Wikipedia's current events portal). Workers disabled and
+publishing off at the merge. `Workers Builds: newsofworld` fails as it already did on main.

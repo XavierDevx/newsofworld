@@ -21,10 +21,7 @@ export function NotFound({ title, hint }: { title: string; hint: string }) {
       <h1 className="page-title">{title}</h1>
       <p className="page-intro">{hint}</p>
       <p className="actions">
-        <Link className="button primary" to="/digest">
-          {t("homeCta")}
-        </Link>
-        <Link className="button" to="/">
+        <Link className="button primary" to="/">
           {t("goHome")}
         </Link>
       </p>

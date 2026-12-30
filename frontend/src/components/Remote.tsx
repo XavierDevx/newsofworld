@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode } from "react";
-import { failureOf, isGone } from "../api";
+import { failureOf } from "../failure";
 import { useI18n } from "../i18n";
 import { Loading } from "./Loading";
 import type { Remote } from "../useApi";
@@ -18,7 +18,6 @@ export function retryKeepingFocus(event: MouseEvent<HTMLButtonElement>, retry: (
 export function Show<T>({
   state,
   retry,
-  notFound,
   heading,
   label,
   what,
@@ -26,8 +25,6 @@ export function Show<T>({
 }: {
   state: Remote<T>;
   retry: () => void;
-  /** What to show when the thing asked for does not exist; it brings its own heading. */
-  notFound?: ReactNode;
   /** The page has no title of its own while loading or failing: the message becomes its h1. */
   heading?: boolean;
   /** Names the retry button when a page has several blocks that can fail ("Try again: Top stories"). */
@@ -41,9 +38,6 @@ export function Show<T>({
     return <Loading heading={heading} />;
   }
   if (state.status === "error") {
-    if (notFound && isGone(state.error)) {
-      return <>{notFound}</>;
-    }
     const failure = failureOf(state.error, navigator.onLine);
     const reason = t(failure === "offline" ? "errOffline" : failure === "down" ? "errDown" : "errRetry");
     const message = what ? `${what} ${reason}` : failure === "other" ? t("loadError") : reason;

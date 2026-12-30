@@ -1,0 +1,610 @@
+{
+  "id": "los-bronces-2026",
+  "title": {
+    "en": "Los Bronces: discharges into the San Francisco stream",
+    "es": "Los Bronces: descargas al estero San Francisco"
+  },
+  "as_of": "2026-12-28",
+  "evidence": [
+    {
+      "id": "E1",
+      "url": "https://www.df.cl/empresas/sma-multa-a-anglo-american-con-us-6-3-millones-y-minera-dice-haber",
+      "publisher": "Diario Financiero",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E2",
+      "url": "https://www.mining.com/wp-content/uploads/2015/05/05-05-2015-comunicado-SMA-sanciona-a-Los-Bronces.docx",
+      "publisher": "SMA (Mining.com)",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E3",
+      "url": "https://www.emol.com/noticias/Economia/2023/04/17/1092517/comite-ministros-aprueba-los-bronces.html",
+      "publisher": "Emol",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E4",
+      "url": "https://www.business-humanrights.org/en/latest-news/chile-environmental-regulator-filed-four-charges-against-los-bronces-for-noncompliance-with-environmental-permit",
+      "publisher": "Business & Human Rights Resource Centre",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E5",
+      "url": "https://www.codelco.com/en/prensa/2026/anglo-american-y-codelco-completan-acuerdo-andina-los-bronces",
+      "publisher": "Codelco",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E6",
+      "url": "https://www.emol.com/noticias/Nacional/2026/12/22/1220703/detalles-demanda-estatal-contra-anglo.html",
+      "publisher": "Emol",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E7",
+      "url": "https://www.24horas.cl/actualidad/nacional/cronologia-de-un-desastre-ambiental",
+      "publisher": "24 Horas",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E8",
+      "url": "https://www.cnnchile.com/pais/los-bronces-sma-formula-tres-cargos-contra-anglo-american-por-descargas-al-estero-san-francisco-que-habrian-provocado-dano-ambiental/",
+      "publisher": "CNN Chile",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E9",
+      "url": "https://g5noticias.cl/2026/12/17/sma-formula-cargos-a-anglo-american-los-bronces-por-descargas-al-estero-san-francisco-que-habrian-causado-dano-ambiental-y-por-el-reporte-tardio-e-incompleto-de-la-contingencia/",
+      "publisher": "G5 Noticias",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E10",
+      "url": "https://forbes.cl/sostenibilidad/2026-12-19/justicia-ordena-paralizacion-de-10-dias-a-mina-los-bronces-de-anglo-american-por-contaminacion-del-rio-mapocho/",
+      "publisher": "Forbes Chile",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E11",
+      "url": "https://elmostrador.cl/noticias/pais/2026/12/19/anglo-american-no-logra-frenar-derrames-al-mapocho-sma-ordena-paralizar-los-bronces-por-10-dias",
+      "publisher": "El Mostrador",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E12",
+      "url": "https://www.chilevision.cl/noticias/nacional/cde-presenta-querella-contra-gerentes-de-anglo-american-y-demanda-reparacion-ambiental-por-contaminacion-del-mapocho/",
+      "publisher": "Chilevisión",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E13",
+      "url": "https://www.latercera.com/nacional/noticia/sernageomin-ordena-clausura-temporal-de-los-bronces-hasta-que-cumpla-exigencias-solicitadas/",
+      "publisher": "La Tercera",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E14",
+      "url": "https://www.biobiochile.cl/noticias/nacional/region-metropolitana/2026/12/23/ceo-de-anglo-american-llega-a-fiscalia-oriente-para-declarar-como-imputado-por-desastre-en-los-bronces.shtml",
+      "publisher": "BioBioChile",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E15",
+      "url": "https://www.elmostrador.cl/juego-limpio/2026/12/22/los-bronces-2-902-millones-en-multas-y-un-problema-ambiental-que-persistio/",
+      "publisher": "El Mostrador",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E16",
+      "url": "https://www.reporteminero.cl/noticia/noticias/2026/12/sma-formula-cargos-los-bronces-arriesga-13-8-millones",
+      "publisher": "Reporte Minero",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E17",
+      "url": "https://www.theclinic.cl/2026/12/19/gobierno-decreta-alerta-sanitaria-tras-nuevo-derrame-de-anglo-american-y-descarta-riesgo-inminente-de-racionamiento-de-agua/",
+      "publisher": "The Clinic",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E18",
+      "url": "https://www.reporteminero.cl/noticia/noticias/2026/12/greenpeace-revocacion-permiso-ambiental-los-bronces-anglo-american",
+      "publisher": "Reporte Minero",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E19",
+      "url": "https://www.elmostrador.cl/noticias/pais/2026/12/23/anglo-american-pide-rechazar-cautelares-del-cde-y-descarta-culpa-o-dolo-por-dano-al-mapocho/",
+      "publisher": "El Mostrador",
+      "checked": "search_summary"
+    },
+    {
+      "id": "E20",
+      "url": "https://snifa.sma.gob.cl/Sancionatorio/Ficha/3981",
+      "publisher": "SMA (SNIFA)",
+      "checked": "opened"
+    },
+    {
+      "id": "E21",
+      "url": "https://portal.sma.gob.cl/index.php/sma-formula-cuatro-cargos-en-contra-de-la-empresa-anglo-american-sur-s-a-titular-del-proyecto-minero-los-bronces-por-incumplimientos-a-sus-permisos-ambientales/",
+      "publisher": "SMA",
+      "checked": "opened"
+    },
+    {
+      "id": "E22",
+      "url": "https://interferencia.cl/articulos/informe-de-la-dga-sugiere-que-relave-de-anglo-american-contamino-el-rio-mapocho-y-sus",
+      "publisher": "Interferencia",
+      "checked": "opened"
+    },
+    {
+      "id": "E23",
+      "url": "https://tribunalambiental.cl/sentencia-r-441-2024-desarrollo-los-bronces-sea-ruta-g-21-rca",
+      "publisher": "Tribunal Ambiental",
+      "checked": "search_summary"
+    }
+  ],
+  "events": [
+    {
+      "id": "rca-approval-2007",
+      "date": "2007-11-26",
+      "line": {
+        "en": "CONAMA approves the Desarrollo Los Bronces project (RCA 3159/2007).",
+        "es": "CONAMA aprueba el proyecto Desarrollo Los Bronces (RCA 3159/2007)."
+      },
+      "status": "official_act",
+      "actors": [
+        "CONAMA"
+      ],
+      "places": [
+        "Los Bronces"
+      ],
+      "evidence": [
+        "E21",
+        "E23"
+      ]
+    },
+    {
+      "id": "sma-sanction-2015",
+      "date": "2015-05-05",
+      "line": {
+        "en": "The SMA fines Anglo American Sur a total of 7,361 UTA for several breaches, some over acid drainage, and orders the temporary, total closure of the Donoso waste dump.",
+        "es": "La SMA multa a Anglo American Sur con un total de 7.361 UTA por varias infracciones, algunas por drenaje ácido, y ordena la clausura temporal y total del botadero Donoso."
+      },
+      "status": "official_act",
+      "actors": [
+        "SMA",
+        "Anglo American Sur"
+      ],
+      "places": [
+        "Donoso"
+      ],
+      "evidence": [
+        "E1",
+        "E2"
+      ]
+    },
+    {
+      "id": "permit-2023",
+      "date": "2023-04-17",
+      "line": {
+        "en": "A committee of ministers approves Los Bronces Integrado, reversing the earlier rejection.",
+        "es": "El comité de ministros aprueba Los Bronces Integrado y revierte el rechazo anterior."
+      },
+      "status": "official_act",
+      "actors": [],
+      "places": [
+        "Los Bronces"
+      ],
+      "evidence": [
+        "E3"
+      ]
+    },
+    {
+      "id": "sma-charges-2024",
+      "date": "2024-12-20",
+      "line": {
+        "en": "The SMA files four charges, among them alleged failures to give a definitive solution to acid drainage at the Donoso waste dump and to set up a system to return the captured acid water.",
+        "es": "La SMA formula cuatro cargos, entre ellos no haber dado presuntamente una solución definitiva al drenaje ácido del botadero Donoso ni un sistema para devolver las aguas ácidas captadas."
+      },
+      "status": "official_act",
+      "actors": [
+        "SMA"
+      ],
+      "places": [
+        "Donoso"
+      ],
+      "evidence": [
+        "E21",
+        "E20",
+        "E4"
+      ]
+    },
+    {
+      "id": "joint-plan-2026",
+      "date": "2026-06-24",
+      "line": {
+        "en": "Codelco and Anglo American close the agreement for a joint Andina-Los Bronces mine plan.",
+        "es": "Codelco y Anglo American cierran el acuerdo para un plan minero conjunto Andina-Los Bronces."
+      },
+      "status": "reported",
+      "actors": [
+        "Codelco",
+        "Anglo American"
+      ],
+      "places": [
+        "Andina",
+        "Los Bronces"
+      ],
+      "evidence": [
+        "E5"
+      ]
+    },
+    {
+      "id": "dga-finding-2025",
+      "date": "2025-06-02",
+      "line": {
+        "en": "A DGA report suggests high copper, manganese and arsenic in the Mapocho could come from Anglo American's Pérez Caldera tailings dam, Interferencia reports; the company says it recorded no operational incident affecting quality.",
+        "es": "Según Interferencia, un informe de la DGA sugiere que el alto cobre, manganeso y arsénico en el Mapocho podría venir del relave Pérez Caldera de Anglo American; la empresa dice no registrar incidentes operacionales que la afectaran."
+      },
+      "status": "reported",
+      "actors": [
+        "DGA",
+        "Anglo American"
+      ],
+      "places": [
+        "Mapocho",
+        "Pérez Caldera"
+      ],
+      "evidence": [
+        "E22"
+      ]
+    },
+    {
+      "id": "first-discharge-2026",
+      "date": "2026-11-25",
+      "line": {
+        "en": "After a failure at the mine, an acid solution from Los Bronces reaches the San Francisco stream, which feeds the Mapocho.",
+        "es": "Tras una falla en la mina, una solución ácida de Los Bronces llega al estero San Francisco, que alimenta el Mapocho."
+      },
+      "status": "reported",
+      "actors": [],
+      "places": [
+        "Los Bronces",
+        "San Francisco",
+        "Mapocho"
+      ],
+      "evidence": [
+        "E6",
+        "E7"
+      ]
+    },
+    {
+      "id": "sma-charges-2026",
+      "date": "2026-12-17",
+      "line": {
+        "en": "The SMA files three charges for the discharges and for allegedly reporting them late and incompletely.",
+        "es": "La SMA formula tres cargos por las descargas y por presuntamente informarlas tarde y de forma incompleta."
+      },
+      "status": "official_act",
+      "actors": [
+        "SMA"
+      ],
+      "places": [],
+      "evidence": [
+        "E8",
+        "E9"
+      ]
+    },
+    {
+      "id": "stoppage-2026",
+      "date": "2026-12-19",
+      "line": {
+        "en": "At the SMA's request, the environmental court authorises stopping the mine for 10 days.",
+        "es": "A pedido de la SMA, el tribunal ambiental autoriza paralizar la mina por 10 días."
+      },
+      "status": "official_act",
+      "actors": [
+        "SMA"
+      ],
+      "places": [],
+      "evidence": [
+        "E10",
+        "E11"
+      ]
+    },
+    {
+      "id": "cde-lawsuit-2026",
+      "date": "2026-12-22",
+      "line": {
+        "en": "The State Defence Council sues for environmental damage and files a criminal complaint against managers.",
+        "es": "El Consejo de Defensa del Estado demanda por daño ambiental y se querella contra gerentes."
+      },
+      "status": "official_act",
+      "actors": [
+        "State Defence Council"
+      ],
+      "places": [],
+      "evidence": [
+        "E6",
+        "E12"
+      ]
+    },
+    {
+      "id": "closure-2026",
+      "date": "2026-12-23",
+      "line": {
+        "en": "The mining regulator, Sernageomin, orders a temporary closure until its safety demands are met.",
+        "es": "Sernageomin ordena la clausura temporal hasta que se cumplan sus exigencias de seguridad."
+      },
+      "status": "official_act",
+      "actors": [
+        "Sernageomin"
+      ],
+      "places": [],
+      "evidence": [
+        "E13"
+      ]
+    },
+    {
+      "id": "ceo-questioned-2026",
+      "date": "2026-12-23",
+      "line": {
+        "en": "The company's global chief executive arrives to testify as an \"imputado\" (under investigation), a procedural status that implies no charge or finding.",
+        "es": "El máximo ejecutivo global de la empresa llega a declarar como imputado, una calidad procesal que no implica cargos ni culpabilidad establecida."
+      },
+      "status": "reported",
+      "actors": [],
+      "places": [],
+      "evidence": [
+        "E14"
+      ]
+    }
+  ],
+  "now": [
+    "sma-charges-2026",
+    "stoppage-2026",
+    "cde-lawsuit-2026",
+    "closure-2026"
+  ],
+  "chain": [
+    "rca-approval-2007",
+    "sma-sanction-2015",
+    "sma-charges-2024",
+    "dga-finding-2025",
+    "first-discharge-2026"
+  ],
+  "relations": [
+    {
+      "source": "rca-approval-2007",
+      "target": "sma-charges-2024",
+      "kind": "precedent",
+      "basis": "stated",
+      "line": {
+        "en": "The third charge alleges that extra infiltration measures this approval required at the Las Tórtolas tailings dam were not implemented.",
+        "es": "El tercer cargo denuncia que no se implementaron medidas adicionales contra infiltraciones que esta aprobación exigía en el relave Las Tórtolas."
+      },
+      "evidence": [
+        "E21"
+      ]
+    },
+    {
+      "source": "sma-sanction-2015",
+      "target": "sma-charges-2024",
+      "kind": "precedent",
+      "basis": "inferred",
+      "line": {
+        "en": "Both concern acid drainage: the first 2024 charge is about the Donoso waste dump, which the regulator had ordered closed.",
+        "es": "Ambos tratan de drenaje ácido: el primer cargo de 2024 es sobre el botadero Donoso, cuya clausura el regulador había ordenado."
+      },
+      "evidence": [
+        "E21",
+        "E15"
+      ]
+    },
+    {
+      "source": "sma-charges-2024",
+      "target": "sma-charges-2026",
+      "kind": "precedent",
+      "basis": "stated",
+      "line": {
+        "en": "The company already used a compliance programme in the earlier case, so it cannot use one now.",
+        "es": "La empresa ya usó un programa de cumplimiento en el caso anterior, así que ahora no puede usar otro."
+      },
+      "evidence": [
+        "E16"
+      ]
+    },
+    {
+      "source": "dga-finding-2025",
+      "target": "first-discharge-2026",
+      "kind": "precedent",
+      "basis": "inferred",
+      "line": {
+        "en": "An earlier warning about the same river, concerning a different facility; nothing read connects it with the discharges.",
+        "es": "Una alerta anterior sobre el mismo río, por una instalación distinta; nada de lo leído la conecta con las descargas."
+      },
+      "evidence": []
+    },
+    {
+      "source": "first-discharge-2026",
+      "target": "sma-charges-2026",
+      "kind": "cause",
+      "basis": "stated",
+      "line": {
+        "en": "The discharges are the subject of the charges.",
+        "es": "Las descargas son el objeto de los cargos."
+      },
+      "evidence": [
+        "E8"
+      ]
+    },
+    {
+      "source": "sma-charges-2026",
+      "target": "stoppage-2026",
+      "kind": "escalation",
+      "basis": "inferred",
+      "line": {
+        "en": "Two days after the charges, the regulator obtained a stoppage.",
+        "es": "Dos días después de los cargos, el regulador consiguió una paralización."
+      },
+      "evidence": []
+    },
+    {
+      "source": "first-discharge-2026",
+      "target": "cde-lawsuit-2026",
+      "kind": "cause",
+      "basis": "stated",
+      "line": {
+        "en": "The discharges that began that day are the subject of the lawsuit.",
+        "es": "Las descargas que comenzaron ese día son el objeto de la demanda."
+      },
+      "evidence": [
+        "E6"
+      ]
+    },
+    {
+      "source": "stoppage-2026",
+      "target": "closure-2026",
+      "kind": "escalation",
+      "basis": "inferred",
+      "line": {
+        "en": "A second authority added its own temporary closure.",
+        "es": "Una segunda autoridad sumó su propia clausura temporal."
+      },
+      "evidence": []
+    }
+  ],
+  "positions": [
+    {
+      "actor": {
+        "en": "Chilean government",
+        "es": "Gobierno de Chile"
+      },
+      "local": true,
+      "line": {
+        "en": "Declared a health alert after the 19 December discharge and said there was no imminent risk of water rationing.",
+        "es": "Declaró alerta sanitaria tras la descarga del 19 de diciembre y dijo que no había riesgo inminente de racionamiento de agua."
+      },
+      "evidence": [
+        "E17"
+      ]
+    },
+    {
+      "actor": {
+        "en": "Greenpeace Chile",
+        "es": "Greenpeace Chile"
+      },
+      "local": true,
+      "line": {
+        "en": "Asked for the harshest sanctions to be considered, including revoking the permit.",
+        "es": "Pidió considerar las sanciones más duras, incluida la revocación del permiso."
+      },
+      "evidence": [
+        "E18"
+      ]
+    },
+    {
+      "actor": {
+        "en": "Anglo American",
+        "es": "Anglo American"
+      },
+      "local": false,
+      "line": {
+        "en": "Asks the court to reject the precautionary measures and denies intent or fault.",
+        "es": "Pide al tribunal rechazar las medidas cautelares y niega dolo o culpa."
+      },
+      "evidence": [
+        "E19"
+      ]
+    }
+  ],
+  "unconfirmed": [
+    {
+      "en": "The 2015 case is about drainage from a waste dump; no source read shows that it caused the 2026 discharges.",
+      "es": "El caso de 2015 trata del drenaje de un botadero; ninguna fuente leída muestra que causara las descargas de 2026."
+    },
+    {
+      "en": "Whether the 2025 DGA finding, about another facility, has any connection with the 2026 discharges.",
+      "es": "Si el hallazgo de la DGA de 2025, sobre otra instalación, tiene alguna conexión con las descargas de 2026."
+    },
+    {
+      "en": "The exact day of the 2007 approval: the page cited for it did not load.",
+      "es": "El día exacto de la aprobación de 2007: la página citada para ello no cargó."
+    },
+    {
+      "en": "The total volume discharged: published figures differ and cover different episodes.",
+      "es": "El volumen total descargado: las cifras publicadas difieren y cubren episodios distintos."
+    },
+    {
+      "en": "Whether the second discharge was on 27 or 29 November.",
+      "es": "Si la segunda descarga fue el 27 o el 29 de noviembre."
+    },
+    {
+      "en": "When the mine may reopen.",
+      "es": "Cuándo podría reabrir la mina."
+    },
+    {
+      "en": "This dossier may omit later developments, including the company's own statements.",
+      "es": "Este expediente puede omitir hechos posteriores, incluidas las declaraciones de la propia empresa."
+    }
+  ],
+  "rejected": [
+    {
+      "event": "permit-2023",
+      "reason": {
+        "en": "It concerns the mine's expansion; no source found links it to the discharges.",
+        "es": "Trata de la expansión de la mina; ninguna fuente encontrada lo vincula con las descargas."
+      }
+    },
+    {
+      "event": "joint-plan-2026",
+      "reason": {
+        "en": "It is about ownership and production; no source found links it to the discharges.",
+        "es": "Trata de propiedad y producción; ninguna fuente encontrada lo vincula con las descargas."
+      }
+    },
+    {
+      "event": "ceo-questioned-2026",
+      "reason": {
+        "en": "A procedural step with no charge or finding; left out because what happened holds at most four events.",
+        "es": "Un trámite procesal sin cargos ni culpabilidad establecida; queda fuera porque lo que pasó admite a lo más cuatro hechos."
+      }
+    }
+  ],
+  "gaps": [
+    {
+      "after": "rca-approval-2007",
+      "before": "sma-sanction-2015",
+      "line": {
+        "en": "No facts gathered between 2007 and 2015",
+        "es": "No se reunieron hechos entre 2007 y 2015"
+      }
+    },
+    {
+      "after": "sma-sanction-2015",
+      "before": "sma-charges-2024",
+      "line": {
+        "en": "No facts gathered between 2015 and 2024",
+        "es": "No se reunieron hechos entre 2015 y 2024"
+      }
+    },
+    {
+      "after": "sma-charges-2024",
+      "before": "dga-finding-2025",
+      "line": {
+        "en": "No facts gathered in the first half of 2025",
+        "es": "No se reunieron hechos en el primer semestre de 2025"
+      }
+    },
+    {
+      "after": "dga-finding-2025",
+      "before": "first-discharge-2026",
+      "line": {
+        "en": "No facts gathered between mid-2025 and November 2026",
+        "es": "No se reunieron hechos entre mediados de 2025 y noviembre de 2026"
+      }
+    }
+  ]
+}

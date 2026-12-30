@@ -1,10 +1,10 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { api } from "../api";
 import { BackLink } from "../components/BackLink";
 import { Show } from "../components/Remote";
 import { useI18n } from "../i18n";
 import { countryName, languageName, safeDecode } from "../lib";
+import { loadSources, loadStatus } from "../news";
 import { useApi } from "../useApi";
 import { useTitle } from "../useTitle";
 
@@ -14,7 +14,9 @@ const REGISTRY_LANG = "en";
 export function SourcesPage() {
   const { t, label, lang } = useI18n();
   useTitle(t("sourcesTitle"));
-  const { state, reload } = useApi((signal) => api.sources(signal), "sources");
+  const { state, reload } = useApi(loadSources, "sources");
+  // the profiles do not depend on it: without it, nothing is said about failures
+  const status = useApi(loadStatus, "news status").state;
 
   const { hash } = useLocation();
   useEffect(() => {
@@ -34,39 +36,40 @@ export function SourcesPage() {
         <p className="page-intro">{t("sourcesIntro")}</p>
       </div>
       <Show state={state} retry={reload}>
-        {(data) => (
-          <div className="profiles">
-            {data.sources.map((source) => (
-              <section className="profile" key={source.id} aria-labelledby={`h-${source.id}`}>
-                <h2 id={source.id}>
-                  <span id={`h-${source.id}`}>{source.name}</span>
-                </h2>
-                {source.profile_available ? (
-                  <dl>
-                    <dt>{t("country")}</dt>
-                    <dd>{source.country ? countryName(source.country, lang) : ""}</dd>
-                    <dt>{t("language")}</dt>
-                    <dd>{source.language ? languageName(source.language, lang) : ""}</dd>
-                    <dt>{t("type")}</dt>
-                    <dd>{label("type", source.type)}</dd>
-                    <dt>{t("ownership")}</dt>
-                    <dd lang={REGISTRY_LANG}>{source.ownership}</dd>
-                    <dt>{t("editorialLine")}</dt>
-                    <dd lang={REGISTRY_LANG}>{source.editorial_line}</dd>
-                    <dt>{t("quality")}</dt>
-                    <dd>{label("quality", source.quality)}</dd>
-                    <dt>{t("provenance")}</dt>
-                    <dd lang={REGISTRY_LANG}>{source.provenance}</dd>
-                  </dl>
-                ) : (
-                  <p className="state gap-small">
-                    {t("noProfile")}
-                  </p>
-                )}
-              </section>
-            ))}
-          </div>
-        )}
+        {(sources) => {
+          const failed = status.status === "ok" ? status.data.failed : [];
+          const names = sources.filter((s) => failed.includes(s.id)).map((s) => s.name);
+          return (
+            <>
+              {names.length ? <p className="state">{t("sourcesFailed", { names: names.join(", ") })}</p> : null}
+              <div className="profiles">
+                {sources.map((source) => (
+                  <section className="profile" key={source.id} aria-labelledby={`h-${source.id}`}>
+                    <h2 id={source.id}>
+                      <span id={`h-${source.id}`}>{source.name}</span>
+                    </h2>
+                    <dl>
+                      <dt>{t("country")}</dt>
+                      <dd>{countryName(source.country, lang)}</dd>
+                      <dt>{t("language")}</dt>
+                      <dd>{languageName(source.language, lang)}</dd>
+                      <dt>{t("type")}</dt>
+                      <dd>{label("type", source.type)}</dd>
+                      <dt>{t("ownership")}</dt>
+                      <dd lang={REGISTRY_LANG}>{source.ownership}</dd>
+                      <dt>{t("editorialLine")}</dt>
+                      <dd lang={REGISTRY_LANG}>{source.editorial_line}</dd>
+                      <dt>{t("quality")}</dt>
+                      <dd>{label("quality", source.quality)}</dd>
+                      <dt>{t("provenance")}</dt>
+                      <dd lang={REGISTRY_LANG}>{source.provenance}</dd>
+                    </dl>
+                  </section>
+                ))}
+              </div>
+            </>
+          );
+        }}
       </Show>
     </>
   );

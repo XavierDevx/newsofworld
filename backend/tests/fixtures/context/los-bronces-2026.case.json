@@ -1,0 +1,10 @@
+{
+  "id": "los-bronces-2026",
+  "terms": {
+    "es": ["Los Bronces", "Anglo American Sur"],
+    "en": ["Los Bronces", "Anglo American Sur"]
+  },
+  "start": "2007-01-01",
+  "end": "2026-12-28",
+  "dossier": "../../../../context/dossiers/los-bronces-2026.json"
+}
