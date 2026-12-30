@@ -8,7 +8,7 @@ selection (B) until retrieval was shown to work. This is B. Retrieval is shown o
 affairs (Cuba: 2 of 5 antecedents found), so section 8 sets the condition to keep it.
 
 **Amended 2026-12-30 (approved by Javier): Wikipedia's current events portal is a second source of candidates**
-(section 3, step 5). The implementation plan does not include it yet.
+(section 3, step 5).
 
 ## 1. Intent
 
