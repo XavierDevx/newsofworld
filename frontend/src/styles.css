@@ -176,11 +176,11 @@ a:hover {
   display: none; /* the phone header shows the mark alone */
 }
 
-/* Section filter of the list pages: links in a row, the current one like the current tab. */
+/* Category filters (DESIGN.md 5.8): small capitals like the kicker over a headline, the current one underlined. */
 .sections ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: 0 1.25rem;
   list-style: none;
   margin: 0 0 1.25rem;
   padding: 0;
@@ -189,23 +189,25 @@ a:hover {
 .sections a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 44px;
   min-height: 44px;
-  padding: 0 0.75rem;
   color: var(--text-2);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   text-decoration: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
 }
 
 .sections a:hover {
-  background: var(--sunken);
   color: var(--text);
+  text-decoration: underline;
 }
 
 .sections a[aria-current="page"] {
-  color: var(--accent);
+  color: var(--text);
   font-weight: 600;
-  border-color: var(--accent);
+  box-shadow: inset 0 -2px var(--text);
 }
 
 /* Below the wide layout the row is one scrollable line, never two (DESIGN.md 5.8): the chips keep
@@ -1190,13 +1192,35 @@ legend {
 .context-views {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0 1.5rem;
+}
+
+/* The actions of the event block and of a context page (DESIGN.md 5.20): text in the reading serif, no box. */
+.event-head button,
+.context-views button,
+.event-head button:hover,
+.context-views button:hover {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-family: var(--font-read);
+  font-size: var(--s1);
+  font-style: italic;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.event-head button:hover,
+.context-views button:hover {
+  color: var(--accent-hover);
+  text-decoration-thickness: 2px;
 }
 
 .context-views button[aria-pressed="true"] {
-  background: var(--sunken);
-  color: var(--accent);
+  color: var(--text);
   font-weight: 600;
+  text-decoration-thickness: 2px;
 }
 
 .graph {

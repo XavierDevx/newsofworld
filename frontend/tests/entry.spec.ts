@@ -64,6 +64,19 @@ test.describe("the entry screen: news", () => {
     await expect(first.getByRole("button", { name: "Excerpt" })).toBeFocused();
   });
 
+  test("the category filters are plain small capitals, the current one underlined", async ({ page }) => {
+    await page.goto("/?c=chile");
+    const links = page.getByRole("navigation", { name: "Categories" }).getByRole("link");
+    for (const link of await links.all()) {
+      await expect(link).toHaveCSS("border-top-width", "0px");
+      await expect(link).toHaveCSS("text-transform", "uppercase");
+      const box = (await link.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    }
+    await expect(page.getByRole("link", { name: "Chile", exact: true })).not.toHaveCSS("box-shadow", "none");
+    await expect(page.getByRole("link", { name: "World", exact: true })).toHaveCSS("box-shadow", "none");
+  });
+
   test("a row in another language says which", async ({ page }) => {
     await page.goto("/?c=chile");
     await expect(rows(page).filter({ hasText: "Headline chile 30" }).locator(".news-lang")).toHaveText("es");
@@ -144,6 +157,12 @@ test.describe("the entry screen: event block and search", () => {
     await page.goto("/");
     const button = block(page).getByRole("button", { name: "See how we got here" });
     await expect(button).toHaveAttribute("aria-expanded", "false");
+    // an action reads as text in the reading serif, not as a box
+    await button.hover();
+    await expect(button).toHaveCSS("border-top-width", "0px");
+    await expect(button).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(button).toHaveCSS("font-style", "italic");
+    await expect(button).toHaveCSS("text-decoration-line", "underline");
     await button.click();
     await expect(button).toHaveAttribute("aria-expanded", "true");
     await expect(block(page).getByRole("button", { name: /Fact mid/ })).toBeVisible();
