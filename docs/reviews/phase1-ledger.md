@@ -157,3 +157,7 @@ independent review: front end only, no ingestion, data or source policy touched.
 
 2026-12-31: Cuba dossier made publishable. Javier opened every link and confirmed the claims that rely on them (events, positions, concepts);
 the paywalled Foreign Policy link was replaced by ABC (Australia). Licence CC BY-SA 4.0 (drafts design, section 10).
+
+2026-12-31: open point of the feed terms review decided by Javier: publish the `title` outlets as the registry has them (89, 88 of them low
+confidence), after being told that some have signs against it (Ars Technica and Wired read strictly) and that BBC's terms are unread. No
+extracts. Accepted risk. To take the site down, delete the Worker `now-site` (docs/deployment.md).
