@@ -603,7 +603,7 @@ legend {
   min-height: 44px;
 }
 
-/* first fact, gaps, last fact on one line: the gap is dashed */
+/* first fact and last fact on one line */
 .event-line {
   display: flex;
   align-items: flex-start;
@@ -615,7 +615,6 @@ legend {
   flex-direction: column;
   flex: 1 1 0;
   min-width: 0;
-  /* the line is drawn item by item, so a gap is a stretch that is dashed and not a second line */
   border-top: 2px solid var(--border-strong);
   padding: 0.375rem 0.375rem 0;
 }
@@ -624,13 +623,7 @@ legend {
   text-align: right;
 }
 
-.event-line li.event-gap {
-  border-top-style: dashed;
-  color: var(--text-3);
-  text-align: center;
-}
-
-/* a phone keeps the two dates; the dashed stretch says there is a gap, and a screen reader reads it */
+/* a phone keeps the two dates; a screen reader reads the facts */
 @media (max-width: 36rem) {
   .event-line span {
     position: absolute;
@@ -639,9 +632,6 @@ legend {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-  .event-gap {
-    min-height: 1rem;
   }
 }
 
@@ -1082,8 +1072,7 @@ legend {
   display: flex;
 }
 
-.timeline button,
-.timeline-gap {
+.timeline button {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -1117,7 +1106,7 @@ legend {
   font-size: var(--s-1);
 }
 
-/* the line is drawn by each mark's two halves; a gap is dashed and hollow, not only another colour */
+/* the line is drawn by each mark's two halves */
 .timeline-mark {
   position: relative;
   align-self: stretch;
@@ -1163,23 +1152,6 @@ legend {
 
 .timeline li:last-child .timeline-mark::before {
   right: 50%;
-}
-
-.timeline-gap {
-  color: var(--text-2);
-}
-
-.timeline-gap .timeline-mark::before {
-  border-top-style: dashed; /* the line has a top edge only: the shorthand would give it four */
-}
-
-.timeline-gap .timeline-mark::after {
-  border-style: dashed;
-}
-
-.timeline-gap .timeline-mark::after {
-  border-color: var(--border-strong);
-  background: var(--base);
 }
 
 @media (min-width: 64rem) {

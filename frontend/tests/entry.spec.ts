@@ -133,12 +133,14 @@ test.describe("the entry screen: event block and search", () => {
   });
   const block = (page: Page) => page.locator(".event-strip");
 
-  test("the newest dossier is on top: first fact, gap, last fact, with ten rows still in view", async ({ page }) => {
+  test("the newest dossier is on top: first fact and last fact, with ten rows still in view", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
     await expect(block(page).getByRole("heading", { name: "The harbour closes" })).toBeVisible();
-    for (const text of ["May 2015", "Fact old", "Nothing gathered in between", "28 December 2026", "Fact today"])
+    for (const text of ["May 2015", "Fact old", "28 December 2026", "Fact today"])
       await expect(block(page).getByText(text)).toBeVisible();
+    await expect(block(page).getByText("Nothing gathered in between")).toHaveCount(0);
+    await expect(block(page).locator(".event-line li")).toHaveCount(2);
     await expect(rows(page)).toHaveCount(25);
     expect(await inViewport(page, 900)).toBeGreaterThanOrEqual(10);
   });

@@ -92,19 +92,14 @@ export async function loadDossier(id: string, signal: AbortSignal): Promise<Doss
   return readJson<Dossier>(`/context/${id}.json`, signal);
 }
 
-export type Point =
-  | { kind: "event"; event: ContextEvent; now: boolean }
-  | { kind: "gap"; line: Words };
+export type Point = { event: ContextEvent; now: boolean };
 
-/** The antecedents and then what happened, with each gap between its two neighbours. */
+/** The antecedents and then what happened. The dossier's gaps are not drawn: the line holds facts only. */
 export function timeline(d: Dossier): Point[] {
   const events = new Map(d.events.map((e) => [e.id, e]));
   return [...d.chain, ...d.now].flatMap((id) => {
     const event = events.get(id);
-    if (!event) return [];
-    const point: Point = { kind: "event", event, now: d.now.includes(id) };
-    const gap = d.gaps.find((g) => g.after === id);
-    return gap ? [point, { kind: "gap", line: gap.line } as Point] : [point];
+    return event ? [{ event, now: d.now.includes(id) }] : [];
   });
 }
 

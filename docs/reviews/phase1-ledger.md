@@ -151,3 +151,6 @@ or by the model reading its title; Wikipedia's terms were not read; the provider
 
 2026-12-30: pull request #2 (timeline drafts) merged at Javier's request. `cloudflare/package.json` overrides `ws` to 8.23.4 (advisories
 GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr, through wrangler and miniflare); the merge redeploys the unchanged Worker.
+
+2026-12-31: the timeline no longer draws gaps (Javier's request). Accepted limit: a stretch with nothing gathered looks continuous. No
+independent review: front end only, no ingestion, data or source policy touched. vitest 56, Playwright 114.

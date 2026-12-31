@@ -232,7 +232,7 @@ An address that leads nowhere, or a story the API does not have (404, or 422 for
 ### 5.19 Context pages (design `docs/superpowers/specs/2026-12-29-now-context-design.md`, approved by Javier 2026-12-29)
 `/context` lists the dossiers; `/context/:id` shows one. It departs from the one-column rule of section 1 on purpose: the job here is to see how facts follow one another and what they connect to.
 
-- **Timeline**: the facts oldest first on one horizontal line, the current fact last with a larger mark; choosing one shows it below with its relation and, beside or under it, the news that supports it. A gap is dashed, hollow and says in words what is missing. The line scrolls inside itself, never the page, and opens at its current end.
+- **Timeline**: the facts oldest first on one horizontal line, the current fact last with a larger mark; choosing one shows it below with its relation and, beside or under it, the news that supports it. The line holds facts only: a dossier's gaps are not drawn (Javier, 2026-12-31). The line scrolls inside itself, never the page, and opens at its current end.
 - **Concept graph**: the event in the centre, its concepts around it (solid line), and the other events they lead to (dashed line). The same information is reachable as buttons and text.
 - A draft says so under the title, in the `no-source` colour. Unconfirmed notes say that no source supports them.
 

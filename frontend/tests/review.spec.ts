@@ -41,12 +41,11 @@ test("back from another screen restores what had been searched", async ({ page }
   await expect(page.getByRole("searchbox")).toHaveValue("");
 });
 
-test("on the event line the facts are solid and the gap dashed", async ({ page }) => {
+test("the event line is one solid line of facts", async ({ page }) => {
   await page.goto("/");
   const line = page.locator(".event-line");
   await expect(line).toHaveCSS("border-top-style", "none");
   await expect(line).toHaveCSS("column-gap", "normal");
-  await expect(line.locator(".event-gap").first()).toHaveCSS("border-top-style", "dashed");
   await expect(line.locator("li").first()).toHaveCSS("border-top-style", "solid");
 });
 

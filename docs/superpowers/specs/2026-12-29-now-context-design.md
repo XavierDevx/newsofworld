@@ -19,7 +19,7 @@ He approved the shape of a mock-up of the Cuba case ("Es la idea").
 **Context mode.** For chosen events, national or world. One page per event:
 
 1. Header: the current event, its date, and a draft notice while any evidence link is unopened.
-2. **"How we got here"**: a horizontal timeline of facts, oldest first, ending at the current event. A period with nothing gathered is drawn as a gap, never skipped.
+2. **"How we got here"**: a horizontal timeline of facts, oldest first, ending at the current event. The line draws facts only; a period with nothing gathered stays recorded in the dossier and is not drawn (changed by Javier, 2026-12-31).
 3. Selecting a fact shows the fact, its relation to what followed (stated by a source, or inferred), and **below it the news** that supports it (title, outlet, link).
 4. **"What it connects to"**: a concept graph. The current event in the centre, its concepts around it, and other events that share a concept. Selecting a concept explains the link.
 5. Footer: the local (Chile) position when there is one, and what is unconfirmed.
