@@ -18,6 +18,8 @@ Merged on 2026-12-30 (pull request #1): context dossiers (`/context`) and the en
 
 Merged on 2026-12-30 (pull request #2): the timeline drafts job (`python -m now.drafts`, kit for a private repository in `ops/drafts/`), reviewed by Opus with its findings fixed, **never run live**; Wikipedia's terms are not read yet (`docs/reviews/feed-terms-review.md`). Also a `ws` override in `cloudflare/` for an npm audit advisory (remove it once wrangler ships a fixed one).
 
+Merged on 2026-12-31 (pull request #3): the timeline draws only facts; a dossier still records its gaps (change asked by Javier, design documents updated).
+
 Next: Phase 2 (information graph and "how we got here" chains; no written plan yet, ask first), the language filter for the news. Task 6 labelling is done: pairwise F1 0.896 on 115 labelled articles, so the 0.78 clustering threshold stays (detail in `docs/HANDOFF.md`). **Read `docs/HANDOFF.md` first** (state, decisions, pending items, sandbox pitfalls, how to work) and then `docs/reviews/phase1-ledger.md`. Keep this paragraph and the ledger current in the same change as every merge. The strategy was decided in `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`.
 
 ## Core idea
