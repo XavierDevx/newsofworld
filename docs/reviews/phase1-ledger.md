@@ -154,3 +154,6 @@ GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr, through wrangler and miniflare); th
 
 2026-12-31: the timeline no longer draws gaps (Javier's request). Accepted limit: a stretch with nothing gathered looks continuous. No
 independent review: front end only, no ingestion, data or source policy touched. vitest 56, Playwright 114.
+
+2026-12-31: Cuba dossier made publishable. Javier opened every link and confirmed the claims that rely on them (events, positions, concepts);
+the paywalled Foreign Policy link was replaced by ABC (Australia). Licence CC BY-SA 4.0 (drafts design, section 10).
