@@ -1,1 +1,11 @@
-[]
+[
+  {
+    "id": "cuba-strike-2026",
+    "title": {
+      "en": "US strikes military facilities in Havana",
+      "es": "EE.UU. ataca instalaciones militares en La Habana"
+    },
+    "as_of": "2026-12-29",
+    "draft": false
+  }
+]
