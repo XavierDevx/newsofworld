@@ -37,9 +37,9 @@ const answer = (body: string, type: string, status = 200) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe("timeline", () => {
-  it("orders chain then now and places the gap between its neighbours", () => {
-    const shown = timeline(dossier).map((p) => (p.kind === "gap" ? "gap" : `${p.event.id}${p.now ? "*" : ""}`));
-    expect(shown).toEqual(["a", "b", "gap", "c", "d*"]);
+  it("orders chain then now, and draws no entry for a gap", () => {
+    const shown = timeline(dossier).map((p) => `${p.event.id}${p.now ? "*" : ""}`);
+    expect(shown).toEqual(["a", "b", "c", "d*"]);
   });
 });
 

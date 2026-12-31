@@ -24,7 +24,7 @@ function Strip({ dossier }: { dossier: Dossier }) {
   const [open, setOpen] = useState(false);
   const [selected, select] = useState(dossier.now[dossier.now.length - 1]!);
   const points = timeline(dossier);
-  const shown = points.filter((p, i) => p.kind === "gap" || i === 0 || i === points.length - 1);
+  const shown = points.filter((_, i) => i === 0 || i === points.length - 1);
   const event = dossier.events.find((e) => e.id === selected)!;
   return (
     <section className="event-strip" aria-labelledby="event-title">
@@ -47,20 +47,12 @@ function Strip({ dossier }: { dossier: Dossier }) {
         </>
       ) : (
         <ol className="event-line">
-          {shown.map((point) =>
-            point.kind === "gap" ? (
-              <li className="event-gap" key={`gap ${point.line.en}`}>
-                <span>
-                  {t("contextGap")}: {point.line[lang]}
-                </span>
-              </li>
-            ) : (
-              <li key={point.event.id}>
-                <b>{formatEventDate(point.event.date, lang)}</b>
-                <span>{point.event.line[lang]}</span>
-              </li>
-            ),
-          )}
+          {shown.map(({ event }) => (
+            <li key={event.id}>
+              <b>{formatEventDate(event.date, lang)}</b>
+              <span>{event.line[lang]}</span>
+            </li>
+          ))}
         </ol>
       )}
     </section>

@@ -43,9 +43,10 @@ test.describe("context pages", () => {
     await expect(detail).toContainText("May 2015");
   });
 
-  test("the gap is on the line, and the footer puts the local position first", async ({ page }) => {
+  test("the line holds facts only, and the footer puts the local position first", async ({ page }) => {
     await page.goto("/context/harbour");
-    await expect(page.getByText("Nothing gathered in between")).toBeVisible();
+    await expect(page.getByText("Nothing gathered in between")).toHaveCount(0);
+    await expect(page.locator(".timeline li")).toHaveCount(3);
     await expect(page.locator(".context-positions li").first()).toContainText("Local government");
     await expect(page.locator(".context-unconfirmed")).toContainText("No linked source supports these notes.");
     await expect(page.locator(".context-unconfirmed")).toContainText("How many ships there were");
@@ -170,14 +171,9 @@ test("the timeline is one straight thin line, whatever the dates take", async ({
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/context/harbour");
   const marks = page.locator(".timeline-mark");
-  await expect(marks).toHaveCount(4);
+  await expect(marks).toHaveCount(3);
   const tops = await marks.evaluateAll((all) => all.map((m) => Math.round(m.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(1);
-  const sides = await page.locator(".timeline-gap .timeline-mark").evaluate((m) => {
-    const line = getComputedStyle(m, "::before");
-    return [line.borderTopStyle, line.borderLeftStyle, line.borderBottomStyle];
-  });
-  expect(sides).toEqual(["dashed", "none", "none"]);
 });
 
 test.describe("after the review", () => {

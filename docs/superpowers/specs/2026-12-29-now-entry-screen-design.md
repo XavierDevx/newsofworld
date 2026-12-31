@@ -27,7 +27,7 @@ He saw mock-ups of three directions and chose a mix of **A and C** ("A y C").
 One entry screen at `/`, from top to bottom:
 
 1. **Header:** NOW, search box, language (ES/EN), theme, settings. No page names.
-2. **Event block**, compact: title, "as of" date and a timeline that labels the first fact, the last fact and each gap (on a phone: first and last date; gaps are read from the dashed line). "Ver cómo llegamos" opens it in place: every fact, the selected one and its source links. A link leads to `/context/:id`, which keeps the full page and the concept graph.
+2. **Event block**, compact: title, "as of" date and a timeline that labels the first fact and the last fact (on a phone: their dates; gaps are not drawn, changed by Javier 2026-12-31). "Ver cómo llegamos" opens it in place: every fact, the selected one and its source links. A link leads to `/context/:id`, which keeps the full page and the concept graph.
    - The block shows the published dossier with the newest `as_of` **(my call)**. With none published, there is no block and the news moves up.
 3. **Filters:** Todo, Eventos, Chile, Mundo, Tecnología, Salud, Deporte, Cine y TV, Videojuegos, Economía. The choice is in the address (`/?c=tecnologia`). "Eventos" lists the dossiers.
 4. **News list:** newest first; title, category, outlet, age, and a link out. Two columns on a wide screen, one on a phone.
