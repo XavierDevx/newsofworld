@@ -167,3 +167,8 @@ were not opened from the session.
 
 2026-12-31: a drafts dry run prints up to 5 headlines per group, asked by Javier to judge the article choice. They stay in the Actions log of
 the private repository; a real run still prints none. Includes feeds with `news_use: none` (the job already reads them).
+
+2027-01-01, OPEN (important): first real drafts run (Iran). `now.wiki` gives a yearless date the last year written, also a historical
+mention ("since 1979"), so later events get that year; a yearless date before any year is dropped. Reproduced with a synthetic text. In the real
+sheet, 24 reaction candidates are dated 2024 or 2025 for a war that began in 2026. Probably why 1,740 candidates fell under the cap (not
+checked against the article: Wikipedia answered 429). Draft dates marked "año supuesto" cannot be trusted until this is fixed.
