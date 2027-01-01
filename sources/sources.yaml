@@ -61,18 +61,6 @@ sources:
   feed_url: https://feeds.npr.org/1001/rss.xml
   category: mundo
   news_use: none
-- id: un-news
-  name: UN News
-  country: INT
-  language: en
-  type: public
-  ownership: United Nations (intergovernmental organization)
-  editorial_line: Institutional UN coverage; reflects the agenda of its agencies.
-  quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
-  access_policy: link_only
-  feed_url: https://news.un.org/feed/subscribe/en/news/all/rss.xml
-  category: mundo
 - id: aljazeera-english
   name: Al Jazeera English
   country: QA
@@ -185,18 +173,6 @@ sources:
   feed_url: https://www.ansa.it/english/news/english_nr_rss.xml
   category: mundo
   news_use: none
-- id: xinhua-english
-  name: Xinhua (English)
-  country: CN
-  language: en
-  type: agency
-  ownership: State agency of China
-  editorial_line: Official agency of the Chinese government; reflects the position of the State.
-  quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier
-  access_policy: link_only
-  feed_url: https://www.xinhuanet.com/english/rss/worldrss.xml
-  category: mundo
 - id: mongabay
   name: Mongabay
   country: US
@@ -481,18 +457,6 @@ sources:
   access_policy: link_only
   feed_url: https://www.adnradio.cl/arc/outboundfeeds/rss/?outputType=xml
   category: chile
-- id: as-chile
-  name: AS Chile
-  country: CL
-  language: es
-  type: specialized
-  ownership: Privately owned (Chilean edition of the Spanish sports daily AS, PRISA group)
-  editorial_line: Sports news, football above all.
-  quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
-  access_policy: link_only
-  feed_url: https://chile.as.com/rss/tags/ultimas_noticias.xml
-  category: deporte
 - id: ojo-a-la-tele
   name: Ojo a la Tele
   country: CL
@@ -955,18 +919,6 @@ sources:
   feed_url: https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml
   category: mundo
   news_use: none
-- id: times-of-israel
-  name: The Times of Israel
-  country: IL
-  language: en
-  type: private
-  ownership: Privately owned digital outlet (owner to be verified)
-  editorial_line: Israel and Middle East news in English.
-  quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
-  access_policy: link_only
-  feed_url: https://www.timesofisrael.com/feed/
-  category: mundo
 - id: middle-east-eye
   name: Middle East Eye
   country: GB
@@ -1016,18 +968,6 @@ sources:
   provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
   access_policy: link_only
   feed_url: https://www.espn.com/espn/rss/news
-  category: deporte
-- id: as-es
-  name: AS (Spain)
-  country: ES
-  language: es
-  type: specialized
-  ownership: Privately owned Spanish sports daily (PRISA group)
-  editorial_line: Sports news, football above all.
-  quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
-  access_policy: link_only
-  feed_url: https://as.com/rss/tags/ultimas_noticias.xml
   category: deporte
 - id: marca
   name: Marca
@@ -1497,18 +1437,6 @@ sources:
   feed_url: https://fortune.com/feed/
   category: economia
   news_use: none
-- id: independent-world
-  name: The Independent (World)
-  country: GB
-  language: en
-  type: private
-  ownership: Privately owned (owner to be verified)
-  editorial_line: General-interest online daily; world news section.
-  quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
-  access_policy: link_only
-  feed_url: https://www.independent.co.uk/news/world/rss
-  category: mundo
 - id: sky-news-world
   name: Sky News (World)
   country: GB
@@ -1661,18 +1589,6 @@ sources:
   feed_url: https://feeds.npr.org/1128/rss.xml
   category: salud
   news_use: none
-- id: who-news
-  name: World Health Organization
-  country: INT
-  language: en
-  type: public
-  ownership: World Health Organization, a United Nations agency (intergovernmental)
-  editorial_line: Official news releases of the agency; reflects its own view and that of its member states.
-  quality: high
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-10 (HTTP 200).
-  access_policy: link_only
-  feed_url: https://www.who.int/rss-feeds/news-english.xml
-  category: salud
 - id: xataka-ciencia
   name: Xataka Ciencia
   country: ES

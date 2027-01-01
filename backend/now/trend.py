@@ -12,7 +12,6 @@ DEFAULT_QUALITY = 0.7
 # Without this a wire counts twice: "src:europa-press" and "agency:Europa Press" (T13-3).
 OWN_AGENCY = {
     "ansa-english": "ANSA",
-    "xinhua-english": "Xinhua",
     "europa-press": "Europa Press",
     "agencia-brasil": "Agência Brasil",
     "prensa-latina": "Prensa Latina",

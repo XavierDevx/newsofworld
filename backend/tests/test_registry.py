@@ -95,7 +95,6 @@ def test_the_real_registry_marks_the_sections_of_one_outlet() -> None:
     assert by_id["el-pais-salud"].outlet == "elpais"
     assert by_id["bbc-world"].outlet is None
     # the two editions of AS and the brands of one group are separate outlets on purpose
-    assert by_id["as-chile"].outlet is None and by_id["as-es"].outlet is None
     assert "space-com" not in by_id and "live-science" not in by_id
     assert sum(1 for s in by_id.values() if s.outlet) == 9
 
