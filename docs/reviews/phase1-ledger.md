@@ -172,3 +172,7 @@ the private repository; a real run still prints none. Includes feeds with `news_
 mention ("since 1979"), so later events get that year; a yearless date before any year is dropped. Reproduced with a synthetic text. In the real
 sheet, 24 reaction candidates are dated 2024 or 2025 for a war that began in 2026. Probably why 1,740 candidates fell under the cap (not
 checked against the article: Wikipedia answered 429). Draft dates marked "año supuesto" cannot be trusted until this is fixed.
+2027-01-01, fixed the finding above: a yearless date takes the year written in its paragraph, else the one the article has reached (title, headings
+and dated sentences up to the current year; never moved back by a sentence; "since YEAR" and "in YEAR" never move it). Accepted limits: a past
+date and a yearless current one in the same paragraph still give the past year; an article without a year in its title whose first date is a past
+mention takes that year until a later one appears. No independent review yet. Not checked against the Iran articles (Wikipedia answered 429).

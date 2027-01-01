@@ -187,6 +187,7 @@ _DATES = [  # (pattern, group of day, month, year)
     (r"\b(?i:en|in|desde|since|durante|during) ((?:19|20)\d\d)\b", None, None, 1),
 ]
 _YEAR = re.compile(r"\b(?:19|20)\d\d\b")
+_SINCE = re.compile(r"\b(?i:since|desde) (?:19|20)\d\d\b")  # a span that starts then, not when
 _MARK = re.compile(r"⟦(\d+)⟧")
 _LOST = "⟬⟭"  # where a template was that may have held words of the sentence
 _REF = re.compile(
@@ -300,7 +301,7 @@ def _split(line: str) -> list[str]:
     return pieces
 
 
-def _sentences(wikitext: str) -> Iterator[Sentence]:
+def _sentences(wikitext: str, title: str = "") -> Iterator[Sentence]:
     """Every dated sentence of the prose that carries a reference."""
     text = re.sub(r"<!--.*?-->", "", wikitext, flags=re.DOTALL)
     # {{r|name}} is another way to reuse a reference
@@ -320,24 +321,36 @@ def _sentences(wikitext: str) -> Iterator[Sentence]:
     text = _clean(_REF.sub(keep, text))
     # a reference written after the stop belongs to that sentence; never across a line break
     text = re.sub(r"([.!?])[ \t]*((?:⟦\d+⟧[ \t]*)+)", r"\2\1 ", text)
-    year: int | None = None  # the last one written: in a heading or in a date
+    # The year of a date that has none: the last one written in its paragraph, else the one the
+    # article has reached. A mention of the past must not date the events told after it.
+    years = _YEAR.findall(title)
+    reached: int | None = int(years[-1]) if years else None  # by title, heading or date
+    this_year = dt.date.today().year
     for line in text.split("\n"):
         line = line.strip()
         if line.startswith("="):
             heading = _YEAR.findall(line)
-            year = int(heading[-1]) if heading else year
+            reached = int(heading[-1]) if heading else reached
             continue
         if not line or line[0] in "|!{}":
             continue
+        here: int | None = None  # this paragraph's
         for sentence in _split(line.lstrip("*#:; ")):
             urls: list[str] = []
             for mark in _MARK.findall(sentence):
                 key, links = refs[int(mark)]
                 urls += links or named.get(key or "", [])
             clean = _MARK.sub("", sentence).strip()
-            when = _when(clean, year)
+            when = _when(clean, here or reached)
             if when and not when[1]:
-                year = int(when[0][:4])
+                date = when[0]
+                year = int(date[:4])
+                if len(date) > 4:  # with a month: it moves the article forward, never back
+                    here = year
+                    if (reached or year) <= year <= this_year:
+                        reached = year
+                elif not _SINCE.search(clean):
+                    here = year
             if when and urls and len(clean) > SENTENCE_MIN and _LOST not in clean:
                 yield Sentence(when[0], clean, tuple(dict.fromkeys(urls)), when[1])
 
@@ -362,7 +375,7 @@ def read(client: httpx.Client, limiter: DomainLimiter, page: Page) -> Article | 
         wikitext = str(parsed["wikitext"])
     except (KeyError, ValueError) as exc:
         raise Refused(f"{page.lang}.wikipedia.org: unexpected answer") from exc
-    return Article(page.lang, page.title, url, tuple(_sentences(wikitext)))
+    return Article(page.lang, page.title, url, tuple(_sentences(wikitext, page.title)))
 
 
 # ---- current events portal -------------------------------------------------
