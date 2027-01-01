@@ -192,3 +192,6 @@ address in a line counts with the copied words). Still open: which reason it is,
 2027-01-01, task 46 (`docs/tasks/task-46-feed-health.md`): El Espectador's feed address changed; seven feeds removed (138 to 131, 105 to 98
 on the news screen), asked by Javier. Risk review by Opus: no Critical, 1 Important (the worker would still fetch their stored rows: purge step
 added to RESUMING), 6 Minor, all fixed. Open: espn-us brings no items from GitHub, unexplained; un-news worked from the sandbox.
+2027-01-01, third real drafts run: confirmed, one affair had 5 milestones chosen and 3 dropped for copied words or an address (none for the
+date), leaving 2. OPEN: how to keep them without publishing a source's words. Also: another affair got 0 chosen, and 5 groups failed with
+LLMError (cause not logged; 1 in the first real run).
