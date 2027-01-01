@@ -445,7 +445,7 @@ def test_a_dry_run_shows_what_each_group_was_about(
     assert run(tmp_path, Web(), Model(), "--dry-run") == 0
     lines = capsys.readouterr().out.splitlines()
     shown = [line for line in lines if line.startswith("  - ")]
-    assert shown and all(HEADLINE in line for line in shown)
+    assert shown and all(": SECRET " in line for line in shown)
     assert any(line.startswith("  - a: ") for line in shown)  # who said it
 
 
