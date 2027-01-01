@@ -192,3 +192,12 @@ address in a line counts with the copied words). Still open: which reason it is,
 2027-01-01, task 46 (`docs/tasks/task-46-feed-health.md`): El Espectador's feed address changed; seven feeds removed (138 to 131, 105 to 98
 on the news screen), asked by Javier. Risk review by Opus: no Critical, 1 Important (the worker would still fetch their stored rows: purge step
 added to RESUMING), 6 Minor, all fixed. Open: espn-us brings no items from GitHub, unexplained; un-news worked from the sandbox.
+2027-01-01, third real drafts run: confirmed, one affair had 5 milestones chosen and 3 dropped for copied words or an address (none for the
+date), leaving 2. OPEN: how to keep them without publishing a source's words. Also: another affair got 0 chosen, and 5 groups failed with
+LLMError (cause not logged; 1 in the first real run).
+2027-01-01, task 47 (`docs/tasks/task-47-rejected-lines.md`), asked by Javier: a rejected line is asked for once more; if still unfit the
+milestone stays and the line is marked to be written, and such a dossier is not publishable. Closes the finding above; not yet run live.
+Task 47 reviewed by Opus: 0 Critical, 4 Important (a transport error of the extra question lost the draft; a preview export with a pending line
+was not marked draft; no test of a copied relation; the rewrite prompt said nothing of direction or cause), 6 Minor. All addressed, not
+re-reviewed. Accepted limits: swapped rewrites between milestones of one date; "a pending line counts as a correction" in the keep condition is
+an assumption, Javier's to change.

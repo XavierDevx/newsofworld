@@ -31,7 +31,7 @@ from pydantic import ValidationError
 from now import wiki
 from now.affairs import Group, qualifying, readable
 from now.cluster import Embedder, get_embedder
-from now.context import GAP_DAYS, Dossier, Evidence, period, render_markdown
+from now.context import GAP_DAYS, Dossier, Evidence, period, render_markdown, unwritten
 from now.drafting import About, Candidate, Selection, about, select
 from now.ingest import DomainLimiter
 from now.llm import LLMProvider, provider_from_env
@@ -198,6 +198,12 @@ def sheet(
     cited = {e.url for e in dossier.evidence}
     out = [render_markdown(dossier, "es").rstrip(), "", "---", "", "## Revisión", ""]
     out += ["La fecha de una entrada del portal puede ser un día posterior al hecho."]
+    if unwritten(dossier):
+        out += [
+            "",
+            "**Hay líneas por redactar: escríbelas con tus palabras en el JSON (en y es).**",
+        ]
+        out += ["Mientras quede una, el expediente no se publica."]
     if not portal_read:
         out += ["", "**El portal no se pudo leer: solo hay candidatos del artículo.**"]
     for heading, mine in (
@@ -484,7 +490,9 @@ def main(
             chosen = select(provider, [i.title for i in group.items], material.candidates, counts)
             print(  # numbers and article names only: why a draft has few milestones
                 f"milestones of {keys[0]}: {counts['chosen']} chosen, "
-                f"{counts['date']} dropped for their date, {counts['copy']} for copied words or an address"
+                f"{counts['date']} dropped for their date, "
+                f"{counts['copy']} rejected for copied words or an address, "
+                f"{counts['pending']} of them left to write"
             )
             if len(chosen.chosen) < MIN_CHOSEN:
                 skipped["too few milestones"] += 1

@@ -30,6 +30,8 @@ Merged on 2027-01-01 (pull request #7): the first real drafts run dated 2026 rea
 
 Merged on 2027-01-01 (pull request #8): the drafts log counts the chosen milestones it drops and why; El Espectador's feed address changed; seven feeds that brought nothing were removed (131 feeds). **Purge their stored rows before resuming the worker** (`docs/RESUMING.md`).
 
+Merged on 2027-01-01 (pull request #9): a milestone whose line repeats a source is asked for again once and, failing that, kept with the line to be written; such a dossier is not publishable (`docs/tasks/task-47-rejected-lines.md`; Opus review, findings fixed, not re-reviewed, not run live).
+
 Next: Phase 2 (information graph and "how we got here" chains; no written plan yet, ask first), the language filter for the news. Task 6 labelling is done: pairwise F1 0.896 on 115 labelled articles, so the 0.78 clustering threshold stays (detail in `docs/HANDOFF.md`). **Read `docs/HANDOFF.md` first** (state, decisions, pending items, sandbox pitfalls, how to work) and then `docs/reviews/phase1-ledger.md`. Keep this paragraph and the ledger current in the same change as every merge. The strategy was decided in `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`.
 
 ## Core idea

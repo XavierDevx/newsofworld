@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from now.context import (
+    PENDING,
     Dossier,
     is_draft,
     load_dossier,
@@ -19,6 +20,7 @@ from now.context import (
     render_markdown,
     reviewed_links,
 )
+from now.context_export import export
 
 FIXTURE = Path(__file__).parents[2] / "context" / "dossiers" / "los-bronces-2026.json"
 Data = dict[str, Any]
@@ -643,6 +645,36 @@ def test_a_cause_must_be_stated_by_a_source(tmp_path: Path) -> None:
     found["basis"] = "inferred"
     with pytest.raises(ValueError, match="a cause must be stated"):
         load_dossier(write(tmp_path, data))
+
+
+@pytest.mark.parametrize(
+    ("lang", "left"),
+    [
+        ("es", PENDING.es),
+        ("en", PENDING.en),
+        ("es", "(por redactar)."),
+        ("es", "Por  redactar"),
+        ("en", "To be written"),
+    ],
+)
+@pytest.mark.parametrize("where", ["events", "relations"])
+def test_a_line_still_to_be_written_is_never_published(
+    tmp_path: Path, where: str, lang: str, left: str
+) -> None:
+    data = raw()
+    for item in data["evidence"]:
+        item["checked"] = "reviewed"
+    data["licence"] = "CC BY-SA 4.0"
+    assert publishable(load_dossier(write(tmp_path, data)))
+    data[where][-1]["line"][lang] = left
+    assert not publishable(load_dossier(write(tmp_path, data)))
+    # a preview export marks it as a draft, which `npm run build` refuses
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / f"{data['id']}.json").write_text(json.dumps(data), encoding="utf-8")
+    export(tmp_path / "src", tmp_path / "out", drafts=True)
+    index = json.loads((tmp_path / "out" / "index.json").read_text("utf-8"))
+    page = json.loads((tmp_path / "out" / f"{data['id']}.json").read_text("utf-8"))
+    assert index[0]["draft"] is True and page["draft"] is True
 
 
 def test_publishable_only_when_every_link_is_reviewed(tmp_path: Path) -> None:

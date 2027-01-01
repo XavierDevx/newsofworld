@@ -13,9 +13,14 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from now.context import Dossier, load_dossier, publishable, reviewed_links
+from now.context import Dossier, load_dossier, publishable, reviewed_links, unwritten
 
 _FILE_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+
+
+def _draft(d: Dossier) -> bool:
+    """What `npm run build` refuses: a link nobody opened, or a line nobody wrote."""
+    return not reviewed_links(d) or unwritten(d)
 
 
 def export(src: Path, out: Path, drafts: bool = False) -> list[str]:
@@ -32,7 +37,7 @@ def export(src: Path, out: Path, drafts: bool = False) -> list[str]:
                 "id": d.id,
                 "title": d.title.model_dump(),
                 "as_of": d.as_of.isoformat(),
-                "draft": not reviewed_links(d),
+                "draft": _draft(d),
             }
             for d in shown
         ]
@@ -83,7 +88,7 @@ def _page(d: Dossier, shown: list[Dossier]) -> dict[str, Any]:
         for ref in record["evidence"]
     }
     data["evidence"] = [e for e in data["evidence"] if e["id"] in cited]
-    data["draft"] = not reviewed_links(d)
+    data["draft"] = _draft(d)
     for concept in data["concepts"]:
         concept["also_in"] = [
             {"id": other.id, "title": other.title.model_dump()}
