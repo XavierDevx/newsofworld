@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from now.context import (
+    PENDING,
     Dossier,
     is_draft,
     load_dossier,
@@ -643,6 +644,17 @@ def test_a_cause_must_be_stated_by_a_source(tmp_path: Path) -> None:
     found["basis"] = "inferred"
     with pytest.raises(ValueError, match="a cause must be stated"):
         load_dossier(write(tmp_path, data))
+
+
+@pytest.mark.parametrize("where", ["events", "relations"])
+def test_a_line_still_to_be_written_is_never_published(tmp_path: Path, where: str) -> None:
+    data = raw()
+    for item in data["evidence"]:
+        item["checked"] = "reviewed"
+    data["licence"] = "CC BY-SA 4.0"
+    assert publishable(load_dossier(write(tmp_path, data)))
+    data[where][0]["line"]["es"] = PENDING.es
+    assert not publishable(load_dossier(write(tmp_path, data)))
 
 
 def test_publishable_only_when_every_link_is_reviewed(tmp_path: Path) -> None:

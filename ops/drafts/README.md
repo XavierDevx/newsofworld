@@ -32,6 +32,8 @@ Then run it once with `dry_run` off.
 - Open each link and check it says what the line says. A date from the portal may be a day late.
 - A candidate marked "año supuesto" had no year in its sentence: check it first.
 - A line that names a person next to a crime must say accused or charged, and its link must say so too.
+- A line "(Por redactar)" was rejected twice for repeating a source: write it in your own words, in `en` and `es`, in the
+  JSON. While one is left, the dossier is not published.
 - Look for what is missing: the discarded list and your own knowledge.
 - **Discard:** delete both files. `state.json` remembers the affair, so it is not proposed again.
 - **Publish:** correct `drafts/<id>.json`, set each evidence `checked` to `reviewed`, move it to

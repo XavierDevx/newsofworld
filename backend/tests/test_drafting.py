@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 
+from now.context import PENDING
 from now.drafting import Candidate, about, select
 from now.llm import LLMError
 from now.wiki import Page
@@ -119,7 +120,7 @@ def test_what_is_dropped_is_counted_by_reason() -> None:
     chosen = answer(choice(1, line=both(headline)), choice(2, "2026-03-26"), choice(3))
     dropped: dict[str, int] = {}
     select(Fake(chosen), [headline], CANDIDATES, dropped)
-    assert dropped == {"chosen": 3, "date": 1, "copy": 1}
+    assert dropped == {"chosen": 3, "date": 1, "copy": 1, "pending": 1}
 
 
 def test_a_bad_line_about_a_discarded_candidate_does_not_cost_the_draft() -> None:
@@ -138,17 +139,73 @@ def test_headlines_stay_inside_the_data_block() -> None:
         assert json.loads(data)["headlines"] == [HOSTILE]
 
 
-def test_a_line_that_copies_a_headline_or_a_candidate_is_not_kept() -> None:
-    sentence = "The government signed an order that stops every oil shipment to the island today."
-    copied = [
-        Candidate("c1", "2026-01-29", sentence, ("https://e.org/a",), "https://e.org/p", "article"),
-        candidate(2),
-    ]
-    found = select(Fake(answer(choice(1, line=both(sentence)), choice(2))), ["x"], copied)
-    assert [c.id for c in found.chosen] == ["c2"]
+SENTENCE = "The government signed an order that stops every oil shipment to the island today."
+COPIED = [
+    Candidate("c1", "2026-01-29", SENTENCE, ("https://e.org/a",), "https://e.org/p", "article"),
+    candidate(2),
+]
+
+
+class Turns:
+    """One answer per question; the last one again after that."""
+
+    def __init__(self, *answers: object) -> None:
+        self.answers, self.prompts = list(answers), []  # type: ignore[var-annotated]
+
+    def generate(self, prompt: str) -> str:
+        self.prompts.append(prompt)
+        found = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+        if isinstance(found, Exception):
+            raise found
+        return found if isinstance(found, str) else json.dumps(found)
+
+
+def rewrite(**lines: object) -> dict[str, Any]:
+    return {"lines": [{"id": "c1"} | lines]}
+
+
+def test_a_line_that_copies_is_asked_for_again_in_other_words() -> None:
+    first = answer(choice(1, line=both(SENTENCE)), choice(2))
+    fake = Turns(first, rewrite(line=both("Oil was cut off."), relation=both("before that")))
+    dropped: dict[str, int] = {}
+    found = select(fake, ["x"], COPIED, dropped)
+    assert [c.line.es for c in found.chosen] == ["Oil was cut off.", "line 2"]
+    assert found.chosen[0].relation.es == "before"  # it was fit: it stays as it was
+    assert dropped == {"chosen": 2, "date": 0, "copy": 1, "pending": 0}
+    asked = json.loads(fake.prompts[1].split("\nDATA:\n", 1)[1])
+    assert [i["id"] for i in asked["items"]] == ["c1"] and len(fake.prompts) == 2
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        rewrite(line=both(SENTENCE)),  # copied again
+        rewrite(line=both("see evil.com now")),
+        rewrite(line="not a pair"),
+        {"lines": "nonsense"},
+        "not json",
+        LLMError("no answer"),
+    ],
+)
+def test_a_milestone_keeps_its_place_when_no_line_of_ours_can_be_had(second: object) -> None:
+    dropped: dict[str, int] = {}
+    chosen = answer(choice(1, line=both(SENTENCE)), choice(2))
+    found = select(Turns(chosen, second), ["x"], COPIED, dropped)
+    assert [c.id for c in found.chosen] == ["c1", "c2"]
+    assert found.chosen[0].line == PENDING and found.chosen[0].relation.es == "before"
+    assert dropped == {"chosen": 2, "date": 0, "copy": 1, "pending": 1}
+
+
+def test_nothing_is_asked_twice_when_every_line_is_fit() -> None:
+    fake = Turns(answer(choice(1), choice(2)))
+    select(fake, ["x"], CANDIDATES)
+    assert len(fake.prompts) == 1
+
+
+def test_a_copied_title_or_line_of_today_is_still_refused() -> None:
     headline = "Navy seizes a tanker off the northern coast this morning"
     with pytest.raises(LLMError):
-        select(Fake(answer() | {"now": both(headline)}), [headline], copied)
+        select(Fake(answer() | {"now": both(headline)}), [headline], COPIED)
 
 
 @pytest.mark.parametrize("text", ["visit evil.com/free now", "write to a@evil.com"])
@@ -156,7 +213,7 @@ def test_a_line_with_a_bare_address_is_refused(text: str) -> None:
     with pytest.raises(LLMError):
         select(Fake(answer() | {"title": both(text)}), ["x"], CANDIDATES)
     found = select(Fake(answer(choice(1, line=both(text)), choice(2))), ["x"], CANDIDATES)
-    assert [c.id for c in found.chosen] == ["c2"]
+    assert [c.line == PENDING for c in found.chosen] == [True, False]
 
 
 def test_an_affair_the_model_says_is_covered_is_marked() -> None:

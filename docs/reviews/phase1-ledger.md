@@ -195,3 +195,5 @@ added to RESUMING), 6 Minor, all fixed. Open: espn-us brings no items from GitHu
 2027-01-01, third real drafts run: confirmed, one affair had 5 milestones chosen and 3 dropped for copied words or an address (none for the
 date), leaving 2. OPEN: how to keep them without publishing a source's words. Also: another affair got 0 chosen, and 5 groups failed with
 LLMError (cause not logged; 1 in the first real run).
+2027-01-01, task 47 (`docs/tasks/task-47-rejected-lines.md`), asked by Javier: a rejected line is asked for once more; if still unfit the
+milestone stays and the line is marked to be written, and such a dossier is not publishable. Closes the finding above; not yet run live.

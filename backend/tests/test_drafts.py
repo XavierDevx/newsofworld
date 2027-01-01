@@ -17,7 +17,7 @@ import yaml
 
 from now import drafts as drafts_module
 from now.affairs import Group
-from now.context import Dossier, is_draft, load_dossier, publishable
+from now.context import PENDING, Dossier, is_draft, load_dossier, publishable
 from now.drafting import Candidate, Picked, Selection
 from now.drafts import _ordered, build, headlines, main, sheet
 from now.llm import LLMError
@@ -357,10 +357,23 @@ def test_the_log_counts_what_was_chosen_and_dropped_without_any_text(
     assert run(tmp_path, Web()) == 0
     out = capsys.readouterr().out
     assert (
-        "milestones of es:Crisis Cuba: 2 chosen, 0 dropped for their date, 0 for copied words or an address"
-        in out
-    )
+        "milestones of es:Crisis Cuba: 2 chosen, 0 dropped for their date, "
+        "0 rejected for copied words or an address, 0 of them left to write"
+    ) in out
     assert "SECRET" not in out and "Our line" not in out
+
+
+def test_the_sheet_says_there_are_lines_to_write() -> None:
+    both_ = [candidate(1, "2026-12-01"), candidate(2, "2026-11-01")]
+    chosen = selection(both_)
+    d = build(GROUP, chosen, both_, TODAY, REGISTRY, "X")
+    text = sheet(d, GROUP, chosen, both_, left_out=0, portal_read=True)
+    assert "por redactar" not in text
+    first = chosen.chosen[0].model_copy(update={"line": PENDING})
+    left = chosen.model_copy(update={"chosen": [first, chosen.chosen[1]]})
+    d = build(GROUP, left, both_, TODAY, REGISTRY, "X")
+    text = sheet(d, GROUP, left, both_, left_out=0, portal_read=True)
+    assert "Hay líneas por redactar" in text and not publishable(d)
 
 
 @pytest.mark.parametrize("waiting, recent", [(4, 0), (0, 2)])

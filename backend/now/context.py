@@ -132,6 +132,10 @@ class Text(_Record):
     es: Line
 
 
+# stands where a draft has no line of its own: a person writes it before the dossier is published
+PENDING = Text(en="(To be written)", es="(Por redactar)")
+
+
 class Evidence(_Record):
     id: Name
     url: Annotated[str, AfterValidator(_https)]
@@ -404,8 +408,14 @@ def reviewed_links(d: Dossier) -> bool:
     return all(e.checked == "reviewed" for e in d.evidence)
 
 
+def unwritten(d: Dossier) -> bool:
+    """A line a draft left for a person to write is still there, in either language."""
+    lines = [e.line for e in d.events] + [r.line for r in d.relations]
+    return any(line.en == PENDING.en or line.es == PENDING.es for line in lines)
+
+
 def publishable(d: Dossier) -> bool:
-    return reviewed_links(d) and d.licence is not None
+    return reviewed_links(d) and d.licence is not None and not unwritten(d)
 
 
 _WORDS: dict[Lang, dict[str, str]] = {
