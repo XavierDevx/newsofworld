@@ -32,6 +32,8 @@ Merged on 2027-01-01 (pull request #8): the drafts log counts the chosen milesto
 
 Merged on 2027-01-01 (pull request #9): a milestone whose line repeats a source is asked for again once and, failing that, kept with the line to be written; such a dossier is not publishable (`docs/tasks/task-47-rejected-lines.md`; Opus review, findings fixed, not re-reviewed, not run live).
 
+Merged on 2027-01-01 (pull request #10): the first run with that rewrite kept 5 milestones but recovered 0 of 4 lines; the drafts log now says what became of each rewrite (numbers and error types only; not reviewed). Cause still open.
+
 Next: Phase 2 (information graph and "how we got here" chains; no written plan yet, ask first), the language filter for the news. Task 6 labelling is done: pairwise F1 0.896 on 115 labelled articles, so the 0.78 clustering threshold stays (detail in `docs/HANDOFF.md`). **Read `docs/HANDOFF.md` first** (state, decisions, pending items, sandbox pitfalls, how to work) and then `docs/reviews/phase1-ledger.md`. Keep this paragraph and the ledger current in the same change as every merge. The strategy was decided in `.claude/skills/elegir-estrategia-desarrollo/references/casos.md`.
 
 ## Core idea
