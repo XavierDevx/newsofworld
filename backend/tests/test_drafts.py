@@ -29,6 +29,8 @@ TODAY = dt.date(2026, 12, 30)
 ARTICLE = "https://es.wikipedia.org/w/index.php?oldid=10"
 DAY = "https://en.wikipedia.org/w/index.php?oldid=20"
 HEADLINE = "SECRET HEADLINE"
+# long enough for a line that repeats a feed's title to be taken as a copy
+HEADLINE_RUN = "SECRET Cuba: ataque contra el puerto esta madrugada"
 
 
 def source(source_id: str, **over: object) -> SourceEntry:
@@ -360,6 +362,7 @@ def test_the_log_counts_what_was_chosen_and_dropped_without_any_text(
         "milestones of es:Crisis Cuba: 2 chosen, 0 dropped for their date, "
         "0 rejected for copied words or an address, 0 of them left to write"
     ) in out
+    assert "rewrite of" not in out  # nothing was rejected, so nothing was asked again
     assert "SECRET" not in out and "Our line" not in out
 
 
@@ -374,6 +377,30 @@ def test_the_sheet_says_there_are_lines_to_write() -> None:
     d = build(GROUP, left, both_, TODAY, REGISTRY, "X")
     text = sheet(d, GROUP, left, both_, left_out=0, portal_read=True)
     assert "Hay líneas por redactar" in text and not publishable(d)
+
+
+class Copying(Model):
+    """Its lines repeat the headline, and its second answer has nothing in it."""
+
+    def generate(self, prompt: str) -> str:
+        if "items" in json.loads(prompt.split("\nDATA:\n", 1)[1]):
+            return "{}"
+        found = json.loads(super().generate(prompt))
+        for picked in found.get("chosen", []):
+            picked["line"] = {"en": HEADLINE_RUN, "es": HEADLINE_RUN}
+        return json.dumps(found)
+
+
+def test_the_log_says_what_became_of_a_rewrite(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(tmp_path, Web(), Copying()) == 0
+    out = capsys.readouterr().out
+    assert (
+        "rewrite of es:Crisis Cuba: 2 lines asked, 0 used, 0 copied again, 0 badly shaped, "
+        "2 not answered; 0 answers ignored; failure: no list of lines"
+    ) in out
+    assert "SECRET" not in out
 
 
 @pytest.mark.parametrize("waiting, recent", [(4, 0), (0, 2)])

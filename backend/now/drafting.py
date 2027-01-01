@@ -119,15 +119,19 @@ class Selection(BaseModel):
 _LINE: TypeAdapter[str] = TypeAdapter(Line)
 
 
+class _Unreadable(LLMError):
+    """The model answered, with something that is not the JSON asked for."""
+
+
 def _ask(provider: LLMProvider, instructions: str, data: dict[str, Any]) -> dict[str, Any]:
     raw = provider.generate(f"{instructions}\nDATA:\n{json.dumps(data, ensure_ascii=False)}")
     raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip())
     try:
         found = json.loads(raw)
     except (ValueError, RecursionError) as exc:
-        raise LLMError("the answer is not JSON") from exc
+        raise _Unreadable("the answer is not JSON") from exc
     if not isinstance(found, dict):
-        raise LLMError("the answer is not a JSON object")
+        raise _Unreadable("the answer is not a JSON object")
     return found
 
 
@@ -188,9 +192,17 @@ def _fit(line: Text, sources: list[str]) -> bool:
     return not _unfit([line.en, line.es], sources)
 
 
+@dataclass(frozen=True)
+class _Again:
+    lines: dict[str, dict[str, Text]]
+    bad: frozenset[tuple[str, str]] = frozenset()  # (id, field) answered in another shape
+    ignored: int = 0  # answers for no milestone asked about, or with another date
+    failure: str = "none"  # never a message: it can quote a headline or the model
+
+
 def _rewritten(
     provider: LLMProvider, rejected: list[Picked], texts: dict[str, str], now: Text
-) -> dict[str, dict[str, Text]]:
+) -> _Again:
     """Other words for the rejected lines, asked once. Nothing here may cost the draft."""
     items = [
         {"id": c.id, "date": c.date, "text": texts[c.id], "line": c.line.model_dump(),
@@ -198,23 +210,35 @@ def _rewritten(
         for c in rejected
     ]  # fmt: skip
     try:
-        data = {"now": now.model_dump(), "items": items}
-        found = _ask(provider, _REWRITE, data).get("lines")
-    except (LLMError, httpx.HTTPError):  # the provider lets a transport or status error through
-        return {}
+        found = _ask(provider, _REWRITE, {"now": now.model_dump(), "items": items}).get("lines")
+    except httpx.HTTPStatusError as exc:  # the provider lets a transport or status error through
+        return _Again({}, failure=f"HTTPStatusError {exc.response.status_code}")
+    except httpx.HTTPError as exc:
+        return _Again({}, failure=type(exc).__name__)
+    except _Unreadable:
+        return _Again({}, failure="unreadable answer")
+    except LLMError as exc:
+        return _Again({}, failure=type(exc).__name__)
+    if not isinstance(found, list):
+        return _Again({}, failure="no list of lines")
     dates = {c.id: c.date for c in rejected}
     again: dict[str, dict[str, Text]] = {}
-    for item in found if isinstance(found, list) else []:
+    bad: set[tuple[str, str]] = set()
+    ignored = 0
+    for item in found:
         if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+            ignored += 1
             continue
         if dates.get(item["id"]) != item.get("date"):  # the model mistook one for another
+            ignored += 1
             continue
         for field in ("line", "relation"):
             try:
                 again.setdefault(item["id"], {})[field] = Text.model_validate(item.get(field))
             except ValidationError:
-                continue
-    return again
+                if item.get(field) is not None:
+                    bad.add((item["id"], field))
+    return _Again(again, frozenset(bad), ignored)
 
 
 def select(
@@ -222,9 +246,11 @@ def select(
     headlines: list[str],
     candidates: list[Candidate],
     dropped: dict[str, int] | None = None,
+    retry: dict[str, Any] | None = None,
 ) -> Selection:
     """At most 5 of the candidates, with our lines. A choice whose date is not that of its id is
-    dropped: the model mistook one for another. `dropped` gets how many it chose and why some went."""
+    dropped: the model mistook one for another. `dropped` gets how many it chose and why some went,
+    `retry` what became of the second question: numbers and error types only."""
     listed = [{"id": c.id, "date": c.date, "text": c.text} for c in candidates]
     found = _ask(provider, _SELECT, {"headlines": headlines[:MAX_HEADLINES], "candidates": listed})
     dates = {c.id: c.date for c in candidates}
@@ -253,20 +279,38 @@ def select(
     dated = [c for c in selection.chosen if dates[c.id] == c.date]
     texts = {c.id: c.text for c in candidates}
     rejected = [c for c in dated if not (_fit(c.line, sources) and _fit(c.relation, sources))]
-    again = _rewritten(provider, rejected, texts, selection.now) if rejected else {}
+    found_again = _rewritten(provider, rejected, texts, selection.now) if rejected else None
+    again = found_again.lines if found_again else {}
+    became = dict.fromkeys(("used", "copied", "shape", "missing"), 0)
     chosen, pending = [], 0
     for c in dated:
         # the filter decides who writes a line, not whether the milestone is there
         new = again.get(c.id, {})
         lines = {}
         for field in ("line", "relation"):
-            mine = (t for t in (getattr(c, field), new.get(field)) if t and _fit(t, sources))
-            lines[field] = next(mine, PENDING)
+            old, other = getattr(c, field), new.get(field)
+            if _fit(old, sources):
+                lines[field] = old
+                continue
+            if other is not None and _fit(other, sources):
+                lines[field], why = other, "used"
+            else:
+                bad = found_again is not None and (c.id, field) in found_again.bad
+                why = "copied" if other is not None else "shape" if bad else "missing"
+                lines[field] = PENDING
+            became[why] += 1
         pending += PENDING in lines.values()
         chosen.append(c.model_copy(update=lines))
     if dropped is not None:
         dropped.update(
             chosen=len(ids), date=len(ids) - len(dated), copy=len(rejected), pending=pending
+        )
+    if retry is not None and found_again is not None:
+        retry.update(
+            became,
+            asked=sum(became.values()),
+            ignored=found_again.ignored,
+            failure=found_again.failure,
         )
     taken = {c.id for c in chosen}
     return selection.model_copy(

@@ -17,3 +17,6 @@ rewrite that swaps two milestones of the same date is only caught by the person 
 
 Unmeasured: how many rewrites pass, and whether the extra question adds to the `LLMError`
 failures (cause of those not logged).
+
+After the first live run (4 lines asked, 0 recovered, no way to tell why), asked by Javier ("Agrega el registro"): the log also says how many
+rewrites were used, copied again, badly shaped, not answered or ignored, and the type of a failed request. Numbers and type names only.

@@ -201,3 +201,7 @@ Task 47 reviewed by Opus: 0 Critical, 4 Important (a transport error of the extr
 was not marked draft; no test of a copied relation; the rewrite prompt said nothing of direction or cause), 6 Minor. All addressed, not
 re-reviewed. Accepted limits: swapped rewrites between milestones of one date; "a pending line counts as a correction" in the keep condition is
 an assumption, Javier's to change.
+2027-01-01, fourth real drafts run, first with task 47: 5 milestones kept (Connected Vehicle Security Act), but 4 lines rejected and the extra
+question recovered 0 of them. OPEN: why cannot be told (request failed, date not repeated, copied again or bad shape); it logs nothing. Also
+seen: the relation lines claim influence ("set the foundation", "helped shape") that no source was checked for.
+2027-01-01, later: the log now says what became of each rewrite (numbers and error types only). The cause itself is open until a run.
