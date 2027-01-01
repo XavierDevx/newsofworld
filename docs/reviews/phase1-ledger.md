@@ -167,3 +167,14 @@ were not opened from the session.
 
 2026-12-31: a drafts dry run prints up to 5 headlines per group, asked by Javier to judge the article choice. They stay in the Actions log of
 the private repository; a real run still prints none. Includes feeds with `news_use: none` (the job already reads them).
+
+2027-01-01, OPEN (important): first real drafts run (Iran). `now.wiki` gives a yearless date the last year written, also a historical
+mention ("since 1979"), so later events get that year; a yearless date before any year is dropped. Reproduced with a synthetic text. In the real
+sheet, 24 reaction candidates are dated 2024 or 2025 for a war that began in 2026. Probably why 1,740 candidates fell under the cap (not
+checked against the article: Wikipedia answered 429). Draft dates marked "año supuesto" cannot be trusted until this is fixed.
+2027-01-01, year fix (99cd9d8) reviewed by Opus, who did not write it: 1 Critical (a background of several paragraphs got the current year), 4
+Important (title ranges and coming years; past-year headings leaking into later sections; "in YEAR"; December to January), 4 Minor. All addressed.
+Rule now: the paragraph's year; else the article's, only if the last date written agrees, otherwise the sentence is dropped. Accepted limits: an
+old and a yearless date in one paragraph still give the old year; so does an article with no title year whose first date is a past mention; a past
+year named in running text but not read as a date ("the 2015 agreement") is not seen; December to January is only caught from November/December.
+Fewer candidates are expected; how many is not measured (Wikipedia answered 429). The fix of the findings was not re-reviewed.
