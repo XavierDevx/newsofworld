@@ -211,12 +211,12 @@ def test_the_first_date_of_the_sentence_is_the_one_read(sentence: str, date: str
 def test_a_mention_of_the_past_does_not_date_what_follows() -> None:
     war = cited("On 28 February 2026 the war began with strikes on several cities.")
     later = cited("On 20 March the foreign minister condemned the attack on the field.", 3)
-    for aside in (
-        "Relations between both governments had been strained since 1979 in the region.",
-        "Analysts recalled the embassy crisis of 4 November 1979 between both states.",
-    ):
-        found = dated(war + cited(aside, 2) + later)
-        assert found[-1] == ("2026-03-20", True), aside
+    since = cited(
+        "Relations between both governments had been strained since 1979 in the region.", 2
+    )
+    assert dated(war + since + later)[-1] == ("2026-03-20", True)
+    past = cited("Analysts recalled the embassy crisis of 4 November 1979 between both states.", 2)
+    assert [d for d, _ in dated(war + past + later)] == ["2026-02-28", "1979-11-04"]
 
 
 def test_a_background_paragraph_keeps_its_own_year() -> None:
@@ -231,7 +231,6 @@ def test_a_background_paragraph_keeps_its_own_year() -> None:
         "2026-02-28",
         "2015-07-14",
         "2015-10-20",
-        "2026-03-20",
     ]
 
 
@@ -262,7 +261,88 @@ def test_the_year_in_the_title_dates_what_comes_before_any_other() -> None:
     client = client_for(lambda _: answer({"parse": {"revid": 7, "wikitext": body}}))
     article = read(client, no_wait(), Page("en", "Reactions to the 2026 war", ""))
     assert article is not None
-    assert [s.date for s in article.sentences] == ["2026-03-03", "1979-11-04", "2026-03-20"]
+    assert [s.date for s in article.sentences] == ["2026-03-03", "1979-11-04"]
+
+
+WAR = "On 28 February 2026 the war began with strikes on several cities."
+LATER = "On 20 March the foreign minister condemned the attack on the field."
+
+
+def titled(title: str, body: str) -> list[str]:
+    client = client_for(lambda _: answer({"parse": {"revid": 7, "wikitext": body}}))
+    article = read(client, no_wait(), Page("en", title, ""))
+    assert article is not None
+    return [s.date for s in article.sentences]
+
+
+def test_a_background_of_several_paragraphs_is_not_dated_with_the_current_year() -> None:
+    text = (
+        cited(WAR)
+        + "== Background ==\n"
+        + cited("The nuclear agreement was signed on 14 July 2015 by the parties.", 2)
+        + cited("On 20 October the agreement came into force in all the countries.", 3)
+    )
+    assert [d for d, _ in dated(text)] == ["2026-02-28", "2015-07-14"]
+
+
+def test_in_a_past_year_leaves_the_next_paragraph_undated() -> None:
+    text = (
+        cited("The first talks between the parties were held on 3 May 2023 abroad.")
+        + cited("In 2025 the dispute between both governments started over again.", 2)
+        + cited(LATER, 3)
+    )
+    assert [d for d, _ in dated(text)] == ["2023-05-03", "2025"]
+
+
+def test_since_a_date_moves_no_year() -> None:
+    for aside in (
+        "Relations had been strained since 1979 between both of the governments.",
+        "Desde el 4 de noviembre de 1979 no hay relaciones entre ambos gobiernos.",
+        "The measure has been in force since May 2019 without any interruption.",
+    ):
+        body = cited(WAR) + f"{aside}<ref>https://e.example/2</ref> {cited(LATER, 3)}"
+        assert dated(body)[-1] == ("2026-03-20", True), aside
+
+
+def test_since_elsewhere_in_the_sentence_does_not_hide_its_year() -> None:
+    paragraph = (
+        "In 2015 they signed the first deal since 1979 between both governments."
+        "<ref>https://e.example/2</ref> On 20 October it came into force for both."
+        "<ref>https://e.example/3</ref>\n"
+    )
+    assert dated(cited(WAR) + paragraph)[-1] == ("2015-10-20", True)
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["Timeline of the 2025–2026 protests", "2025–present crisis", "Saudi Vision 2999"],
+)
+def test_a_title_with_a_range_or_a_coming_year_dates_nothing(title: str) -> None:
+    assert titled(title, cited(LATER)) == []
+
+
+def test_a_year_heading_ends_with_its_section() -> None:
+    old = cited("The agreement was signed on 14 July 2015 by all of the parties.", 2)
+    for heading in ("== Background (1979–2015) ==", "== Talks of 2015 =="):
+        body = f"{heading}\n{old}== Course of the war ==\n{cited(LATER, 3)}"
+        assert titled("2026 Iran war", body) == ["2015-07-14", "2026-03-20"], heading
+    deeper = "== 2025 ==\n=== June ===\n" + cited(LATER)
+    assert dated(deeper) == [("2025-03-20", True)]
+    older = "== 2025 ==\n== 2024 ==\n" + cited(LATER)
+    assert dated(older) == [("2024-03-20", True)]
+    assert dated("== 2019–2021 ==\n" + cited(LATER)) == []
+
+
+def test_a_line_that_is_only_a_year_is_a_heading() -> None:
+    text = cited(WAR) + "'''2025'''\n" + cited(LATER, 2)
+    assert dated(text)[-1] == ("2025-03-20", True)
+
+
+def test_january_after_december_is_not_given_the_old_year() -> None:
+    text = cited("On 28 December 2025 the protests began in the largest of the cities.") + cited(
+        "On 3 January the police fired at the people gathered in the square.", 2
+    )
+    assert [d for d, _ in dated(text)] == ["2025-12-28"]
 
 
 def test_the_verb_may_is_not_a_month() -> None:

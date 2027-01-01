@@ -187,7 +187,10 @@ _DATES = [  # (pattern, group of day, month, year)
     (r"\b(?i:en|in|desde|since|durante|during) ((?:19|20)\d\d)\b", None, None, 1),
 ]
 _YEAR = re.compile(r"\b(?:19|20)\d\d\b")
-_SINCE = re.compile(r"\b(?i:since|desde) (?:19|20)\d\d\b")  # a span that starts then, not when
+# before a date, or opening it: the start of a span, not when the sentence happened
+_SINCE = re.compile(r"(?i)\b(?:since|desde)(?: el)?\s*$")
+_RANGE = re.compile(r"(?:19|20)\d\d\s*[-\u2013\u2014]")
+_YEAR_LINE = re.compile(r"(?:19|20)\d\d")
 _MARK = re.compile(r"⟦(\d+)⟧")
 _LOST = "⟬⟭"  # where a template was that may have held words of the sentence
 _REF = re.compile(
@@ -213,9 +216,9 @@ _SILENT = frozenset(
 )
 
 
-def _when(sentence: str, context_year: int | None) -> tuple[str, bool] | None:
-    """The date written first in a sentence, and whether its year came from the context; None when
-    it has none, has no year to take, or does not exist."""
+def _when(sentence: str, context_year: int | None) -> tuple[str, bool, bool] | None:
+    """The date written first in a sentence, whether its year came from the context and whether it
+    only starts a span ("since ..."); None when it has no date, no year to take, or an impossible one."""
     best: tuple[int, int, re.Match[str], int | None, int | None, int | None] | None = None
     for pattern, day, month, year in _DATES:
         found = re.search(pattern, sentence)
@@ -229,15 +232,24 @@ def _when(sentence: str, context_year: int | None) -> tuple[str, bool] | None:
     if y is None:
         return None
     assumed = written is None
+    since = bool(_SINCE.search(sentence[: found.start()])) or found[0].lower().startswith(
+        ("since", "desde")
+    )
     if month is None:
-        return f"{y:04d}", assumed
+        return f"{y:04d}", assumed, since
     m = _MONTHS[found[month].lower()]
     if day is None:
-        return f"{y:04d}-{m:02d}", assumed
+        return f"{y:04d}-{m:02d}", assumed, since
     try:
-        return dt.date(y, m, int(found[day])).isoformat(), assumed
+        return dt.date(y, m, int(found[day])).isoformat(), assumed, since
     except ValueError:
         return None
+
+
+def _one_year(text: str) -> int | None:
+    """The year a title or heading is about; None when it names none, several or a range."""
+    years = set(_YEAR.findall(text))
+    return int(years.pop()) if len(years) == 1 and not _RANGE.search(text) else None
 
 
 def _template(match: re.Match[str]) -> str:
@@ -321,16 +333,24 @@ def _sentences(wikitext: str, title: str = "") -> Iterator[Sentence]:
     text = _clean(_REF.sub(keep, text))
     # a reference written after the stop belongs to that sentence; never across a line break
     text = re.sub(r"([.!?])[ \t]*((?:⟦\d+⟧[ \t]*)+)", r"\2\1 ", text)
-    # The year of a date that has none: the last one written in its paragraph, else the one the
-    # article has reached. A mention of the past must not date the events told after it.
-    years = _YEAR.findall(title)
-    reached: int | None = int(years[-1]) if years else None  # by title, heading or date
-    this_year = dt.date.today().year
+    # A date with no year takes the one written in its paragraph. Without one, the year the article
+    # has reached, but only if the last date written agrees: after a passage about the past there are
+    # two readings, and the sentence is dropped rather than guessed.
+    today = dt.date.today().isoformat()
+    titled = _one_year(title)
+    reached = titled if titled and titled <= int(today[:4]) else None
+    last = str(reached) if reached else ""  # the last date written: "YYYY", "YYYY-MM" or longer
+    outside: list[tuple[int, int | None, str]] = []  # what held before each year heading
     for line in text.split("\n"):
         line = line.strip()
-        if line.startswith("="):
-            heading = _YEAR.findall(line)
-            reached = int(heading[-1]) if heading else reached
+        if line.startswith("=") or _YEAR_LINE.fullmatch(line):
+            level = len(line) - len(line.lstrip("=")) or 6
+            while outside and outside[-1][0] >= level:
+                _, reached, last = outside.pop()
+            if _YEAR.search(line):
+                outside.append((level, reached, last))
+                year = _one_year(line)
+                reached, last = (year, str(year)) if year else (reached, "")
             continue
         if not line or line[0] in "|!{}":
             continue
@@ -341,18 +361,22 @@ def _sentences(wikitext: str, title: str = "") -> Iterator[Sentence]:
                 key, links = refs[int(mark)]
                 urls += links or named.get(key or "", [])
             clean = _MARK.sub("", sentence).strip()
-            when = _when(clean, here or reached)
-            if when and not when[1]:
-                date = when[0]
-                year = int(date[:4])
-                if len(date) > 4:  # with a month: it moves the article forward, never back
-                    here = year
-                    if (reached or year) <= year <= this_year:
-                        reached = year
-                elif not _SINCE.search(clean):
-                    here = year
-            if when and urls and len(clean) > SENTENCE_MIN and _LOST not in clean:
-                yield Sentence(when[0], clean, tuple(dict.fromkeys(urls)), when[1])
+            agreed = reached if reached and last.startswith(str(reached)) else None
+            when = _when(clean, here or agreed)
+            if not when:
+                continue
+            date, assumed, since = when
+            # January after a December: probably the next year, which nobody wrote
+            turned = (
+                assumed and last[:4] == date[:4] and last[5:7] >= "11" and "01" <= date[5:7] <= "02"
+            )
+            if not assumed and not since and date <= today[: len(date)]:
+                here, last = int(date[:4]), date
+                # a date with a month moves the article forward, never back
+                if len(date) > 4 and here >= (reached or here):
+                    reached = here
+            if urls and not turned and len(clean) > SENTENCE_MIN and _LOST not in clean:
+                yield Sentence(date, clean, tuple(dict.fromkeys(urls)), assumed)
 
 
 def _revision(lang: str, revid: object) -> str:
