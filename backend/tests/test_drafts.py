@@ -4,6 +4,7 @@ import datetime as dt
 import json
 import logging
 import tempfile
+from dataclasses import replace
 from email.utils import format_datetime
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,7 @@ from now import drafts as drafts_module
 from now.affairs import Group
 from now.context import Dossier, is_draft, load_dossier, publishable
 from now.drafting import Candidate, Picked, Selection
-from now.drafts import _ordered, build, main, sheet
+from now.drafts import _ordered, build, headlines, main, sheet
 from now.llm import LLMError
 from now.models import EMBEDDING_DIM
 from now.newsfeed import Item
@@ -434,8 +435,31 @@ def test_a_dry_run_writes_nothing_and_names_the_articles(
     assert run(tmp_path, Web(), model, "--dry-run") == 0
     assert not (tmp_path / "out").exists()
     out = capsys.readouterr().out
-    assert "3 outlets" in out and "es:Crisis Cuba" in out and "SECRET" not in out
+    assert "3 outlets" in out and "es:Crisis Cuba" in out and "WIKIPEDIA SENTENCE" not in out
     assert all("candidates" not in data for data in model.asked)
+
+
+def test_a_dry_run_shows_what_each_group_was_about(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(tmp_path, Web(), Model(), "--dry-run") == 0
+    lines = capsys.readouterr().out.splitlines()
+    shown = [line for line in lines if line.startswith("  - ")]
+    assert shown and all(": SECRET " in line for line in shown)
+    assert any(line.startswith("  - a: ") for line in shown)  # who said it
+
+
+def test_a_headline_cannot_speak_for_the_log() -> None:
+    # a feed's title is untrusted: a line break in it must not start a runner command
+    hostile = replace(
+        GROUP, items=(item("a").model_copy(update={"title": "x\n::error::y\x1b[31m"}),)
+    )
+    assert headlines(hostile) == ["  - a: x ::error::y[31m"]
+
+
+def test_only_the_first_headlines_of_a_group_are_shown() -> None:
+    many = replace(GROUP, items=tuple(item("a", n) for n in range(9)))
+    assert len(headlines(many)) == 6 and headlines(many)[-1] == "  - and 4 more"
 
 
 def test_a_missing_key_is_named(

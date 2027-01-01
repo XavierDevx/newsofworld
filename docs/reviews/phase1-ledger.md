@@ -164,3 +164,6 @@ extracts. Accepted risk. To take the site down, delete the Worker `now-site` (do
 
 2027-01-01: first publish of the static site (run 53073856634): deployed `now-site`, 3,293 items from 102 of 105 feeds, 1 dossier. The pages
 were not opened from the session.
+
+2026-12-31: a drafts dry run prints up to 5 headlines per group, asked by Javier to judge the article choice. They stay in the Actions log of
+the private repository; a real run still prints none. Includes feeds with `news_use: none` (the job already reads them).
