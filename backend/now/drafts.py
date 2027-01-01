@@ -290,6 +290,21 @@ def _ordered(groups: list[Group]) -> list[Group]:
     return found
 
 
+SHOWN_HEADLINES = 5
+
+
+def headlines(group: Group) -> list[str]:
+    """What a group is about, for the log of a dry run only: that log is in the private repository.
+    A title is a feed's text, so it is put on one line and never starts it."""
+    lines = []
+    for item in group.items[:SHOWN_HEADLINES]:
+        title = "".join(c for c in " ".join(item.title.split()) if c.isprintable())
+        lines.append(f"  - {item.source}: {title}")
+    if len(group.items) > SHOWN_HEADLINES:
+        lines.append(f"  - and {len(group.items) - SHOWN_HEADLINES} more")
+    return lines
+
+
 class _Portal:
     """The portal, read at most once a run and only when an affair needs it."""
 
@@ -451,6 +466,7 @@ def main(
                 print(
                     f"{group.category}, {group.outlets} outlets: {', '.join(keys) or 'no article'}"
                 )
+                print("\n".join(headlines(group)))
                 continue
             if found.covered or known & set(keys):
                 skipped["already known"] += 1

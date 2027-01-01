@@ -16,6 +16,7 @@ Amended on 2026-12-30, at Javier's request, with the current events portal of th
 ## Global Constraints
 
 - No third-party text is stored: no headline, feed extract or Wikipedia sentence in any written file or log.
+  Exception (asked by Javier, 2026-12-31): a dry run prints up to 5 headlines per group, to judge the article choice.
 - A feed with `news_use: none` is not read.
 - Sections: `mundo`, `chile`, `tecnologia`, `salud`, `economia`. Outlets to qualify: 3 distinct (`chile`: 2).
 - At most 3 articles per affair, 5 antecedents, at least 2 or no draft.
