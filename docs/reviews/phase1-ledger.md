@@ -184,3 +184,6 @@ a dated link, none with an assumed year disagrees with it. OPEN:
 - A sentence takes the first date it writes, which may not be when it happened ("lowest since September 2009" gave 2009-09 for a 2019 fact).
 - Cuba was drafted again although a dossier is published: that dossier cites another article, so only the model's `covered` answer stops it.
 - Each sheet has 2 candidates with no line, probably chosen ones that `select` dropped (date or copied words); not confirmed, it logs nothing.
+2027-01-01, looked into the "2 milestones": `select` drops a chosen one silently for two reasons only (its date differs from the candidate's, or a
+line shares 8 words with any source, or 5 to 7 words whole); `build` fails instead of dropping. Which happened cannot be told from a run. Also
+OPEN: the gap line says nothing was gathered for a period where candidates exist (they were not chosen).
