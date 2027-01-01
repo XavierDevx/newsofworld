@@ -208,3 +208,4 @@ with a local embedding model, and sends **headlines** (never extracts) to the co
 ## Removed on 2027-01-01 (no items, docs/tasks/task-46-feed-health.md)
 
 Their verdicts at removal, all `title`: as-es, as-chile, independent-world, times-of-israel, un-news, who-news, xinhua-english. Restoring one restores its row.
+The counts above are those of 2026-12-30; now 82 `title`, 127 outlets, 131 feeds.

@@ -22,7 +22,12 @@ Terms: the El Espectador verdict in `docs/reviews/feed-terms-review.md` (`title`
 
 ## Removed from the registry
 
-The seven that brought nothing in both runs and are dead, refusing or failing: xinhua-english, as-chile, as-es, who-news, times-of-israel,
-independent-world, un-news. Kept: kff-health and nature-news (quiet this week), nasa-news (transient), espn-us (current when read from the
-sandbox; open). The "open" in the table above is closed by this for the seven. Their verdicts in the feed terms review stay as history.
-Restoring one is reverting its block. The API database is paused and keeps its rows; no purge (no terms reason).
+Seven that brought nothing in both runs: xinhua-english, as-chile and who-news (dead or abandoned), times-of-israel, independent-world and
+un-news (refusing or failing), as-es (no items in both runs, cause not checked). Kept: kff-health and nature-news (quiet this week), nasa-news
+(transient), espn-us (current when read from the sandbox; open). This closes the "open" of the table for the seven.
+
+In the feed terms review only their verdict is kept; the rows are in git history. Restoring one is reverting its part of the commit: registry
+block, terms row, and `OWN_AGENCY` for Xinhua.
+
+The database keeps their rows, and the worker fetches any row missing from the registry: purge these seven ids before resuming it
+(`docs/RESUMING.md`).

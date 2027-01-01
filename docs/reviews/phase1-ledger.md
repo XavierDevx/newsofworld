@@ -187,3 +187,8 @@ a dated link, none with an assumed year disagrees with it. OPEN:
 2027-01-01, looked into the "2 milestones": `select` drops a chosen one silently for two reasons only (its date differs from the candidate's, or a
 line shares 8 words with any source, or 5 to 7 words whole); `build` fails instead of dropping. Which happened cannot be told from a run. Also
 OPEN: the gap line says nothing was gathered for a period where candidates exist (they were not chosen).
+2027-01-01, later: `select` now counts what it drops and the drafts log prints the counts (the "cannot be told from a run" above is closed; an
+address in a line counts with the copied words). Still open: which reason it is, until the next run.
+2027-01-01, task 46 (`docs/tasks/task-46-feed-health.md`): El Espectador's feed address changed; seven feeds removed (138 to 131, 105 to 98
+on the news screen), asked by Javier. Risk review by Opus: no Critical, 1 Important (the worker would still fetch their stored rows: purge step
+added to RESUMING), 6 Minor, all fixed. Open: espn-us brings no items from GitHub, unexplained; un-news worked from the sandbox.

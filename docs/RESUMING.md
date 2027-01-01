@@ -30,6 +30,11 @@ Nothing was deleted. Read this first, then `docs/HANDOFF.md`.
 3. Re-enable the workflows (Actions tab) and recreate the cron and tokens.
 4. Settle the feed terms on the database path: it does not read `news_use`, so the worker would store, and the
    API and D1 would serve, titles and extracts of the outlets the review marks `none`.
+5. Purge the stored rows of the feeds removed in task 46: `un-news`, `xinhua-english`, `as-chile`, `times-of-israel`,
+   `as-es`, `independent-world`, `who-news`. The worker fetches any row missing from the registry, and Xinhua's own
+   articles would then count its wire twice. Follow "Removing a source that was already stored" in
+   `docs/deployment.md`, and read finding I4 of `docs/reviews/retention-purge-review.md` first (a purge can make
+   retention delete other outlets' stories).
 
 ## The new front end
 

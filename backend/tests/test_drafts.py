@@ -357,7 +357,7 @@ def test_the_log_counts_what_was_chosen_and_dropped_without_any_text(
     assert run(tmp_path, Web()) == 0
     out = capsys.readouterr().out
     assert (
-        "milestones of es:Crisis Cuba: 2 chosen, 0 dropped for their date, 0 for copied words"
+        "milestones of es:Crisis Cuba: 2 chosen, 0 dropped for their date, 0 for copied words or an address"
         in out
     )
     assert "SECRET" not in out and "Our line" not in out
