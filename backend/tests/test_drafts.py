@@ -351,6 +351,18 @@ def test_a_covered_affair_leaves_a_draft_a_sheet_and_a_state_entry(
     assert "PORTAL ENTRY" not in written
 
 
+def test_the_log_counts_what_was_chosen_and_dropped_without_any_text(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(tmp_path, Web()) == 0
+    out = capsys.readouterr().out
+    assert (
+        "milestones of es:Crisis Cuba: 2 chosen, 0 dropped for their date, 0 for copied words"
+        in out
+    )
+    assert "SECRET" not in out and "Our line" not in out
+
+
 @pytest.mark.parametrize("waiting, recent", [(4, 0), (0, 2)])
 def test_the_caps_ask_nothing_of_anyone(tmp_path: Path, waiting: int, recent: int) -> None:
     drafts = tmp_path / "out" / "drafts"

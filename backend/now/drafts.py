@@ -480,7 +480,12 @@ def main(
             if len(material.candidates) < MIN_CHOSEN:
                 skipped["too few facts"] += 1
                 continue
-            chosen = select(provider, [i.title for i in group.items], material.candidates)
+            counts: dict[str, int] = {}
+            chosen = select(provider, [i.title for i in group.items], material.candidates, counts)
+            print(  # numbers and article names only: why a draft has few milestones
+                f"milestones of {keys[0]}: {counts['chosen']} chosen, "
+                f"{counts['date']} dropped for their date, {counts['copy']} for copied words"
+            )
             if len(chosen.chosen) < MIN_CHOSEN:
                 skipped["too few milestones"] += 1
                 continue
