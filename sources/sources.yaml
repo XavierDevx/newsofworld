@@ -744,9 +744,9 @@ sources:
   ownership: Privately owned (Valorem group, Colombia)
   editorial_line: General-interest Colombian daily.
   quality: medium
-  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200).
+  provenance: Agent draft from general knowledge of the outlet, not from the outlet's own description; pending review by Javier. Feed checked live by Javier on 2026-12-09 (HTTP 200). Address changed on 2027-01-01 to the feed the home page declares (the old one redirects to an empty comments feed).
   access_policy: link_only
-  feed_url: https://www.elespectador.com/arc/outboundfeeds/rss/?outputType=xml
+  feed_url: https://www.elespectador.com/arc/outboundfeeds/discover/?outputType=xml
   category: mundo
 - id: semana
   name: Semana
