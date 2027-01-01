@@ -224,6 +224,42 @@ def test_a_rewrite_that_names_another_date_is_not_taken() -> None:
     assert found.chosen[0].line == PENDING
 
 
+def outcome(second: object) -> dict[str, Any]:
+    first = answer(choice(1, line=both(SENTENCE), relation=both(SENTENCE)), choice(2))
+    retry: dict[str, Any] = {}
+    select(Turns(first, second), ["x"], COPIED, retry=retry)
+    return retry
+
+
+def counted(**found: object) -> dict[str, Any]:
+    zero = dict.fromkeys(("used", "copied", "shape", "missing", "ignored"), 0)
+    return {"asked": 2, "failure": "none"} | zero | found
+
+
+def test_what_became_of_the_rewrite_is_counted_line_by_line() -> None:
+    mixed = rewrite(line=both("Oil was cut off."), relation=both(SENTENCE))
+    assert outcome(mixed) == counted(used=1, copied=1)
+    assert outcome(rewrite(line="x")) == counted(shape=1, missing=1)
+    other = {"lines": [{"id": "c1", "date": "2026-03-26", "line": both("Oil was cut off.")}]}
+    assert outcome(other) == counted(missing=2, ignored=1)
+
+
+@pytest.mark.parametrize(
+    ("second", "failure"),
+    [
+        (httpx.ReadTimeout("SECRET"), "ReadTimeout"),
+        (failed(429), "HTTPStatusError 429"),
+        (LLMError("SECRET"), "LLMError"),
+        ("SECRET", "unreadable answer"),
+        ({"lines": "SECRET"}, "no list of lines"),
+    ],
+)
+def test_why_the_rewrite_gave_nothing_is_named_without_any_text(
+    second: object, failure: str
+) -> None:
+    assert outcome(second) == counted(missing=2, failure=failure)
+
+
 def test_nothing_is_asked_twice_when_every_line_is_fit() -> None:
     fake = Turns(answer(choice(1), choice(2)))
     select(fake, ["x"], CANDIDATES)

@@ -487,13 +487,22 @@ def main(
                 skipped["too few facts"] += 1
                 continue
             counts: dict[str, int] = {}
-            chosen = select(provider, [i.title for i in group.items], material.candidates, counts)
+            retry: dict[str, Any] = {}
+            headlines_ = [i.title for i in group.items]
+            chosen = select(provider, headlines_, material.candidates, counts, retry)
             print(  # numbers and article names only: why a draft has few milestones
                 f"milestones of {keys[0]}: {counts['chosen']} chosen, "
                 f"{counts['date']} dropped for their date, "
                 f"{counts['copy']} rejected for copied words or an address, "
                 f"{counts['pending']} of them left to write"
             )
+            if retry:
+                print(
+                    f"rewrite of {keys[0]}: {retry['asked']} lines asked, {retry['used']} used, "
+                    f"{retry['copied']} copied again, {retry['shape']} badly shaped, "
+                    f"{retry['missing']} not answered; {retry['ignored']} answers ignored; "
+                    f"failure: {retry['failure']}"
+                )
             if len(chosen.chosen) < MIN_CHOSEN:
                 skipped["too few milestones"] += 1
                 continue

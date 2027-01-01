@@ -204,3 +204,4 @@ an assumption, Javier's to change.
 2027-01-01, fourth real drafts run, first with task 47: 5 milestones kept (Connected Vehicle Security Act), but 4 lines rejected and the extra
 question recovered 0 of them. OPEN: why cannot be told (request failed, date not repeated, copied again or bad shape); it logs nothing. Also
 seen: the relation lines claim influence ("set the foundation", "helped shape") that no source was checked for.
+2027-01-01, later: the log now says what became of each rewrite (numbers and error types only). The cause itself is open until a run.
