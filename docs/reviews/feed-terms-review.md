@@ -51,8 +51,6 @@
 | ABC News Australia (World) | abc-au-world | none: terms page returned 403 | Feed says all rights reserved; article page restricts agency material only. | `title` | low |
 | ADN Radio Chile | adn-radio | https://www.adnradio.cl/page/aviso-legal.html | Generic ban on reproducing, distributing or communicating page content. Feeds not addressed. | `title` | low |
 | ANSA (English) | ansa-english | https://www.ansa.it/sito/static/copyright_e_disclaimer.html | Bans reproduction, aggregation and archiving of site and content by systematic or automated activity. | `none` | high |
-| AS (Spain) | as-es | none: home page returned 403 | Nothing read; feed carries a bare copyright line. | `title` | low |
-| AS Chile | as-chile | none: no terms link on home page | Nothing read; feed carries a bare copyright line. | `title` | low |
 | Africanews | africanews | https://www.euronews.com/terms-and-conditions | Euronews terms, linked here: personal home use only; no other websites; no database. | `none` | low |
 | Agência Brasil | agencia-brasil | https://www.ebc.com.br/termos-de-uso-e-condicoes-gerais-do-portal-da-ebc | EBC portal is for personal, non-commercial purposes only. Feeds not named. | `none` | low |
 | Agência Pública | apublica | https://apublica.org/republish-our-stories/ | CC BY-ND: sites may republish. Credit, link, no changes; republication rules apply. | `extract` | high |
@@ -155,19 +153,14 @@
 | The Conversation (Global) | the-conversation | https://theconversation.com/us/republishing-guidelines | All work published under Creative Commons Attribution/No Derivatives. | `extract` | high |
 | The Diplomat | the-diplomat | https://thediplomat.com/terms-of-use/ | Bars commercial bulk aggregation, text mining and AI scraping; non-commercial listing not addressed. | `title` | low |
 | The Hollywood Reporter | hollywood-reporter | https://www.pmc.com/terms-of-use | Bars automated tools that copy or aggregate the services, and republishing content. | `none` | high |
-| The Independent (World) | independent-world | none: home page returned 429 | Nothing read. | `title` | low |
 | The Japan Times | japan-times | none: only section pages fetched | Nothing about reuse. | `title` | low |
 | The Register | the-register | none: robots.txt disallows the home page | Nothing read. | `title` | low |
-| The Times of Israel | times-of-israel | none: feed and home page returned 403 | Nothing read. | `title` | low |
 | The Verge | the-verge | https://www.pmc.com/terms-of-use | PMC terms, linked here: bar automated copying or aggregation and republishing content. | `none` | low |
-| UN News | un-news | none: feed and home page returned 404 | Nothing read. | `title` | low |
 | Vandal | vandal | https://vandal.elespanol.com/estaticos/copyright | Press-dossier reuse needs authorisation; article pages bar reproduction. Feeds not addressed. | `title` | low |
 | Variety | variety | https://www.pmc.com/terms-of-use | Bars automated tools that copy or aggregate the services, and republishing content. | `none` | high |
 | Wired | wired | https://www.wired.com/about/rss-feeds/ | Invites adding feeds to your site, yet bars reproducing or caching material without permission. | `title` | low |
-| World Health Organization | who-news | https://www.who.int/about/policies/copyright-notice | Extracts for research or private study; other non-commercial reuse unclear. CC covers publications. | `title` | low |
 | Xataka | xataka | https://weblogs.webedia.es/condiciones-uso.html | Creative Commons: non-commercial copying and distribution allowed with attribution to the author. | `extract` | high |
 | Xataka Ciencia | xataka-ciencia | https://weblogs.webedia.es/condiciones-uso.html | Creative Commons: non-commercial copying and distribution allowed with attribution to the author. | `extract` | high |
-| Xinhua (English) | xinhua-english | https://www.xinhuanet.com/company/copyright.htm (no sentences matched) | Nothing captured. | `title` | low |
 | bbc-world | bbc-sport, bbc-science, bbc-health | https://www.bbc.co.uk/usingthebbc/terms (no sentences matched) | Same as BBC News: RSS section of the terms not captured. | `title` | low |
 | elDiario.es | eldiario-es | https://www.eldiario.es/aviso_legal/ (no sentences matched) | Nothing captured about reuse. | `title` | low |
 | elpais | el-pais-ciencia, el-pais-salud | none: elpais.com returned 403 | Nothing read. | `title` | low |
@@ -211,3 +204,8 @@ with a local embedding model, and sends **headlines** (never extracts) to the co
   names itself and this repository in its User-Agent, asks one request at a time, at least 1 s apart (6 s for the portal), does not retry,
   and stops on a 429. Text written from an article is marked CC BY-SA 4.0 and links the revision read. Check the User-Agent policy, API
   etiquette and attribution rules before publishing the first draft.
+
+## Removed on 2027-01-01 (no items, docs/tasks/task-46-feed-health.md)
+
+Their verdicts at removal, all `title`: as-es, as-chile, independent-world, times-of-israel, un-news, who-news, xinhua-english. Restoring one restores its row.
+The counts above are those of 2026-12-30; now 82 `title`, 127 outlets, 131 feeds.

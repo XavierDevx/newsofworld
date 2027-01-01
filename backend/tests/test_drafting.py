@@ -114,6 +114,14 @@ def test_a_choice_whose_date_is_not_that_of_its_id_is_dropped() -> None:
     assert [c.id for c in found.chosen] == ["c2"]
 
 
+def test_what_is_dropped_is_counted_by_reason() -> None:
+    headline = "The government signed an order that stops every oil shipment to the island today."
+    chosen = answer(choice(1, line=both(headline)), choice(2, "2026-03-26"), choice(3))
+    dropped: dict[str, int] = {}
+    select(Fake(chosen), [headline], CANDIDATES, dropped)
+    assert dropped == {"chosen": 3, "date": 1, "copy": 1}
+
+
 def test_a_bad_line_about_a_discarded_candidate_does_not_cost_the_draft() -> None:
     others = {"c3": "kept", "c99": "unknown", "c4": "x" * 300, "c1": "it was chosen", "c5": 3}
     found = select(Fake(answer(choice(1), others=others)), ["x"], CANDIDATES)

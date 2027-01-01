@@ -170,9 +170,14 @@ def about(
     )
 
 
-def select(provider: LLMProvider, headlines: list[str], candidates: list[Candidate]) -> Selection:
+def select(
+    provider: LLMProvider,
+    headlines: list[str],
+    candidates: list[Candidate],
+    dropped: dict[str, int] | None = None,
+) -> Selection:
     """At most 5 of the candidates, with our lines. A choice whose date is not that of its id is
-    dropped: the model mistook one for another."""
+    dropped: the model mistook one for another. `dropped` gets how many it chose and why some went."""
     listed = [{"id": c.id, "date": c.date, "text": c.text} for c in candidates]
     found = _ask(provider, _SELECT, {"headlines": headlines[:MAX_HEADLINES], "candidates": listed})
     dates = {c.id: c.date for c in candidates}
@@ -198,12 +203,14 @@ def select(provider: LLMProvider, headlines: list[str], candidates: list[Candida
     heads = [selection.title.en, selection.title.es, selection.now.en, selection.now.es]
     if _unfit(heads, sources):
         raise LLMError("the title or the line of today holds an address or a copy")
+    dated = [c for c in selection.chosen if dates[c.id] == c.date]
     chosen = [
         c
-        for c in selection.chosen
-        if dates[c.id] == c.date
-        and not _unfit([c.line.en, c.line.es, c.relation.en, c.relation.es], sources)
+        for c in dated
+        if not _unfit([c.line.en, c.line.es, c.relation.en, c.relation.es], sources)
     ]
+    if dropped is not None:
+        dropped.update(chosen=len(ids), date=len(ids) - len(dated), copy=len(dated) - len(chosen))
     taken = {c.id for c in chosen}
     return selection.model_copy(
         update={"chosen": chosen, "others": {k: v for k, v in kept.items() if k not in taken}}

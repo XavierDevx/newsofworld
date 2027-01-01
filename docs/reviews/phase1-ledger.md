@@ -178,3 +178,17 @@ Rule now: the paragraph's year; else the article's, only if the last date writte
 old and a yearless date in one paragraph still give the old year; so does an article with no title year whose first date is a past mention; a past
 year named in running text but not read as a date ("the 2015 agreement") is not seen; December to January is only caught from November/December.
 Fewer candidates are expected; how many is not measured (Wikipedia answered 429). The fix of the findings was not re-reviewed.
+
+2027-01-01, second real drafts run (Cuba and the China trade war, 2 milestones each; neither publishable). Year fix: of 116 shown candidates with
+a dated link, none with an assumed year disagrees with it. OPEN:
+- A sentence takes the first date it writes, which may not be when it happened ("lowest since September 2009" gave 2009-09 for a 2019 fact).
+- Cuba was drafted again although a dossier is published: that dossier cites another article, so only the model's `covered` answer stops it.
+- Each sheet has 2 candidates with no line, probably chosen ones that `select` dropped (date or copied words); not confirmed, it logs nothing.
+2027-01-01, looked into the "2 milestones": `select` drops a chosen one silently for two reasons only (its date differs from the candidate's, or a
+line shares 8 words with any source, or 5 to 7 words whole); `build` fails instead of dropping. Which happened cannot be told from a run. Also
+OPEN: the gap line says nothing was gathered for a period where candidates exist (they were not chosen).
+2027-01-01, later: `select` now counts what it drops and the drafts log prints the counts (the "cannot be told from a run" above is closed; an
+address in a line counts with the copied words). Still open: which reason it is, until the next run.
+2027-01-01, task 46 (`docs/tasks/task-46-feed-health.md`): El Espectador's feed address changed; seven feeds removed (138 to 131, 105 to 98
+on the news screen), asked by Javier. Risk review by Opus: no Critical, 1 Important (the worker would still fetch their stored rows: purge step
+added to RESUMING), 6 Minor, all fixed. Open: espn-us brings no items from GitHub, unexplained; un-news worked from the sandbox.

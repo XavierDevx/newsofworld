@@ -33,8 +33,8 @@ def arts(*rows: tuple[str, str, str | None]) -> list[ArticleRow]:
         # one outlet, also through two of its feeds
         ([("a", WIRE, "AFP"), ("a/science", WIRE, "AFP"), ("b", OWN, None)], 1),
         # the agency's own feed did not take it from anyone
-        ([("xinhua-english", WIRE, "Xinhua")], 0),
-        ([("xinhua-english", WIRE, "Xinhua"), ("b", WIRE, "Xinhua")], 1),
+        ([("ansa-english", WIRE, "ANSA")], 0),
+        ([("ansa-english", WIRE, "ANSA"), ("b", WIRE, "ANSA")], 1),
         ([], 0),
     ],
 )
