@@ -3,6 +3,7 @@
 import json
 from typing import Any
 
+import httpx
 import pytest
 
 from now.context import PENDING
@@ -161,39 +162,66 @@ class Turns:
 
 
 def rewrite(**lines: object) -> dict[str, Any]:
-    return {"lines": [{"id": "c1"} | lines]}
+    return {"lines": [{"id": "c1", "date": "2026-01-29"} | lines]}
 
 
-def test_a_line_that_copies_is_asked_for_again_in_other_words() -> None:
-    first = answer(choice(1, line=both(SENTENCE)), choice(2))
-    fake = Turns(first, rewrite(line=both("Oil was cut off."), relation=both("before that")))
+FIELDS = [("line", "relation"), ("relation", "line")]
+
+
+@pytest.mark.parametrize(("bad", "good"), FIELDS)
+def test_what_copies_is_asked_for_again_in_other_words(bad: str, good: str) -> None:
+    first = answer(choice(1, **{bad: both(SENTENCE)}), choice(2))
+    fake = Turns(first, rewrite(**{bad: both("Oil was cut off."), good: both("something else")}))
     dropped: dict[str, int] = {}
     found = select(fake, ["x"], COPIED, dropped)
-    assert [c.line.es for c in found.chosen] == ["Oil was cut off.", "line 2"]
-    assert found.chosen[0].relation.es == "before"  # it was fit: it stays as it was
+    assert getattr(found.chosen[0], bad).es == "Oil was cut off."
+    # what was fit stays as it was
+    assert getattr(found.chosen[0], good).es == ("before" if good == "relation" else "line 1")
     assert dropped == {"chosen": 2, "date": 0, "copy": 1, "pending": 0}
     asked = json.loads(fake.prompts[1].split("\nDATA:\n", 1)[1])
-    assert [i["id"] for i in asked["items"]] == ["c1"] and len(fake.prompts) == 2
+    assert [(i["id"], i["date"], i["text"]) for i in asked["items"]] == [
+        ("c1", "2026-01-29", SENTENCE)
+    ]
+    assert asked["now"] == both("A strike") and len(fake.prompts) == 2
 
 
+def failed(status: int) -> httpx.HTTPStatusError:
+    request = httpx.Request("POST", "https://llm.example")
+    return httpx.HTTPStatusError("no", request=request, response=httpx.Response(status))
+
+
+@pytest.mark.parametrize(("bad", "good"), FIELDS)
 @pytest.mark.parametrize(
     "second",
     [
-        rewrite(line=both(SENTENCE)),  # copied again
-        rewrite(line=both("see evil.com now")),
-        rewrite(line="not a pair"),
+        "copied",
+        "address",
+        "not a pair",
         {"lines": "nonsense"},
         "not json",
         LLMError("no answer"),
+        httpx.ReadTimeout("slow"),
+        failed(429),
     ],
 )
-def test_a_milestone_keeps_its_place_when_no_line_of_ours_can_be_had(second: object) -> None:
+def test_a_milestone_keeps_its_place_when_no_line_of_ours_can_be_had(
+    second: object, bad: str, good: str
+) -> None:
+    words = {"copied": both(SENTENCE), "address": both("see evil.com now"), "not a pair": "x"}
+    if isinstance(second, str) and second in words:
+        second = rewrite(**{bad: words[second]})
     dropped: dict[str, int] = {}
-    chosen = answer(choice(1, line=both(SENTENCE)), choice(2))
+    chosen = answer(choice(1, **{bad: both(SENTENCE)}), choice(2))
     found = select(Turns(chosen, second), ["x"], COPIED, dropped)
     assert [c.id for c in found.chosen] == ["c1", "c2"]
-    assert found.chosen[0].line == PENDING and found.chosen[0].relation.es == "before"
+    assert getattr(found.chosen[0], bad) == PENDING and getattr(found.chosen[0], good) != PENDING
     assert dropped == {"chosen": 2, "date": 0, "copy": 1, "pending": 1}
+
+
+def test_a_rewrite_that_names_another_date_is_not_taken() -> None:
+    other = {"lines": [{"id": "c1", "date": "2026-03-26", "line": both("A ship was taken.")}]}
+    found = select(Turns(answer(choice(1, line=both(SENTENCE)), choice(2)), other), ["x"], COPIED)
+    assert found.chosen[0].line == PENDING
 
 
 def test_nothing_is_asked_twice_when_every_line_is_fit() -> None:

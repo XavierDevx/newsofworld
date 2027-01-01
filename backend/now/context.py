@@ -411,7 +411,12 @@ def reviewed_links(d: Dossier) -> bool:
 def unwritten(d: Dossier) -> bool:
     """A line a draft left for a person to write is still there, in either language."""
     lines = [e.line for e in d.events] + [r.line for r in d.relations]
-    return any(line.en == PENDING.en or line.es == PENDING.es for line in lines)
+    left = {_bare(PENDING.en), _bare(PENDING.es)}  # an edited placeholder is still one
+    return any(_bare(text) in left for line in lines for text in (line.en, line.es))
+
+
+def _bare(text: str) -> str:
+    return " ".join(re.findall(r"\w+", text.casefold()))
 
 
 def publishable(d: Dossier) -> bool:

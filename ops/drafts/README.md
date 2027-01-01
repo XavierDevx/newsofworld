@@ -32,7 +32,7 @@ Then run it once with `dry_run` off.
 - Open each link and check it says what the line says. A date from the portal may be a day late.
 - A candidate marked "año supuesto" had no year in its sentence: check it first.
 - A line that names a person next to a crime must say accused or charged, and its link must say so too.
-- A line "(Por redactar)" was rejected twice for repeating a source: write it in your own words, in `en` and `es`, in the
+- A line "(Por redactar)" had no wording that passed the filter (it repeated a source or held an address): write it in your own words, in `en` and `es`, in the
   JSON. While one is left, the dossier is not published.
 - Look for what is missing: the discarded list and your own knowledge.
 - **Discard:** delete both files. `state.json` remembers the affair, so it is not proposed again.
@@ -45,7 +45,7 @@ At most 4 drafts wait and at most 2 are made in 7 days.
 ## Condition to keep it
 
 After the first 4 drafts, at least 2 must be publishable with corrections only (no more than one missing milestone
-each). Otherwise disable the workflow and record why.
+each; writing a pending line counts as a correction). Otherwise disable the workflow and record why.
 
 ## Check in the first week
 
